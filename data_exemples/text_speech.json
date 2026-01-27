@@ -1,0 +1,42 @@
+[
+  {
+    "speech_path": "audios/100.wav",
+    "text": "Les donn\u00e9es sont importantes."
+  },
+  {
+    "speech_path": "audios/101.wav",
+    "text": "Bonjour, comment allez-vous?"
+  },
+  {
+    "speech_path": "audios/102.wav",
+    "text": "Merci pour votre attention."
+  },
+  {
+    "speech_path": "audios/103.wav",
+    "text": "Merci pour votre attention."
+  },
+  {
+    "speech_path": "audios/104.wav",
+    "text": "Python est tr\u00e8s utile."
+  },
+  {
+    "speech_path": "audios/105.wav",
+    "text": "L'audio est g\u00e9n\u00e9r\u00e9 correctement."
+  },
+  {
+    "speech_path": "audios/106.wav",
+    "text": "Bonjour, comment allez-vous?"
+  },
+  {
+    "speech_path": "audios/107.wav",
+    "text": "L'audio est g\u00e9n\u00e9r\u00e9 correctement."
+  },
+  {
+    "speech_path": "audios/108.wav",
+    "text": "Merci pour votre attention."
+  },
+  {
+    "speech_path": "audios/109.wav",
+    "text": "Merci pour votre attention."
+  }
+]

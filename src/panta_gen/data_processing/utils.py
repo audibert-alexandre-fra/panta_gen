@@ -1,0 +1,106 @@
+import json
+import math
+import os
+import random
+from typing import Any
+from pathlib import Path
+from torch import Tensor
+import torch.nn.functional as F
+import torch
+from mistral_common.audio import Audio
+
+
+def read_json(path: str) -> dict[str, Any]:
+    """
+    Read a JSON file and return its content.
+    
+    Args:
+        path: Path to the JSON file
+        
+    Returns:
+        Content of the JSON file
+    """
+    if not Path(path).exists():
+        raise FileNotFoundError
+    with open(path, 'r', encoding='utf-8') as f:
+        return json.load(f)
+    
+
+def resolve_path(path1: str | Path, path2: str | Path) -> Path:
+    """
+    Resolve a path relative to a base path.
+    
+    If path1 is absolute, returns path1 as a Path object.
+    Otherwise, returns path2 joined with path1.
+    
+    Args:
+        path1: The primary path (string or Path object)
+        path2: The base path for relative resolution (string or Path object)
+        
+    Returns:
+        Resolved absolute path as a Path object
+        
+    Raises:
+        TypeError: If path1 or path2 is not a string or Path object
+        FileNotFoundError: If the resolved path does not exist
+    """
+    try:
+        p1 = Path(path1)
+        p2 = Path(path2)
+    except (TypeError, ValueError) as e:
+        raise TypeError(f"Invalid path type: {e}")
+    
+    if p1.is_absolute():
+        resolved = p1
+    else:
+        resolved = p2 / p1
+    
+    if not resolved.exists():
+        raise FileNotFoundError(f"Dataset not found: {resolved}")
+    
+    return resolved
+
+
+def audio_preprocess(
+    audio_path: str,
+    sample_rate_expected: int = 16_000,
+    hop_length: int | None = None,
+    max_seconds: int = 3
+) -> Tensor:
+    """
+    Load an audio file, resample if necessary, and return a normalized 1D PyTorch tensor (mono).
+    
+    Args:
+        audio_path: Path to the audio file
+        sample_rate_expected: Target sample rate in Hz (default: 16000)
+        hop_length: Optional hop length for padding alignment
+        max_seconds: Maximum duration in seconds (default: 3)
+        
+    Returns:
+        Normalized audio waveform as a 1D PyTorch tensor
+    """
+    audio = Audio.from_file(audio_path, strict=False)
+    
+    if audio.sampling_rate != sample_rate_expected:
+        audio.resample(sample_rate_expected)
+    
+    waveform = torch.tensor(audio.audio_array, dtype=torch.float32)
+    
+    # Truncate if exceeds max duration
+    max_length = int(max_seconds * sample_rate_expected)
+    if waveform.shape[-1] > max_length:
+        start_pos = random.randint(0, waveform.shape[-1] - max_length - 1)
+        waveform = waveform[..., start_pos:start_pos + max_length]
+    
+    # Pad if hop_length is specified
+    if hop_length is not None:
+        length = waveform.shape[-1]
+        left_pad = math.ceil(length / hop_length) * hop_length - length
+        if left_pad > 0:
+            waveform = F.pad(waveform, (left_pad, 0))
+    
+    return waveform.squeeze()
+
+
+if __name__ == '__main__':
+    read_json("coucou.json")
