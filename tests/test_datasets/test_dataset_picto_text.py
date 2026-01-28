@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from panta_gen.data_processing.dataset import Text_Picto_Dataset
+from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.data_processing.base_dataset import AvailableTasks
 
 
@@ -9,8 +9,8 @@ json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "t
 
 @pytest.fixture
 def dataset():
-    """Fixture to load the Text_Picto_Dataset."""
-    return Text_Picto_Dataset(str(json_path))
+    """Fixture to load the Text_Speech_Dataset."""
+    return PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
 
 
 def test_dataset_initialization(dataset):
@@ -42,10 +42,9 @@ def test_dataset_getitem_types(dataset):
 
 def test_dataset_available_tasks(dataset):
     """Test that available tasks are correct."""
-    tasks = dataset.available_tasks
-    assert isinstance(tasks, list)
-    assert AvailableTasks.TEXT2PICTO in tasks
-    assert AvailableTasks.PICTO2TEXT in tasks
+    tasks = dataset.tasks
+    assert isinstance(tasks, AvailableTasks)
+    assert AvailableTasks.PICTO2TEXT == tasks
 
 
 def test_dataset_index_out_of_bounds(dataset):

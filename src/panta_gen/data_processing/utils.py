@@ -26,7 +26,7 @@ def read_json(path: str) -> dict[str, Any]:
         return json.load(f)
     
 
-def resolve_path(path1: str | Path, path2: str | Path) -> Path:
+def resolve_path(path1: str | Path, path2: str | Path, **kwargs) -> Path:
     """
     Resolve a path relative to a base path.
     

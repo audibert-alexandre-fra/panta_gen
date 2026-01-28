@@ -1,7 +1,7 @@
 from pathlib import Path
 import pytest
-from panta_gen.data_processing.dataset import Text_Speech_Dataset
 from panta_gen.data_processing.base_dataset import AvailableTasks
+from panta_gen.data_processing.dataset import PantaDataset
 
 
 json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
@@ -11,7 +11,7 @@ json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "t
 @pytest.fixture
 def dataset():
     """Fixture to load the Text_Speech_Dataset."""
-    return Text_Speech_Dataset(str(json_path))
+    return PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.SPEECH2TEXT)
 
 
 def test_dataset_initialization(dataset):
@@ -48,10 +48,3 @@ def test_dataset_getitem_out_of_bounds(dataset):
     with pytest.raises(IndexError):
         dataset[len(dataset)]
 
-
-def test_available_tasks(dataset):
-    """Test that available tasks are correct."""
-    tasks = dataset.available_tasks
-    assert isinstance(tasks, list)
-    assert AvailableTasks.SPEECH2TEXT in tasks
-    assert AvailableTasks.TEXT2SPEECH in tasks
