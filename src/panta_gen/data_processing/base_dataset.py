@@ -65,6 +65,6 @@ class BasePantaDataset(Dataset, ABC):
 
     @property
     @abstractmethod
-    def tasks(self) -> AvailableTasks:
+    def tasks(self) -> AvailableTasks | list[AvailableTasks]:
         """Return the list of available tasks for this dataset."""
         pass

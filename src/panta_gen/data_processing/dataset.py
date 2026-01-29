@@ -66,3 +66,20 @@ class PantaDataset(BasePantaDataset):
         """Return the list of available tasks for this dataset."""
         return self._task
 
+
+class UnifiedPantaDataset(BasePantaDataset):
+    def __init__(self, datasets: list[PantaDataset]):
+        self.datasets = datasets
+
+    def __len__(self):
+        return sum(len(ds) for ds in self.datasets)
+
+    def __getitem__(self, task_idx_pair):
+        task, idx = task_idx_pair
+        return self.datasets[task][idx]
+    def nb_tasks(self):
+        return len(self.datasets)
+
+    @override
+    def tasks(self) -> list[AvailableTasks]:
+        return [ds.tasks for ds in self.datasets]
