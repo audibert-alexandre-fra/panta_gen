@@ -1,0 +1,112 @@
+from pathlib import Path
+
+import torch
+
+from panta_gen.data_processing.base_collate import GroupedPantaCollate
+from panta_gen.data_processing.base_dataset import AvailableTasks
+from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
+from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
+from panta_gen.processor.base_processor import PantaProcessor
+from panta_gen.read_config import read_config
+
+def test_collate_picto_to_text_simple():
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT),
+                                ]
+                            )
+    batch_size = 2
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1)
+    processor = PantaProcessor(
+        text_model_name=config["processor"]["text_model_name"]["model"],
+        speech_model_str=config["processor"]["speech_model_str"]["model"]
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    for batch in dataloader:
+        print(batch)
+
+
+def test_collate_text_to_picto_encode_decode():
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
+    batch_size = 4
+    dataset_single.dataset = dataset_single.dataset[:batch_size]
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    dataset_single
+                                ]
+                            )
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
+    processor = PantaProcessor(
+        text_model_name=config["processor"]["text_model_name"]["model"],
+        speech_model_str=config["processor"]["speech_model_str"]["model"]
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    for batch in dataloader:
+        for text, data in zip(processor.decode(batch["input_ids"]), dataset_single.dataset):
+            process = text.replace(processor.tokenizer.pad_token, "")
+            process = process.replace("[IMG]", "")
+            ground_true = processor.tokenizer.bos_token + data['text'] + processor.tokenizer.eos_token
+            assert process == ground_true, f"The text is not the same {process} != {ground_true}"
+
+
+def test_length():
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
+    batch_size = 2
+    dataset_single.dataset = dataset_single.dataset[:batch_size]
+    dataset_single.dataset[0]["text"]*= 1000
+    dataset_single.dataset[0]['pictos_path'] *= 100
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    dataset_single
+                                ]
+                            )
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
+    processor = PantaProcessor(
+        text_model_name=config["processor"]["text_model_name"]["model"],
+        speech_model_str=config["processor"]["speech_model_str"]["model"]
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    for batch in dataloader:
+        assert batch["input_ids"].shape[0] <= 2048
+
+
+def test_manual():
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
+    batch_size = 2
+    dataset_single.dataset = dataset_single.dataset[:batch_size]
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    dataset_single
+                                ]
+                            )
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
+    processor = PantaProcessor(
+        text_model_name=config["processor"]["text_model_name"]["model"],
+        speech_model_str=config["processor"]["speech_model_str"]["model"]
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    ground_trues = [
+        '<s>[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG]Bonjour, comment allez-vous?</s>',
+        '<pad><pad><pad><s>[IMG][IMG][IMG][IMG][IMG][IMG]Ceci est un exemple de texte.</s>'
+    ]
+    for batch in dataloader:
+        outputs = list(processor.decode(batch["input_ids"]))
+        assert outputs == ground_trues
+
+
+
+if __name__ == "__main__":
+    test_manual()

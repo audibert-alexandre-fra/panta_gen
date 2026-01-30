@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Literal
 import torch
@@ -14,19 +15,51 @@ class PantaProcessor(ProcessorMixin):
     add_attributes = ["tokenizer", "image_processor", "feature_extractor"]
     def __init__(
             self,
+            model_max_length: int = 2048,
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-8B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
         ) -> None:
-        tokenizer = MistralCommonBackend.from_pretrained(text_model_name)
-        image_processor = ImagePreprocessorPanta(text_model_name)
+        tokenizer = MistralCommonBackend.from_pretrained(
+            text_model_name,
+            model_max_length=model_max_length
+        )
+        image_processor = ImagePreprocessorPanta(
+            model_max_length,
+            text_model_name,
+        )
         if speech_model_str == "openai/whisper-large-v3":
             feature_extractor = WhisperFeatureExtractor.from_pretrained(speech_model_str)
         else:
             feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
         super().__init__(tokenizer, image_processor, feature_extractor)
     
-    def decode_picto(self, tokens: torch.Tensor | list[int], path_to_save: str="picto.png"):
-        self.image_processor.decode(tokens=tokens, path_to_save=path_to_save)
+    def decode_picto(self,
+                     tokens: list[torch.Tensor] | list[list[int]],
+                     remove_special_token: bool=True,
+                     save_image: bool=False,
+                     folder_path: str="picto"
+        ) -> list[list[int]]:
+        os.makedirs(folder_path, exist_ok=True)
+        outputs = []
+        for index, text in enumerate(tokens):
+            outputs.append(self.image_processor.decode(
+                text,
+                remove_special_token=remove_special_token,
+                save_image=save_image,
+                path_to_save=os.path.join(folder_path, f"{index}.png")
+            )
+        )
+        return outputs
+    
+    def encode_picto(
+              self,
+              images: list[list[str]],
+              add_special_text_token: list[int] | None = None
+        ) -> list[list[int]]:
+        return self.image_processor.encode_batch(
+            images,
+            add_special_text_token=add_special_text_token
+        )
     
     @override
     @classmethod

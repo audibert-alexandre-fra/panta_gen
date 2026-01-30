@@ -46,10 +46,13 @@ def test_simple_processor_on_images(images_inputs):
         torch.tensor(range(5, 15))
     )
 )
-def test_decoding(tokens):
+
+def test_decoding_no_save(tokens):
     processor = PantaProcessor()
     with tempfile.TemporaryDirectory() as tmpdir:
-        processor.image_processor.decode(tokens, os.path.join(tmpdir, "test.png"))
+        processor.image_processor.decode(tokens, path_to_save=os.path.join(tmpdir, "test.png"))
+        assert not os.path.exists(os.path.join(tmpdir, "test.png"))
+
 
 
 @pytest.mark.parametrize(
@@ -59,11 +62,14 @@ def test_decoding(tokens):
         torch.tensor(range(5, 15))
     )
 )
-def test_decoding_picto_processor(tokens):
+def test_decoding_save(tokens):
     processor = PantaProcessor()
     with tempfile.TemporaryDirectory() as tmpdir:
-        processor.decode_picto(tokens, os.path.join(tmpdir, "test.png"))
+        processor.image_processor.decode(tokens, remove_special_token=True, save_image=True, path_to_save=os.path.join(tmpdir, "test.png"))
+        assert os.path.exists(os.path.join(tmpdir, "test.png"))
+
+
 
 
 if __name__ == "__main__":
-    test_simple_image_encoding()
+    test_decoding_save( list(range(5, 15)))

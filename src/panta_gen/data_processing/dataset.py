@@ -76,7 +76,8 @@ class UnifiedPantaDataset(BasePantaDataset):
 
     def __getitem__(self, task_idx_pair):
         task, idx = task_idx_pair
-        return self.datasets[task][idx]
+        output = {**self.datasets[task][idx], "task": self.datasets[task].tasks}
+        return output
     def nb_tasks(self):
         return len(self.datasets)
 

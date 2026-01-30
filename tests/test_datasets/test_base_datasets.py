@@ -64,15 +64,6 @@ class TestTasks:
         with pytest.raises(AttributeError):
             task.name = "speech2text"
 
-    def test_tasks_creation_with_default_collate(self):
-        """Test that Tasks can be created with default collate function."""
-        task = Tasks(
-            name="text2speech",
-            inputs=(Modalities.TEXT,),
-            outputs=(Modalities.SPEECH,),
-        )
-        assert task.collate is None
-
     def test_tasks_creation_with_custom_collate(self):
         """Test that Tasks can be created with a custom collate function."""
         custom_collate = lambda x: x

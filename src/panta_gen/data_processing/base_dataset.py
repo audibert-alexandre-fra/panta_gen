@@ -5,6 +5,8 @@ from typing import Any, Callable, Literal, NamedTuple, TypeAlias
 
 from torch.utils.data import Dataset
 
+from panta_gen.data_processing.collate import PictoToTextCollate, TextToPictoCollate
+
 
 # Type aliases
 NameInput: TypeAlias = Literal[
@@ -48,15 +50,15 @@ class Tasks:
     name: TaskName
     inputs: tuple[Modalities, ...]
     outputs: tuple[Modalities, ...]
-    collate: Callable = field(default_factory=lambda: None)
+    collate: Callable = field(default=lambda *args, **kwargs: None)
 
 
 class AvailableTasks(Enum):
     """Available task definitions."""
     TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,))
     SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT,))
-    TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,))
-    PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,))
+    TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,), collate=TextToPictoCollate())
+    PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate())
 
 
 # Base classes

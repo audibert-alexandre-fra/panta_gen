@@ -1,0 +1,6 @@
+processor:
+  text_model_name:
+    model: "mistralai/Ministral-3-8B-Base-2512"
+    model_max_length: 2048
+  speech_model_str:
+    model: "openai/whisper-large-v3"

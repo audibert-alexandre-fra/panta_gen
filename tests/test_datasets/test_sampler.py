@@ -4,9 +4,11 @@ from pathlib import Path
 
 import torch
 
+from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
+from panta_gen.processor.base_processor import PantaProcessor
 
 
 json_path_text_speech = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
@@ -21,8 +23,12 @@ def test_build_dataloader():
                             )
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1)
-
-    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size)
+    processor = PantaProcessor()
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
 
     for batch in dataloader:
         print(batch)
+
+if __name__ == "__main__":
+    test_build_dataloader()
