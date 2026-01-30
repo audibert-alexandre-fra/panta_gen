@@ -8,5 +8,4 @@ Code Multi-Modal of Panta
 pip install uv
 uv sync
 uv pip install -e .
-uv pip install panta-common
 ```
