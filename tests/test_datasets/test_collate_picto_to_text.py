@@ -108,5 +108,32 @@ def test_manual():
 
 
 
+def test_labels():
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
+    batch_size = 2
+    dataset_single.dataset = dataset_single.dataset[:batch_size]
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    dataset_single
+                                ]
+                            )
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
+    processor = PantaProcessor(
+        text_model_name=config["processor"]["text_model_name"]["model"],
+        speech_model_str=config["processor"]["speech_model_str"]["model"]
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,  48227,  47010,   1044,   7739, 102026,  21938,   1063,
+              2],
+        [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   1067,  22830,   1709,   1457,  18624,   1311,  40790,   1046,
+              2]])
+    for batch in dataloader:
+        assert torch.all(torch.eq(batch["labels"], labels))
+
 if __name__ == "__main__":
-    test_manual()
+    test_labels()

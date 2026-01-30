@@ -100,7 +100,3 @@ def audio_preprocess(
             waveform = F.pad(waveform, (left_pad, 0))
     
     return waveform.squeeze()
-
-
-if __name__ == '__main__':
-    read_json("coucou.json")

@@ -11,6 +11,7 @@ dependencies = [
     "soxr>=1.0.0",
     "torch>=2.10.0",
     "torchvision>=0.25.0",
+    "transformers==5.0.0rc0",
 ]
 
 [tool.uv.workspace]

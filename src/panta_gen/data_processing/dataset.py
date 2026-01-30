@@ -6,20 +6,21 @@ from panta_gen.data_processing.utils import read_json, resolve_path
 from panta_gen.data_processing.utils import resolve_path
 from typing_extensions import override
 
+
 class PantaDataset(BasePantaDataset):
     """Dataset for handling text and speech data pairs."""
     
-    def __init__(self, jsons_path: list[str], task: AvailableTasks) -> None:
+    def __init__(self, jsons_path: list[str], task: AvailableTasks, *args, **kwargs) -> None:
         """Initialize the dataset from a JSON file.
         
         Args:
             json_path: Path to the JSON file containing the dataset.
         """
-        super().__init__()
-        self.dataset = self.init_dataset(jsons_path=jsons_path)
+        super().__init__(*args, **kwargs)
+        self.dataset : list[dict]= self.init_dataset(jsons_path=jsons_path)
         self._task = task
     
-    def init_dataset(self, jsons_path: list[str]):
+    def init_dataset(self, jsons_path: list[str]) -> list[dict[str, Any]]:
         """
         Initialize the dataset from a list of JSON files.
         
@@ -44,14 +45,14 @@ class PantaDataset(BasePantaDataset):
         """Return the number of samples in the dataset."""
         return len(self.dataset)
 
-    def __getitem__(self, index: int) -> dict[str, Any]:
+    def __getitem__(self, index: int) -> dict[str, str]:
         """Retrieve a sample from the dataset.
         
         Args:
             index: Index of the sample.
             
         Returns:
-            Dictionary containing text and speech_path in Paths form
+            Dictionary containing text and speech_paths or pictos_paths
         """
         sample = {}
         for modality in self._task.value.inputs:
@@ -63,24 +64,46 @@ class PantaDataset(BasePantaDataset):
     @property
     @override
     def tasks(self) -> AvailableTasks:
-        """Return the list of available tasks for this dataset."""
+        """Return the task of the dataset."""
         return self._task
 
 
 class UnifiedPantaDataset(BasePantaDataset):
-    def __init__(self, datasets: list[PantaDataset]):
+    """ Dataset used to merge Panta datasets to a single unified dataset. """
+    def __init__(self, datasets: list[PantaDataset], *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
         self.datasets = datasets
 
-    def __len__(self):
+    def __len__(self) -> int:
+        """Return the number of samples in the dataset."""
         return sum(len(ds) for ds in self.datasets)
 
-    def __getitem__(self, task_idx_pair):
+    def __getitem__(self, task_idx_pair: tuple[int, int]) -> dict[str, Any]:
+        """ 
+        Extract one sample from one of the datasets.
+        Args:
+            task_idx_pair (tuple[int, int]): The index of the dataset and index of the sample.
+
+        Returns:
+            dict[str, Any]: Retourn 
+        """
         task, idx = task_idx_pair
         output = {**self.datasets[task][idx], "task": self.datasets[task].tasks}
         return output
-    def nb_tasks(self):
+
+    def nb_datasets(self) -> int:
+        """ Method which returns the numbers of merged datasets
+
+        Returns:
+            int: Number of merged datasets
+        """
         return len(self.datasets)
 
     @override
     def tasks(self) -> list[AvailableTasks]:
-        return [ds.tasks for ds in self.datasets]
+        """ Return all tasks of the datasets
+
+        Returns:
+            list[AvailableTasks]: Available tasks
+        """
+        return list(set(ds.tasks for ds in self.datasets))

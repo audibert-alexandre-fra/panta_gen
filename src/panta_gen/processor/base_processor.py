@@ -1,36 +1,50 @@
+""" Base class for Panata Processor"""
 import os
-from pathlib import Path
 from typing import Literal
 import torch
 from transformers import AutoProcessor, WhisperFeatureExtractor
 from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
-from panta_gen.processor.feature_extractor import PantaFeatureExtractor
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
 
 
-
 class PantaProcessor(ProcessorMixin):
-    add_attributes = ["tokenizer", "image_processor", "feature_extractor"]
+    add_attributes = ["tokenizer", "image_processor", "feature_extractor"] # Add attributes for constructor processor
     def __init__(
             self,
             model_max_length: int = 2048,
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-8B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
         ) -> None:
+        """ Constructor for panta processor
+
+        Args:
+            model_max_length (int, optional): _Maximum length of the model for each modalities. Defaults to 2048.
+            text_model_name (Literal[&quot;mistralai, optional): LLM model head. Defaults to "mistralai/Ministral-3-8B-Base-2512".
+            speech_model_str (Literal[&quot;PantagrueLLM, optional): Speech model. Defaults to "openai/whisper-large-v3".
+        """
+        # Load tokenizer
         tokenizer = MistralCommonBackend.from_pretrained(
             text_model_name,
             model_max_length=model_max_length
         )
+        # Horrible things to make it work
+        setattr(tokenizer, "init_kwargs", {"model_max_length": model_max_length})
+        # Load image processor, in our case of Mistral it is the same than llm model. Warning to change if needed
         image_processor = ImagePreprocessorPanta(
             model_max_length,
             text_model_name,
         )
-        if speech_model_str == "openai/whisper-large-v3":
-            feature_extractor = WhisperFeatureExtractor.from_pretrained(speech_model_str)
-        else:
-            feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
+        # Load speech feature extractor
+        match speech_model_str:
+            case "PantagrueLLM/speech-large-14K":
+                feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
+            case "openai/whisper-large-v3":
+                feature_extractor = WhisperFeatureExtractor.from_pretrained(speech_model_str)
+            case _:
+                raise ValueError(f"Unknown speech model {speech_model_str}")
+        # Call constructor
         super().__init__(tokenizer, image_processor, feature_extractor)
     
     def decode_picto(self,
@@ -39,8 +53,22 @@ class PantaProcessor(ProcessorMixin):
                      save_image: bool=False,
                      folder_path: str="picto"
         ) -> list[list[int]]:
-        os.makedirs(folder_path, exist_ok=True)
+        """ Function to Decode pictogram from our base vocabulary. 
+
+        Args:
+            tokens (list[torch.Tensor] | list[list[int]]): Tokens
+            remove_special_token (bool, optional): If we remove special tokens. Defaults to True.
+            save_image (bool, optional): Save all batch picto in folder path : Warning remove special token should be set to True. Defaults to False.
+            folder_path (str, optional): _description_. Defaults to "picto".
+
+        Returns:
+            list[list[int]]: _description_
+        """
+        if save_image and remove_special_token:
+            # Create folder is necessary
+            os.makedirs(folder_path, exist_ok=True)
         outputs = []
+        # For each sentence build Documents
         for index, text in enumerate(tokens):
             outputs.append(self.image_processor.decode(
                 text,
@@ -49,6 +77,7 @@ class PantaProcessor(ProcessorMixin):
                 path_to_save=os.path.join(folder_path, f"{index}.png")
             )
         )
+        # Return Decoded picto
         return outputs
     
     def encode_picto(
@@ -56,6 +85,15 @@ class PantaProcessor(ProcessorMixin):
               images: list[list[str]],
               add_special_text_token: list[int] | None = None
         ) -> list[list[int]]:
+        """ Method to transform Picto into a list of id
+
+        Args:
+            images (list[list[str]]): list of list of picto id
+            add_special_text_token (list[int] | None, optional): Add special token, if we want to add [TEXT] tokens. Defaults to None.
+
+        Returns:
+            list[list[int]]: List of list of id
+        """
         return self.image_processor.encode_batch(
             images,
             add_special_text_token=add_special_text_token
@@ -63,20 +101,8 @@ class PantaProcessor(ProcessorMixin):
     
     @override
     @classmethod
-    def get_attributes(cls):
+    def get_attributes(cls: "PantaProcessor") -> list[str]:
+        """ Return all attributes of the class"""
         attrs = super().get_attributes()
         attrs.extend(cls.add_attributes)
         return attrs
-
-
-if __name__ == '__main__':
-    processor = PantaProcessor()
-    a = batch_enc = processor(
-        text=["Bonjour à Tous"],
-        return_tensors="pt",
-        padding=True
-    )
-    path_data = Path(__file__).resolve().parent.parent.parent.parent / "data_exemples" / "11100.png"
-    processor.image_processor.decode([0, 1, 2, 3, 4])
-    processor.image_processor.decode(torch.tensor([0, 1, 2, 3, 4]))
-

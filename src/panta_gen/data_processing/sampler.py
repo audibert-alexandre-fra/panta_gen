@@ -16,26 +16,27 @@ class GlobalTaskDistributedSampler(Sampler):
         seed: int = 0,
         shuffle: bool = True
     ):
+        
         """
         Initialize the GlobalTaskDistributedSampler.
 
         Args:
-            datasets (UnifiedPantaDataset): The dataset to sample from.
-            batch_size (int): The batch size for each rank.
-            rank (int): The rank of the current process.
-            world_size (int): The total number of processes.
-            seed (int, optional): The manual seed to use for shuffling. Defaults to 0.
-            shuffle (bool, optional): Whether to shuffle the dataset at each epoch. Defaults to True.
+            datasets: UnifiedPantaDataset to sample from.
+            batch_size: The batch size to sample.
+            rank: The rank of the current process.
+            world_size: The total number of processes.
+            seed: The seed for the random number generator.
+            shuffle: Whether to shuffle the samples or not.
         """
-        self.length: int = None
-        self.datasets = datasets
-        self.batch_size = batch_size
-        self.rank = rank
-        self.world_size = world_size
-        self.seed = seed
-        self.shuffle = shuffle
-        self.epoch = 0
-        self.effective_batch_size = self.batch_size * self.world_size
+        self.length: int | None = None # Compute on the fly
+        self.datasets: UnifiedPantaDataset = datasets
+        self.batch_size: int = batch_size
+        self.rank: int = rank
+        self.world_size: int = world_size
+        self.seed: int = seed
+        self.shuffle: int = shuffle
+        self.epoch: int = 0 # used for deterministic shuffling; should be set to the current epoch
+        self.effective_batch_size: int = self.batch_size * self.world_size
 
     def set_epoch(self, epoch: int) -> None:
         """
@@ -46,7 +47,7 @@ class GlobalTaskDistributedSampler(Sampler):
         """
         self.epoch = epoch
     
-    def __len__(self):
+    def __len__(self) -> int:
         """
         Return the length of the sampler.
 
@@ -98,12 +99,13 @@ class GlobalTaskDistributedSampler(Sampler):
             indices = [indices[idx * self.effective_batch_size: (idx + 1) * self.effective_batch_size] for idx in indices_permute]
             indices = [idx for batch in indices for idx in batch] 
         else:
+            # No shulffing
             indices = []
             for index, dataset in enumerate(self.datasets.datasets):
                 indice_dataset = list(range(len(dataset)))
                 indice_dataset = indice_dataset[: len(dataset) // self.effective_batch_size * self.effective_batch_size]
                 indices.extend([(index, idx) for idx in indice_dataset])
-
+        # Sanity Check
         assert len(indices) % self.effective_batch_size == 0, (
             f"Indices size {len(indices)} is not a multiple of effective_batch_size {self.effective_batch_size}\n"
             f"Please check your batch size and world size configuration."

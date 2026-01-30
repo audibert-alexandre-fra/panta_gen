@@ -1,9 +1,7 @@
 from logging import warning
-import os
 import torch
 from transformers.models.pixtral.image_processing_pixtral import PixtralImageProcessor
 from PIL import Image
-from transformers.image_utils import ChannelDimension
 from typing_extensions import override
 from typing import Any
 import pathlib
@@ -11,7 +9,18 @@ from torch.nn.utils.rnn import pad_sequence
 from transformers.utils.chat_template_utils import Tensor
 
 
+
+
+
 def convert_png_image(path_to_png: str) -> "PIL.Image.Image":
+    """ Convert path to png and avoid to have transparent background
+
+    Args:
+        path_to_png (str): path to the .png
+
+    Returns:
+        PIL.Image.Image: Return Pil image to be managed by the processor
+    """
     image = Image.open(path_to_png)
     # Convert palette ("P") to RGBA first
     if image.mode == "P":
@@ -27,8 +36,15 @@ def convert_png_image(path_to_png: str) -> "PIL.Image.Image":
 
 
 def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_picto: str) -> str:
-    """
-    Concatène toutes les images d'un item et sauvegarde en PNG dans le répertoire courant.
+    """ Save image concatenation
+
+    Args:
+        path_list (list[str]): List of images name
+        path_to_save (str): Path to save concatenated image
+        path_to_picto (str): Path to access to pictos
+
+    Returns:
+        str: Path to the saved image
     """
     images = preprocess_path(images=path_list, path_to_picto=path_to_picto)
     # Récupérer les tailles
@@ -45,6 +61,15 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
     return filename
 
 def preprocess_path(images: list[list] | list | Any, path_to_picto: str) -> list[list] | list | Any:
+    """ Add absolute path to list[list] | list | Any
+
+    Args:
+        images (list[list] | list | Any): In general it would be the list of the pictogrammes
+        path_to_picto (str): Path to access to pictos
+
+    Returns:
+        list[list] | list | Any: Return new paths with absolute path
+    """
     if isinstance(images, list):
         return [
             preprocess_path(images=image, path_to_picto=path_to_picto) for image in images
@@ -56,40 +81,67 @@ def preprocess_path(images: list[list] | list | Any, path_to_picto: str) -> list
             return images
 
 
-
 class ImagePreprocessorPanta(PixtralImageProcessor):
     def __init__(self, model_max_length: int, *args, **kwargs):
+        """ Constructor of Panta. Herite from Mistral ToDo change is it is needed
+
+        Args:
+            model_max_length (int): Maximum length of the output
+        """
         super().__init__(*args, **kwargs)
         self.model_max_length = model_max_length
         self.picto2id: dict | None = None
         self.id2picto: dict | None = None
         self.id_special_token: list | None = None
-        self.special_tokens: list = [("CLS", "bos"), ("PAD", "pad"), ("TEXT", "text"), ("EOS", "eos")]
+        self.special_tokens: list = [("CLS", "bos"), ("PAD", "pad"), ("TEXT", "text"), ("EOS", "eos")] # special tokens
         self.path_to_picto = pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac"
         self.init_vocabulary()
 
     @property
-    def length(self):
+    def length(self) -> int:
+        """Return the length of the vocabulary."""
         return len(self.picto2id)
     
     def init_vocabulary(self) -> None:
-        picto2id = {}
-        id = -1
-        for token in self.special_tokens:
+        """ Initialize the vocabulary"""
+        picto2id = {} # Final vocabulary
+        id = -1 # Started ID
+        for token in self.special_tokens: # Add special tokens
             id += 1
             picto2id[token[0]] = id
-            setattr(self, token[1] + '_token', token[0])
-            setattr(self, token[1] + '_token_id', id)
+            setattr(self, token[1] + '_token', token[0]) # Add special tokens
+            setattr(self, token[1] + '_token_id', id) # Add special tokens
         self.id_special_token = [v for v in picto2id.values()]
         for data in sorted(self.path_to_picto.iterdir()):
             if data.name.endswith(".png"):
                 id += 1
                 picto2id[data.name] = id
-        assert len(picto2id) == len(set([id for id in picto2id.values()]))
-        self.picto2id = picto2id
-        self.id2picto = {v:k for k,v in picto2id.items()}
+        assert len(picto2id) == len(set([id for id in picto2id.values()])) # Check if the vocabulary is unique
+        assert list(range(len(picto2id))) == list(sorted(picto2id.values(), reverse=False)) # Sanity check no space in the vocabulary
+        self.picto2id = picto2id # Set the final vocabulary
+        self.id2picto = {v:k for k,v in picto2id.items()} # Reverse vocabulary
     
-    def decode(self, tokens: Tensor | list[int], remove_special_token: bool=False, save_image: bool=False, path_to_save: str="picto.png") -> None:
+    def decode(
+            self,
+            tokens: Tensor | list[int],
+            remove_special_token: bool=False,
+            save_image: bool=False,
+            path_to_save: str="picto.png"
+        ) -> list[str]:
+        """ Decode the output of the model
+
+        Args:
+            tokens (Tensor | list[int]): Output of the model
+            remove_special_token (bool, optional): Remove special token. Defaults to False.
+            save_image (bool, optional): If we want to save the image in path to save image Warning to save images remove special token should be True. Defaults to False.
+            path_to_save (str, optional): Path to save images. Defaults to "picto.png".
+
+        Raises:
+            ValueError: _description_
+
+        Returns:
+            list[str]: Path to picto + special tokens
+        """
         if isinstance(tokens, Tensor):
             tokens = tokens.tolist()
         if isinstance(tokens, list):
@@ -109,13 +161,22 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
     def encode_batch(self,
                      images: list[list[str]],
                      add_special_text_token: list[int] | None = None
-        ) -> Tensor:
+        ) -> dict[str, torch.Tensor]:
+        """ Encode picto path to their id
+
+        Args:
+            images (list[list[str]]): list of picto paths
+            add_special_text_token (list[int] | None, optional): The numbers of special text. Defaults to None.
+
+        Returns:
+            dict[str, torch.Tensor]: input_ids_picto, attention_mask_picto
+        """
         picto_id = [
             [self.picto2id[self.bos_token]] + [self.picto2id[picto] for picto in image] + [self.picto2id[self.eos_token]]
             for image in images
         ]
         if add_special_text_token is not None:
-            assert len(add_special_text_token) == len(images)
+            assert len(add_special_text_token) == len(images), "The length of add_special_text_token and images should be the same"
             picto_id = [ [self.text_token_id]*nb_text_token + single_id
                         for nb_text_token, single_id in zip(add_special_text_token, picto_id)
                     ]
@@ -128,8 +189,6 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
             "attention_mask_picto": attention_mask
         }
         return dict_outputs
-        
-
 
     @override
     def preprocess(self,
@@ -137,9 +196,6 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
                    *args,
                    **kwargs
             ):
+        """ Simple overide to allow the image processor to process path directly"""
         images = preprocess_path(images=images, path_to_picto=self.path_to_picto)
         return super().preprocess(images, *args, **kwargs)
-
-
-if __name__ == '__main__':
-    processor = ImagePreprocessorPanta("mistralai/Ministral-3-8B-Base-2512")

@@ -1,20 +1,21 @@
+""" Base class for Panta datasets."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Literal, NamedTuple, TypeAlias
-
 from torch.utils.data import Dataset
-
+from panta_gen.data_processing.base_collate import PantaCollate
 from panta_gen.data_processing.collate import PictoToTextCollate, TextToPictoCollate
 
 
-# Type aliases
+# Base types for inputs modalities in the json
 NameInput: TypeAlias = Literal[
     "speech_path",
     "text",
     "pictos_path",
 ]
 
+# Type name for task
 TaskName: TypeAlias = Literal[
     "text2speech",
     "speech2text",
@@ -29,7 +30,7 @@ class ModalityProcess(NamedTuple):
     process: Callable[[Any], Any]
 
 
-# Utility functions
+# Utility functions / Should be useless at the end
 def identity_function(x: Any) -> Any:
     """Identity function that returns input unchanged."""
     return x
@@ -37,20 +38,19 @@ def identity_function(x: Any) -> Any:
 
 # Enums
 class Modalities(Enum):
-    """Available data modalities and their processing functions."""
+    """Available data modalities and their processing functions. TODO: could be remove if processing is not needed.s"""
     SPEECH = ModalityProcess(name="speech_path", process=identity_function)
     TEXT = ModalityProcess(name="text", process=identity_function)
     PICTO = ModalityProcess(name="pictos_path", process=identity_function)
 
 
-# Data classes
 @dataclass(frozen=True)
 class Tasks:
     """Task configuration with inputs, outputs and collate function."""
     name: TaskName
     inputs: tuple[Modalities, ...]
     outputs: tuple[Modalities, ...]
-    collate: Callable = field(default=lambda *args, **kwargs: None)
+    collate: PantaCollate = field(default=lambda *args, **kwargs: None)
 
 
 class AvailableTasks(Enum):
