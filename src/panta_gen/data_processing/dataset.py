@@ -35,8 +35,8 @@ class PantaDataset(BasePantaDataset):
             new_dataset = read_json(dataset_path)
             new_dataset_path_absolute_path = Path(dataset_path).resolve().parent
             for i, data in enumerate(new_dataset):
-                if 'path' in list(data.keys()):
-                    for single_key in data.keys():
+                for single_key in data.keys():
+                    if "path" in single_key and isinstance(data[single_key], (str, Path)):
                         new_dataset[i][single_key] = resolve_path(data[single_key], new_dataset_path_absolute_path)
             datasets.extend(new_dataset)
         return datasets

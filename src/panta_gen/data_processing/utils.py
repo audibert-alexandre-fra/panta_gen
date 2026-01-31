@@ -1,13 +1,11 @@
 import json
 import math
-import os
 import random
 from typing import Any
 from pathlib import Path
 from torch import Tensor
-import torch.nn.functional as F
-import torch
 from mistral_common.audio import Audio
+import numpy as np
 
 
 def read_json(path: str) -> dict[str, Any]:
@@ -65,7 +63,7 @@ def audio_preprocess(
     audio_path: str,
     sample_rate_expected: int = 16_000,
     hop_length: int | None = None,
-    max_seconds: int = 3
+    max_seconds: int = -1
 ) -> Tensor:
     """
     Load an audio file, resample if necessary, and return a normalized 1D PyTorch tensor (mono).
@@ -79,24 +77,24 @@ def audio_preprocess(
     Returns:
         Normalized audio waveform as a 1D PyTorch tensor
     """
-    audio = Audio.from_file(audio_path, strict=False)
+    waveform = Audio.from_file(audio_path, strict=False)
     
-    if audio.sampling_rate != sample_rate_expected:
-        audio.resample(sample_rate_expected)
+    if waveform.sampling_rate != sample_rate_expected:
+        waveform.resample(sample_rate_expected)
     
-    waveform = torch.tensor(audio.audio_array, dtype=torch.float32)
-    
+    waveform = waveform.audio_array
     # Truncate if exceeds max duration
-    max_length = int(max_seconds * sample_rate_expected)
-    if waveform.shape[-1] > max_length:
-        start_pos = random.randint(0, waveform.shape[-1] - max_length - 1)
-        waveform = waveform[..., start_pos:start_pos + max_length]
+    if max_seconds > 0:
+        max_length = int(max_seconds * sample_rate_expected)
+        if waveform.shape[-1] > max_length:
+            start_pos = random.randint(0, waveform.shape[-1] - max_length - 1)
+            waveform = waveform[..., start_pos:start_pos + max_length]
     
     # Pad if hop_length is specified
     if hop_length is not None:
         length = waveform.shape[-1]
         left_pad = math.ceil(length / hop_length) * hop_length - length
         if left_pad > 0:
-            waveform = F.pad(waveform, (left_pad, 0))
-    
+            # waveform : np.array de forme (N,)
+            waveform = np.pad(waveform, (left_pad, 0), mode='constant', constant_values=0)
     return waveform.squeeze()

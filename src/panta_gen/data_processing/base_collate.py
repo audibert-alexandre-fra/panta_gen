@@ -14,7 +14,8 @@ InputModel: TypeAlias = Literal[
     "input_ids_picto",
     "attention_mask_picto",
     "labels",
-    "labels_picto"
+    "labels_picto",
+    "attention_mask_audio_encoder",
 ]
 
 

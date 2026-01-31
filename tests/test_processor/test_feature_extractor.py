@@ -25,7 +25,7 @@ def test_simple_image_encoding(sound_inputs, speech_model_str):
 if __name__ == '__main__':
     print(
         test_simple_image_encoding(Path(__file__).resolve().parent.parent.parent / "data_exemples" / "1.wav",
-                                   speech_model_str="PantagrueLLM/speech-large-14K")
+                                   speech_model_str="openai/whisper-large-v3")
     )
 
 
