@@ -7,16 +7,18 @@ from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
-
+from torch import nn
+from transformers import DacModel
 
 class PantaProcessor(ProcessorMixin):
     add_attributes = ["tokenizer", "image_processor", "feature_extractor"] # Add attributes for constructor processor
     def __init__(
             self,
+            audio_tokenizer: DacModel = None,
             model_max_length: int = 2048,
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-8B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
-            compress_audio_ration: int = 2, 
+            compress_audio_ration: int = 2, #TODO changer le nom
         ) -> None:
         """ Constructor for panta processor
 
@@ -25,6 +27,7 @@ class PantaProcessor(ProcessorMixin):
             text_model_name (Literal[&quot;mistralai, optional): LLM model head. Defaults to "mistralai/Ministral-3-8B-Base-2512".
             speech_model_str (Literal[&quot;PantagrueLLM, optional): Speech model. Defaults to "openai/whisper-large-v3".
         """
+        self.model_max_length = model_max_length
         # Load tokenizer
         tokenizer = MistralCommonBackend.from_pretrained(
             text_model_name,
@@ -47,7 +50,7 @@ class PantaProcessor(ProcessorMixin):
                 raise ValueError(f"Unknown speech model {speech_model_str}")
         # Call constructor
         self.compress_audio_ration = compress_audio_ration
-        super().__init__(tokenizer, image_processor, feature_extractor)
+        super().__init__(tokenizer=tokenizer, image_processor=image_processor, feature_extractor=feature_extractor, audio_tokenizer=audio_tokenizer)
     
     def decode_picto(self,
                      tokens: list[torch.Tensor] | list[list[int]],

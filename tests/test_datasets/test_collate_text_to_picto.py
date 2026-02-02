@@ -8,6 +8,7 @@ from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
+from panta_gen.processor.audio_tokenizer import MimiPantaAudioTokenizer
 
 def test_collate_text_to_picto_simple():
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
@@ -21,6 +22,7 @@ def test_collate_text_to_picto_simple():
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -43,6 +45,7 @@ def test_collate_text_to_picto_encode_decode():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -75,6 +78,7 @@ def test_length():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -83,8 +87,8 @@ def test_length():
     for batch in dataloader:
         assert batch["attention_mask"].shape == batch["input_ids"].shape, f"attention_mask {batch['attention_mask'].shape} input_ids {batch['input_ids'].shape}"
         assert batch["attention_mask_picto"].shape == batch["input_ids_picto"].shape, f"attention_mask_picto {batch['attention_mask_picto'].shape} input_ids_picto {batch['input_ids_picto'].shape}"
-        assert batch["input_ids_picto"].shape[0] <= 2048, f"input_ids_picto {batch['input_ids_picto'].shape}"
-        assert batch["input_ids"].shape[0] <= 2048, f"input_ids {batch['input_ids'].shape}"
+        assert batch["input_ids_picto"].shape[1] <= 2048, f"input_ids_picto {batch['input_ids_picto'].shape}"
+        assert batch["input_ids"].shape[1] <= 2048, f"input_ids {batch['input_ids'].shape}"
 
 
 def test_manual():
@@ -100,6 +104,7 @@ def test_manual():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -126,6 +131,7 @@ def test_attention_mask():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -154,6 +160,7 @@ def test_labels():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )

@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any, Callable, Literal, NamedTuple, TypeAlias
 from torch.utils.data import Dataset
 from panta_gen.data_processing.base_collate import PantaCollate
-from panta_gen.data_processing.collate import PictoToTextCollate, TextToPictoCollate, SpeechToTextCollate
+from panta_gen.data_processing.collate import PictoToTextCollate, TextToPictoCollate, SpeechToTextCollate, TextToSpeechCollate
 
 
 # Base types for inputs modalities in the json
@@ -55,7 +55,7 @@ class Tasks:
 
 class AvailableTasks(Enum):
     """Available task definitions."""
-    TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,))
+    TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate())
     SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT,), collate=SpeechToTextCollate())
     TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,), collate=TextToPictoCollate())
     PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate())

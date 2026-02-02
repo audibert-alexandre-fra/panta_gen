@@ -6,6 +6,8 @@ from pathlib import Path
 from torch import Tensor
 from mistral_common.audio import Audio
 import numpy as np
+import torch
+import soundfile as sf
 
 
 def read_json(path: str) -> dict[str, Any]:
@@ -98,3 +100,20 @@ def audio_preprocess(
             # waveform : np.array de forme (N,)
             waveform = np.pad(waveform, (left_pad, 0), mode='constant', constant_values=0)
     return waveform.squeeze()
+
+
+def save_signal_to_wav(signal, filename, signaling_rate=16_000, expected_sampling_rate=16_000): #TODO: Add docstring
+    # Si c'est un tenseur PyTorch, convertit en numpy
+    if isinstance(signal, torch.Tensor):
+        signal = signal.detach().cpu().numpy().flatten()
+    
+    signal = Audio(audio_array=signal, sampling_rate=signaling_rate, format="wav")
+
+    # Vérifie si le signal est float, sinon convertit en float
+    if signaling_rate != expected_sampling_rate:
+        signal.resample(expected_sampling_rate)
+    
+    signal = signal.audio_array
+    
+    sf.write(filename, signal, expected_sampling_rate)
+    print(f"Signal sauvegardé dans {filename}, fs={expected_sampling_rate} Hz")

@@ -1,6 +1,3 @@
-
-
-
 from pathlib import Path
 import tempfile
 import torch
@@ -8,11 +5,13 @@ from panta_gen.read_config import read_config
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.processor.base_processor import PantaProcessor
-
+from torch import nn
+from transformers import DacModel
 
 def test_decoding_encoding_picto_processor():
     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
     processor = PantaProcessor(
+        audio_tokenizer=DacModel.from_pretrained("descript/dac_16khz"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -24,4 +23,5 @@ def test_decoding_encoding_picto_processor():
     for picto, decode_picto in zip(data, decoding_picto):
         assert decode_picto == picto
 
-
+if __name__ == "__main__":
+    test_decoding_encoding_picto_processor()

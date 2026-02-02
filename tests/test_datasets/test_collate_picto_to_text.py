@@ -8,6 +8,7 @@ from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
+from panta_gen.processor.audio_tokenizer import MimiPantaAudioTokenizer
 
 def test_collate_picto_to_text_simple():
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
@@ -21,6 +22,7 @@ def test_collate_picto_to_text_simple():
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -43,6 +45,7 @@ def test_collate_text_to_picto_encode_decode():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -71,13 +74,14 @@ def test_length():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     for batch in dataloader:
-        assert batch["input_ids"].shape[0] <= 2048
+        assert batch["input_ids"].shape[1] <= 2048
 
 
 def test_manual():
@@ -93,6 +97,7 @@ def test_manual():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
@@ -121,6 +126,7 @@ def test_labels():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
+        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
         text_model_name=config["processor"]["text_model_name"]["model"],
         speech_model_str=config["processor"]["speech_model_str"]["model"]
     )
