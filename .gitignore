@@ -10,3 +10,4 @@ wheels/
 .venv
 transformers
 data_exemples/audios/
+src/panta_gen/pre_trained_weights/

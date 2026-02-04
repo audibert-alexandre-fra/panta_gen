@@ -1,7 +1,7 @@
 import os
 import torch
 from panta_gen.data_processing.utils import save_signal_to_wav
-from panta_gen.processor.audio_tokenizer import MimiPantaAudioTokenizer
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer, MimiPantaAudioTokenizer
 import soundfile as sf
 import pytest
 from pathlib import Path
@@ -12,49 +12,39 @@ def audios():
     return [str(path / "100.wav"), str(path / "2.wav")]
 
 def test_init_tokenizer():
-    tokenizer = MimiPantaAudioTokenizer(device="cpu")
+    tokenizer = BiCodecPantaTokenizer(device="cpu")
    
 
 def test_process_audios(audios):
-    tokenizer = MimiPantaAudioTokenizer(device="cpu")
-    tokens = tokenizer.encode(audios)
-    print(tokens)
-    print(tokens.audio_codes.shape)
+    tokenizer = BiCodecPantaTokenizer(device="cpu")
+    semantic_tokens, global_tokens, attention_mask = tokenizer.encode(audios)
+    print(semantic_tokens.shape, global_tokens.shape, attention_mask.shape)
 
 
 def test_process_audios_with_mask(audios):
-    tokenizer = MimiPantaAudioTokenizer(device="cpu")
-    mask, tokens = tokenizer.process_input(audios)
-    check_tokens = tokenizer.encode(audios).audio_codes
-    check_tokens = check_tokens.permute(0, 2, 1)
-    # pas de padding left sur le premier element on peut donc faire des tests
-    for i in range(tokenizer.num_quantizers):
-        assert tokens[0, i + 1, i] == check_tokens[0, 0, i]
-
-    assert len(tokens[mask == 0].unique()) == 1
-    assert tokens[mask == 0].unique()[0] == tokenizer.padding_index
-    assert tokenizer.padding_index not in tokens[mask == 1]
-
-    
-
-
+    tokenizer = BiCodecPantaTokenizer(device="cpu")
+    attention_mask_text = torch.ones((2, 5), dtype=torch.int64)
+    inputs_ids = tokenizer.process_input(attention_mask_text=attention_mask_text, audio_paths=audios)
+    return inputs_ids
 
 def test_decode_audio(audios):
-    
-    tokenizer = MimiPantaAudioTokenizer(device="cpu")
-    tokens = tokenizer.encode(audios)
-    audio = tokenizer.decode(tokens.audio_codes)
-    print(audio.shape, tokens)
-
+    tokenizer = BiCodecPantaTokenizer(device="cpu")
+    global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
+    output = tokenizer.decode(semantic_tokens, global_tokens)
+    print(len(output))
 
 # def save_wave():
-#     tokenizer = MimiPantaAudioTokenizer(device="cpu")
-#     audios = ["../../data_exemples/audios/100.wav", "../../data_exemples/audios/101.wav"]
-#     tokens = tokenizer.encode(audios)
-#     audio = tokenizer.decode(tokens.audio_codes)
+#     tokenizer = BiCodecPantaTokenizer(device="cpu")
+#     audios = ["../../data_exemples/audios/100.wav", "../../data_exemples/audios/2.wav"]
+#     global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
+#     output = tokenizer.decode(semantic_tokens, global_tokens)
 #     os.makedirs("test", exist_ok=True)
-#     for i, single_audio in enumerate(audio):
+#     for i, single_audio in enumerate(output):
+#         print(single_audio.shape)
+#         index =  torch.ceil(attention_mask[i].sum() / attention_mask.shape[1] * len(single_audio.flatten())).long()
+#         print(index)
+#         single_audio =  single_audio[:index]
 #         save_signal_to_wav(single_audio, f"test/{i}.wav", signaling_rate=tokenizer.sampling_rate, expected_sampling_rate=tokenizer.sampling_rate)
 
 if __name__ == '__main__':
-    test_process_audios_with_mask()
+    test_process_audios_with_mask(audios())

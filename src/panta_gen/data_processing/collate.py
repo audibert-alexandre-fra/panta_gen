@@ -121,7 +121,6 @@ class SpeechToTextCollate(PantaCollate):
 class TextToSpeechCollate(PantaCollate):
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
             text=[single_input["text"] + eos for single_input in batch],
@@ -130,10 +129,12 @@ class TextToSpeechCollate(PantaCollate):
             padding=True
         )
         # Compute audio
-        mask, tokens = processor.audio_tokenizer.process_input([single_input["speech_path"] for single_input in batch])
-        mask = mask[:,  :processor.model_max_length]
+        tokens = processor.audio_tokenizer.process_input(
+            attention_mask_text=batch_enc["attention_mask"],
+            audio_paths=[single_input["speech_path"] for single_input in batch]
+        )
         tokens = tokens[:, :processor.model_max_length]
-        batch_enc["attention_mask_audio"] = mask
+        batch_enc["attention_mask_audio"] = (tokens != processor.audio_tokenizer.special_token.PAD).long()
         batch_enc["input_ids_speech"] = tokens
         
         # Add Text labels
@@ -146,7 +147,8 @@ class TextToSpeechCollate(PantaCollate):
         # Add labels speech
         labels_speech = torch.clone(tokens)
         labels_speech[
-            labels_speech == processor.audio_tokenizer.padding_index
+            (labels_speech < processor.audio_tokenizer.min_index_to_predict) &
+            (labels_speech != processor.audio_tokenizer.special_token.EOS_SEM)
         ] = -100
         # Ignore padding and text tokens
         labels["labels_speech"] = labels_speech
