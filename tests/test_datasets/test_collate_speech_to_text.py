@@ -37,8 +37,7 @@ def dataloader():
 
 def test_collate_speech_to_text_simple(dataloader):
     for batch in dataloader:
-        print(batch)
-
+        assert list(batch.keys()) == ['input_ids', 'attention_mask', 'labels', 'attention_mask_audio_encoder', 'input_features']
 
 def test_collate_text_is_the_same(dataloader):
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
@@ -98,4 +97,4 @@ def test_manual(dataloader):
         break
 
 if __name__ == "__main__":
-    test_manual(dataloader=dataloader())
+    test_collate_speech_to_text_simple(dataloader=dataloader())

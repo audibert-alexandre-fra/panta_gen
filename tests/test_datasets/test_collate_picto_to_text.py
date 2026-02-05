@@ -29,7 +29,7 @@ def test_collate_picto_to_text_simple():
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     for batch in dataloader:
-        print(batch)
+        assert ['input_ids', 'attention_mask', 'pixel_values', 'image_sizes', 'labels'] == list(batch.keys())
 
 
 def test_collate_text_to_picto_encode_decode():
@@ -142,4 +142,4 @@ def test_labels():
         assert torch.all(torch.eq(batch["labels"], labels))
 
 if __name__ == "__main__":
-    test_labels()
+    test_collate_picto_to_text_simple()

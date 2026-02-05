@@ -11,11 +11,14 @@ from panta_gen.processor.base_processor import PantaProcessor
 InputModel: TypeAlias = Literal[
     "input_ids",
     "attention_mask",
+    "pixel_values",
+    "image_sizes",
     "input_ids_picto",
     "attention_mask_picto",
     "labels",
     "labels_picto",
     "attention_mask_audio_encoder",
+    'input_features',
 ]
 
 

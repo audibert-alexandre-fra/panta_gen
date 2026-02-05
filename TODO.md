@@ -9,6 +9,11 @@ Important:
     - Merger dans le processor les collates
     - Test sur le padding gauche et la bonne sous selection speech to text
     - Ajotuer test dimenion input vs mask
+    - Bfloat16
+    - Telechargement des poids en local
+    - Compresse audio en local
+    - Initilisation des adapters
+
 
 Pas import:
     - Decoding batch Picto

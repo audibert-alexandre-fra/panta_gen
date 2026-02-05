@@ -75,6 +75,7 @@ class PictoToTextCollate(PantaCollate):
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
             text=[ "[IMG]"* len(single_input["pictos_path"]) + single_input["text"] + eos for single_input in batch],
+            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -101,7 +102,7 @@ class SpeechToTextCollate(PantaCollate):
         # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[ "[AUDIO]" * math.ceil(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text"] + eos
+            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text"] + eos
                   for single_input, attention_mask_audio in zip(batch, audio_process['attention_mask'])],
             return_tensors="pt",
             truncation=True,
@@ -115,6 +116,8 @@ class SpeechToTextCollate(PantaCollate):
             (labels == processor.tokenizer.bos_token_id)
         ] = -100
         batch_enc["labels"] = labels
+        batch_enc['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
+        batch_enc['input_features'] = audio_process['input_features']
         return batch_enc
 
 
