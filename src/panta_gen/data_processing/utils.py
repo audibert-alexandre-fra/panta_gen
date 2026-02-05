@@ -1,3 +1,4 @@
+""" Utils fonction mainly to deal with audio data"""
 import json
 import math
 import random
@@ -102,18 +103,28 @@ def audio_preprocess(
     return waveform.squeeze()
 
 
-def save_signal_to_wav(signal, filename, signaling_rate=16_000, expected_sampling_rate=16_000): #TODO: Add docstring
-    # Si c'est un tenseur PyTorch, convertit en numpy
+def save_signal_to_wav(
+        signal: Tensor | np.ndarray,
+        filename: str,
+        signaling_rate: int=16_000,
+        expected_sampling_rate: int=16_000
+    ) -> None:
+    """ Function to save audio
+
+    Args:
+        signal (Tensor | np.ndarray): 
+        filename (str): name to save the audio
+        signaling_rate (int, optional): Initiale sampling rate. Defaults to 16_000.
+        expected_sampling_rate (int, optional): Target sampling rate. Defaults to 16_000.
+    """
     if isinstance(signal, torch.Tensor):
         signal = signal.detach().cpu().numpy().flatten()
     
     signal = Audio(audio_array=signal, sampling_rate=signaling_rate, format="wav")
 
-    # Vérifie si le signal est float, sinon convertit en float
     if signaling_rate != expected_sampling_rate:
         signal.resample(expected_sampling_rate)
     
     signal = signal.audio_array
     
     sf.write(filename, signal, expected_sampling_rate)
-    print(f"Signal sauvegardé dans {filename}, fs={expected_sampling_rate} Hz")

@@ -13,7 +13,7 @@ Important:
     - Telechargement des poids en local
     - Compresse audio en local
     - Initilisation des adapters
-
+    - Ceil or floor or mieux ? collate text to speec ( audio processor)
 
 Pas import:
     - Decoding batch Picto

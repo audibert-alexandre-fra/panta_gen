@@ -56,7 +56,7 @@ class PantaCollate(ABC):
     """ Abastact class for all task in panta collate
 
     Args:
-        ABC (_type_): _description_
+        ABC (_type_): Abatract Class for panta collate
 
     Raises:
         NotImplementedError: _description_

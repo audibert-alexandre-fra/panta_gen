@@ -1,3 +1,4 @@
+""" Image processor for Panta and deal with pictogrammes"""
 from logging import warning
 import torch
 from transformers.models.pixtral.image_processing_pixtral import PixtralImageProcessor
@@ -22,7 +23,6 @@ def convert_png_image(path_to_png: str) -> "PIL.Image.Image":
         PIL.Image.Image: Return Pil image to be managed by the processor
     """
     image = Image.open(path_to_png)
-    # Convert palette ("P") to RGBA first
     if image.mode == "P":
         image = image.convert("RGBA")
     # If the image has transparency, replace it with a white background
@@ -47,7 +47,6 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
         str: Path to the saved image
     """
     images = preprocess_path(images=path_list, path_to_picto=path_to_picto)
-    # Récupérer les tailles
     widths, heights = zip(*(img.size for img in images))
     total_width = sum(widths)
     max_height = max(heights)

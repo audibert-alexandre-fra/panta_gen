@@ -1,3 +1,4 @@
+""" All collate functions for the training of our model"""
 import math
 from torch import Tensor
 from typing import Any
@@ -11,7 +12,7 @@ from panta_gen.processor.base_processor import PantaProcessor
 
 
 class TextToPictoCollate(PantaCollate):
-    """ Collate for text as input and picto output
+    """ Collate for text as input and picto as output
     """
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
@@ -61,7 +62,7 @@ class TextToPictoCollate(PantaCollate):
 class PictoToTextCollate(PantaCollate):
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-        """ Build Batch for picto collate
+        """ The collate take picto and merge it with text for the input of the model.
 
         Args:
             batch (list[dict[str, Any]]): Batch of samples
@@ -93,11 +94,24 @@ class PictoToTextCollate(PantaCollate):
 class SpeechToTextCollate(PantaCollate):
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ Take speech as input and merge the speech to the text as input for the model
 
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Containing mask for speech encoder, text, features for the speech and labels for the text.
+        """
+        # Catch the sampling rate for the audio
         sampling_rate = processor.feature_extractor.sampling_rate
-        audio = [audio_preprocess(single_input["speech_path"], sample_rate_expected=sampling_rate) for single_input in batch]
+        # Preprocess the audio to obtain the desire sampling rate for our model
+        audio = [
+            audio_preprocess(single_input["speech_path"], sample_rate_expected=sampling_rate)
+            for single_input in batch
+        ]
+        # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
         audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt")
-
         # In Mistral Model we need to add special token. Remove it if not needed
         # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
         eos = processor.tokenizer.eos_token
@@ -108,7 +122,7 @@ class SpeechToTextCollate(PantaCollate):
             truncation=True,
             padding=True
         )
-        audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
+        # Compute labels. In this case BOS / PAD / AUDIO special token should be ignored for the training of the model
         labels = torch.clone(batch_enc["input_ids"])
         labels[
             (labels == processor.tokenizer.pad_token_id) |
@@ -116,6 +130,8 @@ class SpeechToTextCollate(PantaCollate):
             (labels == processor.tokenizer.bos_token_id)
         ] = -100
         batch_enc["labels"] = labels
+        # Add the audio features for the encoder
+        audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
         batch_enc['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
         batch_enc['input_features'] = audio_process['input_features']
         return batch_enc
@@ -124,6 +140,16 @@ class SpeechToTextCollate(PantaCollate):
 class TextToSpeechCollate(PantaCollate):
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ Take text as input and output speech
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Output should contain, text input, text mask for the llm and / audio input / audio mask for the audio decoder. Label for text and audio.
+        """
+        # For text as input we only need to add the eos which is missing in base mistral tokenizer
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
             text=[single_input["text"] + eos for single_input in batch],
@@ -131,29 +157,33 @@ class TextToSpeechCollate(PantaCollate):
             truncation=True,
             padding=True
         )
-        # Compute audio
+        
+        # We use our audio tokenizer to process the speech input for our decoder
         tokens = processor.audio_tokenizer.process_input(
             attention_mask_text=batch_enc["attention_mask"],
             audio_paths=[single_input["speech_path"] for single_input in batch]
         )
+        # Truncate to the maximum length
         tokens = tokens[:, :processor.model_max_length]
+        # In our model everything is left padding (or at least should be) the only token for attention is pad
         batch_enc["attention_mask_audio"] = (tokens != processor.audio_tokenizer.special_token.PAD).long()
         batch_enc["input_ids_speech"] = tokens
         
-        # Add Text labels
+        # Compute labels for text we only need to remove pad and bos tokens.
         labels = {}
         labels["labels"] = torch.clone(batch_enc["input_ids"]) # Nothing to change here
         labels["labels"][
             (labels["labels"] == processor.tokenizer.pad_token_id) |
             (labels["labels"] == processor.tokenizer.bos_token_id)
         ] = -100
-        # Add labels speech
+    
+        #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
+        # and tokens for accoustic representation
         labels_speech = torch.clone(tokens)
         labels_speech[
             (labels_speech < processor.audio_tokenizer.min_index_to_predict) &
             (labels_speech != processor.audio_tokenizer.special_token.EOS_SEM)
         ] = -100
-        # Ignore padding and text tokens
         labels["labels_speech"] = labels_speech
         batch_enc.update(labels)
         return batch_enc

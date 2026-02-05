@@ -1,16 +1,26 @@
+""" Audio tokenizer used to encode audio into discrete tokens and to generate audio"""
 from abc import ABC, abstractmethod
 from enum import IntEnum
 from typing import Any
+import numpy as np
 import torch
 from transformers import AutoConfig, AutoFeatureExtractor, DacModel, MimiModel
 from torch import nn
+from torch import Tensor
 
+from panta_gen.data_processing.base_collate import InputModel
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.model.bicodec_tokenizer import BiCodecTokenizer
 from torch.nn.utils.rnn import pad_sequence
 
-class BasePantaAudioTokenizer(DacModel, ABC):
 
+class BasePantaAudioTokenizer(DacModel, ABC):
+    """ Abstract class for Audio token
+
+    Args:
+        DacModel (_type_): Dac Model # Warning not used just for processor class its needed
+        ABC (_type_): Abstract class
+    """
     @abstractmethod
     def encode(self, audios: list[str]) -> Any:
         pass
@@ -20,6 +30,7 @@ class BasePantaAudioTokenizer(DacModel, ABC):
         pass
 
 
+# Not described currently because it is not used
 class MimiPantaAudioTokenizer(BasePantaAudioTokenizer):
     def __init__(self, model_name: str="kyutai/mimi", device="cpu", num_quantizers: int=16) -> None: # TODO num quantizers and docstring
         nn.Module.__init__(self)
@@ -109,6 +120,7 @@ class MimiPantaAudioTokenizer(BasePantaAudioTokenizer):
     
 
 
+# All special tokens for our tokenizer
 class SpecialToken(IntEnum):
     TEXT = 0
     PAD = 1
@@ -120,28 +132,36 @@ class SpecialToken(IntEnum):
     EOS_SEM = 7
 
 
-
 class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
-    def __init__(self, device="cpu") -> None:
-        self.tokenizer = BiCodecTokenizer(device=device)
-        self.sampling_rate = self.tokenizer.config["sample_rate"]
+    """ Currently our main tokenizer which is a simple VQ"""
+    def __init__(self, device: str="cpu") -> None:
+        """ Constructor of our tokenizer
+
+        Args:
+            device (str, optional): Device for nn.Module of our tokenizer. Defaults to "cpu".
+        """
+        self.device = device # Set the device
+        self.tokenizer = BiCodecTokenizer(device=device) # Intilize our tokenizer
+        self.sampling_rate = self.tokenizer.config["sample_rate"] # Get the sampling rate
 
         self.size_vq_quantizer_speaker = (
             self.tokenizer.model.speaker_encoder.quantizer.codebook_size
-        )
+        ) # Get the size of acoustic quantizer
         self.size_vq_quantizer_acoustic = (
             self.tokenizer.model.quantizer.codebook_size
-        )
-        self.special_token = SpecialToken
-        self.init_vocab()
+        ) # Get the size of semantic quantizer
+        self.special_token = SpecialToken # Set all special tokens
+        self.init_vocab() # Intialize our vocabulary
 
 
-    def init_vocab(self):
-        self.num_special_tokens = len(self.special_token)
-        self.speaker_offset = self.num_special_tokens
-        self.acoustic_offset = (
+    def init_vocab(self) -> None:
+        """ Initilize our vocabulary we have to notice that we not save a dictionnary but only offset factors
+        """
+        self.num_special_tokens = len(self.special_token) # Length of special tokens
+        self.speaker_offset = self.num_special_tokens # Offset of special tokens
+        self.semantic_offset = (
             self.num_special_tokens + self.size_vq_quantizer_speaker
-        )
+        ) # semantic_offset
 
         self.size_vocabulary = (
             self.num_special_tokens
@@ -149,39 +169,37 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             + self.size_vq_quantizer_acoustic
         )
 
-        self.min_index_to_predict = self.acoustic_offset
+        self.min_index_to_predict = self.semantic_offset # We note predict accoustic and special tokens
 
-    def process_input(self, attention_mask_text, audio_paths: list[str]):
-        batch_size = attention_mask_text.size(0)
+    def process_input(self, attention_mask_text: Tensor, audio_paths: list[str]) -> dict[InputModel, Tensor]:
+        """ Method used to process the input
 
-        # ---- text lengths (remove EOS, keep BOS handled explicitly)
-        size_text = attention_mask_text.sum(-1) - 1  # (B,)
+        Args:
+            attention_mask_text (Tensor): Important to know the number of real text token to add
+            audio_paths (list[str]): paths to the audios
 
-        # ---- audio encoding
-        global_tokens, semantic_tokens, attention_mask = self.encode(audio_paths)
+        Returns:
+            dict[str, Tensor]: Dictionnary containing good inputs for the model
+        """
+        batch_size = attention_mask_text.size(0) # Get the batch size
+        size_text = attention_mask_text.sum(-1) # Text the number of real text token for each sample in the batch
+
+        global_tokens, semantic_tokens, attention_mask = self.encode(audio_paths) # Encode the audios
         size_speech = torch.ceil(
             attention_mask.sum(-1) / attention_mask.shape[1]
             * semantic_tokens.shape[1]
-        ).long()
-
+        ).long() # Get the number of real acoustic token for each sample in the batch
         sequences = []
-
+        # Build all sequence for the batch
         for i in range(batch_size):
-            # ===== TEXT CONDITIONING =====
             text_tokens = torch.full(
                 (size_text[i],),
                 self.special_token.TEXT,
                 dtype=torch.long,
-            )
-
-            # ===== SPEAKER TOKENS =====
-            speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset
-
-            # ===== ACOUSTIC TOKENS =====
-            acoustic_tokens = (
-                semantic_tokens[i, : size_speech[i]] + self.acoustic_offset
-            )
-
+            ) # Conditionning with text tokens
+            speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
+            semantic_tokens = semantic_tokens[i, : size_speech[i]] + self.semantic_offset # Semantic tokens with offset
+            # Build template
             seq = torch.cat(
                 [
                     torch.tensor([self.special_token.BOS_TEXT]),
@@ -193,39 +211,53 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                     torch.tensor([self.special_token.EOS_AC]),
 
                     torch.tensor([self.special_token.BOS_SEM]),
-                    acoustic_tokens,
+                    semantic_tokens,
                     torch.tensor([self.special_token.EOS_SEM]),
                 ]
             )
             sequences.append(seq)
-        ### padding left
+        ### Padding left
         inputs_ids = pad_sequence(
             sequences,
             batch_first=True,
             padding_value=self.special_token.PAD,
             padding_side="left",
         )
-
         return inputs_ids
 
+    def encode(self, audios: list[str]) -> tuple[Tensor, Tensor, Tensor]:
+        """ Method to encode a list into tokens
 
+        Args:
+            audios (list[str]): list of path
 
-
-
-    
-    def encode(self, audios: list[str]) -> Any:
-        all_audio = []
+        Returns:
+            Any: _description_
+        """
+        all_audio = [] 
         voice_speaker = []
         for i, audio in enumerate(audios):
-            audio_process, speaker_voice = self.tokenizer.process_audio(audio)
-            all_audio.append(audio_process)
-            voice_speaker.append(speaker_voice)
+            audio_process, speaker_voice = self.tokenizer.process_audio(audio) # Preprocess the audio for good sampling rate
+            all_audio.append(audio_process) # Add the audio in the batch
+            voice_speaker.append(speaker_voice) # Add the speaker voice
         batch = {
             "wav": all_audio,
             "ref_wav": torch.stack(voice_speaker),
-        }
-        return self.tokenizer.tokenize_batch(batch)
+        } # Good format for the model
+        return self.tokenizer.tokenize_batch(batch) # Tokenize the batch
 
-    def decode(self, semantic_tokens, global_tokens) -> list:
-        return self.tokenizer.detokenize(global_tokens=global_tokens.squeeze(), semantic_tokens=semantic_tokens)
+    def decode(self, semantic_tokens: Tensor, acoustic_tokens: Tensor) -> np.ndarray:
+        """ Method to decode signal with tokens
+
+        Args:
+            semantic_tokens (Tensor): Semantic tokens
+            acoustic_tokens (Tensor): Acoustic tokens
+
+        Returns:
+            list: _description_
+        """
+        return self.tokenizer.detokenize(
+            global_tokens=acoustic_tokens.squeeze(),
+            semantic_tokens=semantic_tokens
+        )
 
