@@ -12,7 +12,7 @@ from panta_gen.read_config import read_config
 import pytest
 
 
-#@pytest.fixture
+@pytest.fixture
 def dataloader():
     json_path = (
         Path(__file__).resolve().parent.parent.parent
@@ -48,8 +48,8 @@ def dataloader():
     processor = PantaProcessor(
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"],
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4, 
     )
 
@@ -64,7 +64,7 @@ def dataloader():
     return dataloader
 
 
-#@pytest.fixture
+@pytest.fixture
 def config():
     config = read_config(
         Path(__file__).resolve().parent.parent.parent
@@ -74,8 +74,8 @@ def config():
         / "config.yaml"
     )
     config = build_config(
-        name_text_model=config["processor"]["text_model_name"]["model"],
-        name_audio_model=config["processor"]["speech_model_str"]["model"],
+        name_text_model=config["model"]["text_model"]["name"],
+        name_audio_model=config["model"]["audio_model"]["name"],
     )
     assert hasattr(config, "text_config")
     assert hasattr(config, "vision_config")

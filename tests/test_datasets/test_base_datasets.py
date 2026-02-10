@@ -1,3 +1,5 @@
+from pathlib import Path
+from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 import pytest
 from enum import Enum
 
@@ -150,3 +152,91 @@ class TestBasePantaDataset:
 
         dataset = ConcreteDataset()
         assert dataset.tasks == AvailableTasks.TEXT2SPEECH
+
+
+def test_no_shuffling_in_base_dataset():
+    """Test that BasePantaDataset does not shuffle data."""
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_speech.json"
+    )
+    dataset_1 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+
+    dataset_2 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+
+    assert dataset_1.dataset == dataset_2.dataset
+
+
+def exactract_sub_dataset():
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_speech.json"
+    )
+    dataset_1 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+    original_size = len(dataset_1)
+    val = dataset_1.split_dataset(0.2)
+    assert len(val) == original_size * 0.2
+    assert len(dataset_1) == original_size * 0.8
+
+
+def no_shuffling_in_sub_dataset():
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_speech.json"
+    )
+    dataset_1 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+
+    dataset_2 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+    sub_1 = dataset_1.split_dataset(0.2)
+    sub_2 = dataset_2.split_dataset(0.2)
+
+    assert sub_1.dataset == sub_2.dataset
+
+
+def test_up_sampling():
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_speech.json"
+    )
+    def build_panta_dataset(size_1, size_2, importance_1, importance_2):
+        dataset_1 = PantaDataset(
+            jsons_path=[str(json_path)] * size_1,
+            task=AvailableTasks.TEXT2SPEECH,
+            importance=importance_1,
+        )
+        dataset_2 = PantaDataset(
+            jsons_path=[str(json_path)] * size_2,
+            task=AvailableTasks.TEXT2SPEECH,
+            importance=importance_2,
+        )
+        dataset = UnifiedPantaDataset([dataset_1, dataset_2])
+        return dataset.compute_dataset_upsampling()
+
+    assert all(build_panta_dataset(10, 10, 1, 1) == [1, 1]), f'{build_panta_dataset(10, 10, 1, 1)} != [1, 1]'
+    assert all(build_panta_dataset(10, 10, 2, 1) == [2, 1]), f'{build_panta_dataset(10, 10, 2, 1)} != [2, 1]'
+    assert all(build_panta_dataset(10, 10, 1, 2) == [1, 2]), f'{build_panta_dataset(10, 10, 1, 2)} != [1, 2]'
+    assert all(build_panta_dataset(5, 10, 1, 1) == [2, 1]), f'{build_panta_dataset(5, 10, 1, 1)} != [2, 1]'
+    assert all(build_panta_dataset(10, 5, 1, 1) == [1, 2]), f'{build_panta_dataset(10, 5, 1, 1)} != [1, 2]'
+
+if __name__ == "__main__":
+    test_up_sampling()
+

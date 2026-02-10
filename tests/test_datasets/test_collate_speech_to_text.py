@@ -7,9 +7,9 @@ from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.processor.audio_tokenizer import MimiPantaAudioTokenizer
 
 
 @pytest.fixture
@@ -26,9 +26,9 @@ def dataloader():
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"],
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=100
     )
     collate_fn = GroupedPantaCollate(processor)
@@ -37,16 +37,16 @@ def dataloader():
 
 def test_collate_speech_to_text_simple(dataloader):
     for batch in dataloader:
-        assert list(batch.keys()) == ['input_ids', 'attention_mask', 'labels', 'attention_mask_audio_encoder', 'input_features']
+        assert list(batch.keys()) == ['input_ids', 'attention_mask', 'labels', 'attention_mask_audio_encoder', 'input_features', "task"]
 
 def test_collate_text_is_the_same(dataloader):
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
     dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.SPEECH2TEXT)
     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     for batch in dataloader:
         for text, data in zip(processor.decode(batch["input_ids"]), dataset_single.dataset):
@@ -72,9 +72,9 @@ def test_length():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -85,9 +85,9 @@ def test_length():
 def test_manual(dataloader):
     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     ground_trues = ['<pad><pad><s>[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO]Les données sont importantes.</s>', '<s>[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO]Bonjour, comment allez-vous?</s>']
     for batch in dataloader:

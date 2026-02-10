@@ -133,7 +133,7 @@ class BiCodecTokenizer:
 
     def detokenize(
         self, global_tokens: torch.Tensor, semantic_tokens: torch.Tensor
-    ) -> np.ndarrayarray:
+    ) -> np.ndarray:
         """detokenize the tokens to waveform
 
         Args:

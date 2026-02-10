@@ -56,6 +56,7 @@ class TextToPictoCollate(PantaCollate):
         # Ignore padding and text tokens
         labels["labels_picto"] = labels_pictos
         batch_enc.update(labels)
+        batch_enc["task"] = batch[0]["task"]
         return batch_enc
 
 
@@ -88,6 +89,7 @@ class PictoToTextCollate(PantaCollate):
             (labels == processor.tokenizer.bos_token_id)
         ] = -100
         batch_enc["labels"] = labels
+        batch_enc["task"] = batch[0]["task"]
         return batch_enc
 
 
@@ -134,6 +136,7 @@ class SpeechToTextCollate(PantaCollate):
         audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
         batch_enc['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
         batch_enc['input_features'] = audio_process['input_features']
+        batch_enc["task"] = batch[0]["task"]
         return batch_enc
 
 
@@ -186,4 +189,5 @@ class TextToSpeechCollate(PantaCollate):
         ] = -100
         labels["labels_speech"] = labels_speech
         batch_enc.update(labels)
+        batch_enc["task"] = batch[0]["task"]
         return batch_enc

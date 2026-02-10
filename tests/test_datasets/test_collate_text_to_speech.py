@@ -48,8 +48,8 @@ def dataloader():
     processor = PantaProcessor(
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"],
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
     )
 
     collate_fn = GroupedPantaCollate(processor)
@@ -72,6 +72,7 @@ def test_collate_text_to_speech_structure(dataloader):
             "attention_mask_audio",
             "labels",
             "labels_speech",
+            "task",
         ]:
             assert key in batch
 
@@ -121,8 +122,8 @@ def test_sequence_lengths_are_bounded():
     processor = PantaProcessor(
         model_max_length=20,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"],
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
     )
 
     dataloader = torch.utils.data.DataLoader(
@@ -161,8 +162,8 @@ def test_only_acoustic_tokens_are_learned(dataloader):
     processor = PantaProcessor(
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"],
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
     )
     thresh = processor.audio_tokenizer.min_index_to_predict
     for batch in dataloader:
@@ -179,4 +180,4 @@ def test_only_acoustic_tokens_are_learned(dataloader):
 
 if __name__ == "__main__":
     #dataloader = test_collate_text_to_speech()
-    test_only_acoustic_tokens_are_learned(dataloader())
+    test_collate_text_to_speech_structure(dataloader())

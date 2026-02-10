@@ -1,6 +1,62 @@
-processor:
-  text_model_name:
-    model: "mistralai/Ministral-3-3B-Base-2512"
-    model_max_length: 2048
-  speech_model_str:
-    model: "openai/whisper-large-v3"
+model:
+  text_model:
+    name: "mistralai/Ministral-3-3B-Base-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2048
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -2
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+
+
+training:
+  batch_size: 4
+  model_text: "mistralai/Ministral-3-3B-Base-2512"
+  audio_encoder:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  name_model_save: "test"
+  training_type: "adapter_decoder"
+  learning_rate: 0.001
+  nb_steps: 1000
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  warmup_steps: 10
+  gradient_clip: 1.0
+  min_learning_rate: 0.00001
+  init_model:
+    from_scratch: true
+    path: null
+  steps_evaluate_model: 100
+  gradient_accumulation_steps: 4
+  apply_upsampling: true
+
+datasets:
+  ratio_split: 0.2
+  datasets:
+    # text2speech:
+    #   importance: 1
+    #   task: text2speech
+    #   paths:
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
+    # speech2text:
+    #   importance: 1
+    #   task: speech2text
+    #   paths:
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
+    text2picto:
+      importance: 1
+      task: text2picto
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
+    # picto2text:
+    #   importance: 1
+    #   task: picto2text
+    #   paths:
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
+
+  

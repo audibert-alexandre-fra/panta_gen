@@ -10,9 +10,8 @@ from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
-from panta_gen.processor.audio_tokenizer import MimiPantaAudioTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
-
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 
 @pytest.fixture
 def dataloader():
@@ -28,9 +27,9 @@ def dataloader():
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"],
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=100
     )
     collate_fn = GroupedPantaCollate(processor)
@@ -51,13 +50,13 @@ def test_compare_initiale_backbone_audio(dataloader):
         / "config.yaml"
     )
     config_model = build_config(
-        name_text_model=config["processor"]["text_model_name"]["model"],
+        name_text_model=config["model"]["text_model"]["name"],
         name_audio_model=name_model
     )
 
     model = PantaMultiModal(config_model)
     model.init_from_pretrained(
-        name_text_model=config["processor"]["text_model_name"]["model"],
+        name_text_model=config["model"]["text_model"]["name"],
         name_audio_model=name_model
     )
     model.to(dtype=torch.float32)

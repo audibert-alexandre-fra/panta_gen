@@ -7,7 +7,7 @@ from typing import Literal, TypeAlias, Any
 from torch import Tensor
 from panta_gen.processor.base_processor import PantaProcessor
 
-
+# Input modalities for the model
 InputModel: TypeAlias = Literal[
     "input_ids",
     "attention_mask",
@@ -19,6 +19,10 @@ InputModel: TypeAlias = Literal[
     "labels_picto",
     "attention_mask_audio_encoder",
     'input_features',
+    "labels_speech",
+    "attention_mask_audio",
+    "input_ids_speech",
+    "task"
 ]
 
 

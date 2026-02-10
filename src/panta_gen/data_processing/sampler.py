@@ -1,9 +1,11 @@
 """
 Global task distributed sampler for training on multiple tasks. Inspired from https://github.com/pytorch/pytorch/blob/main/torch/utils/data/distributed.py
 """
+import math
 from torch.utils.data.sampler import Sampler
 import torch
 from panta_gen.data_processing.dataset import UnifiedPantaDataset
+import logging
 
 class GlobalTaskDistributedSampler(Sampler):
 
@@ -14,7 +16,8 @@ class GlobalTaskDistributedSampler(Sampler):
         rank: int,
         world_size: int,
         seed: int = 0,
-        shuffle: bool = True
+        shuffle: bool = True,
+        apply_upsampling: bool = False
     ):
         
         """
@@ -27,6 +30,7 @@ class GlobalTaskDistributedSampler(Sampler):
             world_size: The total number of processes.
             seed: The seed for the random number generator.
             shuffle: Whether to shuffle the samples or not.
+            apply_upsampling: Whether to apply upsampling or not
         """
         self.length: int | None = None # Compute on the fly
         self.datasets: UnifiedPantaDataset = datasets
@@ -37,6 +41,11 @@ class GlobalTaskDistributedSampler(Sampler):
         self.shuffle: int = shuffle
         self.epoch: int = 0 # used for deterministic shuffling; should be set to the current epoch
         self.effective_batch_size: int = self.batch_size * self.world_size
+        if apply_upsampling:
+            self.upsampling_factor = datasets.compute_dataset_upsampling() # Compute the upsampling factor
+        else:
+            self.upsampling_factor = [1 for _ in range(len(datasets.datasets))] # No upsampling
+        logging.info("Upsampling factor: {}".format(self.upsampling_factor))
 
     def set_epoch(self, epoch: int) -> None:
         """
@@ -57,12 +66,16 @@ class GlobalTaskDistributedSampler(Sampler):
 
         The length is calculated only once, and then cached for future calls.
         """
-        if self.length is None:
-            indices = []
-            for index, dataset in enumerate(self.datasets.datasets):
-                indice_dataset = indice_dataset[: len(dataset) // self.effective_batch_size * self.effective_batch_size]
-                indices.extend([(index, idx) for idx in indice_dataset])
-            self.length = len(indices)
+        indices = []
+        for index, (factor_upsampling, dataset) in enumerate(zip(self.upsampling_factor, self.datasets.datasets)):
+            integer_upsampling = math.ceil(factor_upsampling)
+            indice_dataset = []
+            for _ in range(integer_upsampling):
+                indice_dataset.append(torch.arange(len(dataset)))
+            indice_dataset = torch.cat(indice_dataset)
+            indice_dataset = indice_dataset[:int(len(dataset) * factor_upsampling) // self.effective_batch_size * self.effective_batch_size].tolist()
+            indices.extend([(index, idx) for idx in indice_dataset])
+        self.length = len(indices)
         return self.length
         
     def __iter__(self):
@@ -91,19 +104,27 @@ class GlobalTaskDistributedSampler(Sampler):
             g = torch.Generator()
             indices = []
             g.manual_seed(self.seed + self.epoch)
-            for index, dataset in enumerate(self.datasets.datasets):
-                indice_dataset = torch.randperm(len(dataset), generator=g)
-                indice_dataset = indice_dataset[: len(dataset) // self.effective_batch_size * self.effective_batch_size].tolist()
+            for index, (factor_upsampling, dataset) in enumerate(zip(self.upsampling_factor, self.datasets.datasets)):
+                integer_upsampling = math.ceil(factor_upsampling)
+                indice_dataset = []
+                for _ in range(integer_upsampling):
+                    indice_dataset.append(torch.randperm(len(dataset), generator=g))
+                indice_dataset = torch.cat(indice_dataset)
+                indice_dataset = indice_dataset[:int(len(dataset) * factor_upsampling) // self.effective_batch_size * self.effective_batch_size].tolist()
                 indices.extend([(index, idx) for idx in indice_dataset])
-            indices_permute = torch.randperm(len(indices) // self.effective_batch_size, generator=g)
-            indices = [indices[idx * self.effective_batch_size: (idx + 1) * self.effective_batch_size] for idx in indices_permute]
-            indices = [idx for batch in indices for idx in batch] 
+            indices_permute = torch.randperm(len(indices) // self.effective_batch_size, generator=g) # Index each batch
+            indices = [indices[idx * self.effective_batch_size: (idx + 1) * self.effective_batch_size] for idx in indices_permute] # Permute each batch
+            indices = [idx for batch in indices for idx in batch] # Flatten
         else:
             # No shulffing
             indices = []
-            for index, dataset in enumerate(self.datasets.datasets):
-                indice_dataset = list(range(len(dataset)))
-                indice_dataset = indice_dataset[: len(dataset) // self.effective_batch_size * self.effective_batch_size]
+            for index, (factor_upsampling, dataset) in enumerate(zip(self.upsampling_factor, self.datasets.datasets)):
+                integer_upsampling = math.ceil(factor_upsampling)
+                indice_dataset = []
+                for _ in range(integer_upsampling):
+                    indice_dataset.append(torch.arange(len(dataset)))
+                indice_dataset = torch.cat(indice_dataset)
+                indice_dataset = indice_dataset[:int(len(dataset) * factor_upsampling) // self.effective_batch_size * self.effective_batch_size].tolist()
                 indices.extend([(index, idx) for idx in indice_dataset])
         # Sanity Check
         assert len(indices) % self.effective_batch_size == 0, (

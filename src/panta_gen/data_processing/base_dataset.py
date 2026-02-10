@@ -61,6 +61,13 @@ class AvailableTasks(Enum):
     PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate())
 
 
+# Global dictionnary to map TaskName with AvailableTasks
+dict_task_name_available_task: dict[TaskName, AvailableTasks] = {
+    task.value.name: task
+    for task in AvailableTasks
+}
+
+
 # Base classes
 class BasePantaDataset(Dataset, ABC):
     """Abstract base class for Panta datasets."""
@@ -70,3 +77,11 @@ class BasePantaDataset(Dataset, ABC):
     def tasks(self) -> AvailableTasks | list[AvailableTasks]:
         """Return the list of available tasks for this dataset."""
         pass
+
+
+# Utility classe which will give the ratio of the number of samples for each 
+# Modalities depending of if the modality is used as input or output
+@dataclass
+class ModalityInfo:
+    inputs: dict[Modalities, float]
+    outputs: dict[Modalities, float]

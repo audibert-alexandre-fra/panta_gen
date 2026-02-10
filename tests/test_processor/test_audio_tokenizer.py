@@ -1,7 +1,7 @@
 import os
 import torch
 from panta_gen.data_processing.utils import save_signal_to_wav
-from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer, MimiPantaAudioTokenizer
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 import soundfile as sf
 import pytest
 from pathlib import Path

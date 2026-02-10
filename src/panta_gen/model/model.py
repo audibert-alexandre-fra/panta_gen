@@ -1,42 +1,339 @@
-from typing import Any
+""" Define the Panta Model"""
+from copy import deepcopy
+from dataclasses import dataclass
+import logging
+import math
+from pathlib import Path
+from typing import Any, Iterator, Literal, TypeAlias
 from torch import nn
-from transformers import AutoConfig, Ministral3Config, MistralConfig, PixtralVisionConfig, Mistral3ForConditionalGeneration
-
+import torch
+from transformers import AutoConfig, Ministral3Config, Mistral3ForConditionalGeneration
+from transformers.models.mistral3.modeling_mistral3 import Mistral3CausalLMOutputWithPast
+from panta_gen.data_processing.base_dataset import AvailableTasks, ModalityInfo, Modalities, TaskName
+from panta_gen.model.ar_decoder import ArDecoder
 from panta_gen.model.panta_encoder import PantaTextGenerator
 from torch import LongTensor, FloatTensor
 from typing import Any
+from safetensors.torch import load_model, save_model
+from panta_gen.training.utils import optimizer_constructor, scheduler_constructor
 
-def build_config(name_text_model, name_audio_model, compress_audio_ratio=100, audio_id_token=24):
 
+# Base types for inputs modalities in the json
+Training_type: TypeAlias = Literal[
+    "adapter_decoder",
+    "encoder_decoder",
+    "full_model",
+]
+
+
+def build_config(
+        name_text_model: str,
+        name_audio_model: str,
+        audio_id_token: int = 24,
+        num_hidden_layers_audio: int = 6,
+        num_hidden_layers_picto: int = 4,
+        vocab_size_audio: int=10_000,
+        vocab_size_picto: int=10_000,
+        nb_start_layer_audio_decoder: int=-2,
+        nb_start_layer_picto_decoder: int=-4,
+        text_token_id_audio: int=11,
+        text_token_id_picto: int=12,
+        ) -> Ministral3Config:
+    """ Build config file for our modèle
+
+    Args:
+        name_text_model (str): Name for the text model, should be a mistral domaine
+        name_audio_model (str): Name for the audio model encoder, should be a model from the HuggingFace library
+        audio_id_token (int, optional): Token id for the llm model. Defaults to 24.
+        num_hidden_layers_audio (int, optional): Number of layers for the decoder of the audio domain. Defaults to 6.
+        num_hidden_layers_picto (int, optional): Number of layers for the decoder of the picto domain. Defaults to 4.
+        vocab_size_audio (int, optional): The size of the vocabulary for the audio domain. Defaults to 10_000.
+        vocab_size_picto (int, optional): The size of the vocabulary for the picto domain. Defaults to 10_000.
+        nb_start_layer_audio_decoder (int, optional): At which layer to start the audio decoder. Defaults to -2.
+        nb_start_layer_picto_decoder (int, optional): At which layer to start the picto decoder. Defaults to -4.
+        text_token_id_audio (int, optional): Text token for the audio domain. Defaults to 11.
+        text_token_id_picto (int, optional): Text token for the picto domain. Defaults to 12.
+
+    Returns:
+        Any: MistralConfig
+    """
+    # Horrible things: Load the model to catch the config.
     model = Mistral3ForConditionalGeneration.from_pretrained(
         name_text_model,
         device_map="auto",
     )
     config = model.config
-    # config = MistralConfig.from_pretrained(name_text_model)
-    
-    # # Convert dict due to mistral issue
-    # config.vision_config = PixtralVisionConfig.from_dict(config.vision_config)
-    # config.text_config = Ministral3Config.from_dict(config.text_config)
-    
-    # add audio config for encoder
+    del model
+    # Add config picto decoder
+    config_picto_decoder = deepcopy(config.text_config)
+    config_picto_decoder.vocab_size = vocab_size_picto
+    config_picto_decoder.num_hidden_layers = num_hidden_layers_picto
+    setattr(config, "config_picto_decoder", config_picto_decoder)
+
+    # Add config audio decoder
+    config_audio_decoder = deepcopy(config.text_config)
+    config_audio_decoder.vocab_size = vocab_size_audio
+    config_audio_decoder.num_hidden_layers = num_hidden_layers_audio
+    setattr(config, "config_audio_decoder", config_audio_decoder)
+
+    # Add config audio encoder
     audio_config = AutoConfig.from_pretrained(name_audio_model)
     setattr(config, "audio_config", audio_config)
+
+    # Needed attributes for the model
+    setattr(config, "audio_config", audio_config)
     setattr(config, "audio_token_id", audio_id_token)
+    setattr(config, "nb_start_layer_audio_decoder", nb_start_layer_audio_decoder)
+    setattr(config, "nb_start_layer_picto_decoder", nb_start_layer_picto_decoder)
+    setattr(config, "text_token_id_audio", text_token_id_audio)
+    setattr(config, "text_token_id_picto", text_token_id_picto)
     return config
+
+@dataclass
+class PantaMultiModalOutput:
+    nb_tasks: int
+    text_loss: float | None = None
+    audio_loss: float | None = None
+    picto_loss: float | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert the dataclass to a dictionary."""
+        # Values are added is not None
+        output_dict = {}
+        for key, value in self.__dict__.items():
+            if value is not None:
+                output_dict[key] = value
+        return output_dict
+    
+    def compute_avg_loss(self) -> float:
+        assert len(self.to_dict()) != self.nb_tasks, " The length of the dict should be equal to the numbers of tasks"
+        return sum(value for value in self.to_dict().values()) / len(self.to_dict())
+    
+    def compute_loss(self, task: AvailableTasks, training_type: Training_type) -> float:
+        if training_type == "adapter_decoder":
+            if task == AvailableTasks.PICTO2TEXT or task == AvailableTasks.SPEECH2TEXT:
+                return self.compute_avg_loss()
+            elif task == AvailableTasks.TEXT2SPEECH:
+                assert self.audio_loss is not None
+                return self.audio_loss
+            elif task == AvailableTasks.TEXT2PICTO:
+                assert self.picto_loss is not None
+                return self.picto_loss
+            else:
+                raise NotImplementedError(f" The current training {task} is not implemented")
+        else:
+            raise NotImplementedError(f" The current training {training_type} is not implemented")
 
 
 class PantaMultiModal(nn.Module):
-    def __init__(self, config):
+    """ Panta Multi Modal model, with text encoder, audio encoder, audio decoder and picto decoder"""
+    def __init__(self, config: Ministral3Config) -> None:
         super().__init__()
-        self.config = config
-        self.text_model = PantaTextGenerator(config)
+        # Save config fails
+        self.config: Ministral3Config = config
+        # Build text model
+        self.text_model: PantaTextGenerator = PantaTextGenerator(config)
+        # Build Audio decoder
+        self.decoder_audio: ArDecoder = ArDecoder(
+            config=config.config_audio_decoder,
+            nb_start_layer=config.nb_start_layer_audio_decoder,
+            text_id_token=config.text_token_id_audio
+        )
+        # Build Picto decoder
+        self.decoder_picto: ArDecoder = ArDecoder(
+            config=config.config_picto_decoder,
+            nb_start_layer=config.nb_start_layer_picto_decoder,
+            text_id_token=config.text_token_id_picto
+        )
     
-    def init_from_pretrained(self, name_text_model, name_audio_model):
-        self.text_model.init_from_pretrained(name_text_model, name_audio_model)
+    def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
+        """ Initialise model with weights of pre-trained model
+
+        Args:
+            name_text_model (str): Name of the llm
+            name_audio_model (str): Name of the audio encoder
+        """
+        self.text_model.init_from_pretrained(name_text_model=name_text_model, name_audio_model=name_audio_model)
+        self.decoder_audio.init_from_pretrained(name_text_model=name_text_model)
+        self.decoder_picto.init_from_pretrained(name_text_model=name_text_model)
     
+    def get_parameter_vision_adapter(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return parameters for audio adapter, which links the vision encoder and the text decoder"""
+        # It is composed of two part: 1) Multi-modal projector 2) Pooling image
+        for param in self.text_model.pooling_image.parameters():
+            yield param
+        for param in self.text_model.multi_modal_projector.parameters():
+            yield param
+
+    def get_parameter_audio_adapter(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameter of the audio adapter which links audio encoder and text decoder"""
+        return self.text_model.audio_adapter.parameters()
+
+    def get_parameter_vision_encoder(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameters of the vision encoder"""
+        return self.text_model.vision_tower.parameters()
+
+    def get_parameter_audio_encoder(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameters of the audio encoder"""
+        return self.text_model.audio_encoder.parameters()
+
+    def get_parameter_llm(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameters of the llm"""
+        return self.text_model.language_model.parameters()
+
+    def get_parameter_decoder_audio(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameters of the audio decoder"""
+        return self.decoder_audio.parameters()
+
+    def get_parameter_decoder_vision(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameters of the picto decoder"""
+        return self.decoder_picto.parameters()
+
+    def get_optimiers_schedulers(
+            self,
+            lr: float,
+            weight_decay: float,
+            name_optimizer: str,
+            name_scheduler: str,
+            nb_steps: int,
+            training_type: Training_type,
+            min_learning_rate: float,
+            modality_info: ModalityInfo,
+        ) -> tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]:
+        """ Re
+
+        Args:
+            lr (float): Learning rate for optimizers
+            weight_decay (float): Weight decay
+            name_optimizer (str): Name of the optimizer
+            name_scheduler (str): Name of the scheduler
+            nb_steps (int): Total number of steps
+            training_type (Training_type): _description_
+            min_learning_rate (float): _description_
+            modality_info (ModalityInfo): _description_
+
+        Raises:
+            NotImplementedError: Name error if training_type is unknown
+
+        Returns:
+            dict[AvailableTasks]: tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]
+        """
+        if training_type == "adapter_decoder":
+            # AUDIO INPUT part
+            optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
+                self.get_parameter_audio_adapter(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
+                optimizer_adapter_audio, 
+                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]),
+                eta_min=min_learning_rate
+            )
+            # VISION INPUT Part
+            optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
+                self.get_parameter_vision_adapter(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
+                optimizer_adapter_vision, 
+                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]),
+                eta_min=min_learning_rate
+            )
+
+            # DECODER AUDIO output
+            optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
+                self.get_parameter_decoder_audio(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
+                optimizers_decoders_audio, 
+                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]),
+                eta_min=min_learning_rate
+            )
+
+            # DECODER PICTO output
+            optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
+                self.get_parameter_decoder_vision(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
+                optimizers_decoders_vision, 
+                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]),
+                eta_min=min_learning_rate
+            )
+            # Assign optimizers and schedulers
+            optimizers_tasks = {
+                AvailableTasks.PICTO2TEXT: [optimizer_adapter_vision],
+                AvailableTasks.TEXT2PICTO: [optimizers_decoders_vision],
+                AvailableTasks.TEXT2SPEECH: [optimizers_decoders_audio],
+                AvailableTasks.SPEECH2TEXT: [optimizer_adapter_audio],
+            }
+            schedulers_tasks = {
+                AvailableTasks.PICTO2TEXT: [scheduler_adapter_vision],
+                AvailableTasks.TEXT2PICTO: [scheduler_decoders_vision],
+                AvailableTasks.TEXT2SPEECH: [scheduler_decoders_audio],
+                AvailableTasks.SPEECH2TEXT: [scheduler_adapter_audio],
+            }
+            return optimizers_tasks, schedulers_tasks
+        elif training_type == "encoder_decoder":
+            # Audio encoder input
+            optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
+                self.get_parameter_audio_encoder(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
+                optimizer_encoder_audio, 
+                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]),
+                eta_min=min_learning_rate
+            )
+
+            # Vision encoder input
+            optimizer_encoder_vision = optimizer_constructor(name_optimizer)(
+                self.get_parameter_vision_encoder(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
+                optimizer_encoder_vision, 
+                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]),
+                eta_min=min_learning_rate
+            )
+
+            # Decoder Audio Outputs
+            optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
+                self.get_parameter_decoder_audio(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
+                optimizers_decoders_audio, 
+                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]),
+                eta_min=min_learning_rate
+            )
+
+            # Decoder Picto Outputs
+            optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
+                self.get_parameter_decoder_vision(), lr=lr, weight_decay=weight_decay
+            )
+            scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
+                optimizers_decoders_vision, 
+                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]),
+                eta_min=min_learning_rate
+            )
+
+            optimizers_tasks = {
+                AvailableTasks.PICTO2TEXT: [optimizer_encoder_vision],
+                AvailableTasks.TEXT2PICTO: [optimizers_decoders_vision],
+                AvailableTasks.TEXT2SPEECH: [optimizers_decoders_audio],
+                AvailableTasks.SPEECH2TEXT: [optimizer_encoder_audio],
+            }
+            schedulers_tasks = {
+                AvailableTasks.PICTO2TEXT: [scheduler_encoder_vision],
+                AvailableTasks.TEXT2PICTO: [scheduler_decoders_vision],
+                AvailableTasks.TEXT2SPEECH: [scheduler_decoders_audio],
+                AvailableTasks.SPEECH2TEXT: [scheduler_encoder_audio],
+            }
+            return optimizers_tasks, schedulers_tasks
+        else:
+            raise NotImplementedError(f"Training type {training_type} not implemented")
+
+
+
     def forward(
         self,
+        training_type: str | None = None,
+        task: AvailableTasks | None = None,
         input_ids: LongTensor | None = None,
         attention_mask: LongTensor | None = None,
         pixel_values: FloatTensor | None = None,
@@ -44,19 +341,104 @@ class PantaMultiModal(nn.Module):
         labels: LongTensor | None = None,
         input_features: FloatTensor | None = None,
         attention_mask_audio_encoder: LongTensor | None = None,
+        input_ids_picto: LongTensor | None = None,
+        attention_mask_picto: LongTensor | None = None,
+        labels_picto: LongTensor | None = None,
+        labels_speech: LongTensor | None = None,
+        attention_mask_audio: LongTensor | None = None,
+        input_ids_speech: LongTensor | None = None,
         vision_feature_layer: None | int | list[int] = None,
         **kwargs
     ) -> Any:
-        return self.text_model(
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            pixel_values=pixel_values,
-            image_sizes=image_sizes,
-            labels=labels,
-            vision_feature_layer=vision_feature_layer,
-            input_features=input_features,
-            attention_mask_audio_encoder=attention_mask_audio_encoder,
-            **kwargs
-        )
+        if (training_type == "encoder_decoder" or training_type == "decoder_adapter") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
+            with torch.no_grad():
+                text_output: Mistral3CausalLMOutputWithPast =  self.text_model(
+                    training_type=training_type,
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    pixel_values=pixel_values,
+                    image_sizes=image_sizes,
+                    labels=labels,
+                    vision_feature_layer=vision_feature_layer,
+                    input_features=input_features,
+                    attention_mask_audio_encoder=attention_mask_audio_encoder,
+                    **kwargs
+                )
+        else:
+            text_output: Mistral3CausalLMOutputWithPast = self.text_model(
+                training_type=training_type,
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                pixel_values=pixel_values,
+                image_sizes=image_sizes,
+                labels=labels,
+                vision_feature_layer=vision_feature_layer,
+                input_features=input_features,
+                attention_mask_audio_encoder=attention_mask_audio_encoder,
+                **kwargs
+            )
+        output_multimodal: PantaMultiModalOutput = PantaMultiModalOutput(nb_tasks=1, text_loss=text_output.loss)
+        if input_ids_speech is not None:
+            output_speech: Mistral3CausalLMOutputWithPast = self.decoder_audio(
+                input_ids=input_ids_speech,
+                attention_mask=attention_mask_audio,
+                hidden_states_text=text_output.hidden_states,
+                attention_mask_text=attention_mask,
+                labels=labels_speech,
+                **kwargs
+            )
+            output_multimodal.audio_loss = output_speech.loss
+            output_multimodal.nb_tasks += 1
+        if input_ids_picto is not None:
+            output_picto: Mistral3CausalLMOutputWithPast  = self.decoder_picto(
+                input_ids=input_ids_picto,
+                attention_mask=attention_mask_picto,
+                hidden_states_text=text_output.hidden_states,
+                attention_mask_text=attention_mask,
+                labels=labels_picto,
+                **kwargs
+            )
+            output_multimodal.picto_loss = output_picto.loss
+            output_multimodal.nb_tasks += 1
+        return output_multimodal
+    
+    def save_model_safetensors(self, name_to_save: str) -> None:
+        save_model(self, Path(f"{name_to_save}.safetensors"))
+    
+    def load_model_safetensors(self, name_to_load: str):
+        load_model(self, Path(f"{name_to_load}.safetensors"))
+    
+    def log_nb_param_model(self):
+        param_audio_encoder = sum(p.numel() for p in self.text_model.audio_encoder.parameters()) / 1e6 + sum(p.numel() for p in self.text_model.audio_adapter.parameters()) / 1e6
+        param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters()) / 1e6 
+        param_llm = sum(p.numel() for p in self.text_model.language_model.parameters()) / 1e6
+        param_audio_decoder = sum(p.numel() for p in self.decoder_audio.parameters()) / 1e6
+        param_picto_decoder = sum(p.numel() for p in self.decoder_picto.parameters()) / 1e6
+        all_param = param_audio_encoder + param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
+        logging.info(f"Number of parameters: {all_param:.2f}M")
+        logging.info(f"Number of parameters audio encoder: {param_audio_encoder:.2f}M")
+        logging.info(f"Number of parameters picto encoder: {param_picto_encoder:.2f}M")
+        logging.info(f"Number of parameters llm: {param_llm:.2f}M")
+        logging.info(f"Number of parameters audio decoder: {param_audio_decoder:.2f}M")
+        logging.info(f"Number of parameters picto decoder: {param_picto_decoder:.2f}M")
+    
+
+    def manage_grad(self, training_type: Training_type):
+        if training_type == 'adapter_decoder':
+            # Text 1
+            self.text_model.language_model.requires_grad_(False)
+            # Audio encoder 2
+            self.text_model.audio_adapter.requires_grad_(True)
+            self.text_model.audio_encoder.requires_grad_(False)
+            # Audio decoder 1
+            self.decoder_audio.requires_grad_(True)
+            # Picto encoder 3
+            self.text_model.vision_tower.requires_grad_(False)
+            self.text_model.multi_modal_projector.requires_grad_(True)
+            self.text_model.pooling_image.requires_grad_(True)
+            # Picto decoder 1
+            self.decoder_picto.requires_grad_(True)
+        else:
+            raise NotImplementedError(f" The current training {training_type} is not implemented")
 
 

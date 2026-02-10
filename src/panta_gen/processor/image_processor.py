@@ -97,9 +97,10 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         self.init_vocabulary()
 
     @property
-    def length(self) -> int:
+    def vocab_size(self) -> int:
         """Return the length of the vocabulary."""
         return len(self.picto2id)
+
     
     def init_vocabulary(self) -> None:
         """ Initialize the vocabulary"""

@@ -111,3 +111,19 @@ class PantaProcessor(ProcessorMixin):
         attrs = super().get_attributes()
         attrs.extend(cls.add_attributes)
         return attrs
+
+    @property
+    def vocab_size_audio(self) -> int:
+        return self.audio_tokenizer.vocab_size
+    
+    @property
+    def text_id_token_audio(self) -> int:
+        return self.audio_tokenizer.text_id_token
+    
+    @property
+    def vocab_size_picto(self) -> int:
+        return self.image_processor.vocab_size
+    
+    @property
+    def text_id_token_picto(self) -> int:
+        return self.image_processor.text_token_id

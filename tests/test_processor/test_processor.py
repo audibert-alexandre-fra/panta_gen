@@ -12,8 +12,8 @@ def test_decoding_encoding_picto_processor():
     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
     processor = PantaProcessor(
         audio_tokenizer=DacModel.from_pretrained("descript/dac_16khz"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
     dataset = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.TEXT2PICTO)

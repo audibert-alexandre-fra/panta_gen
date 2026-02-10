@@ -6,9 +6,9 @@ from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.processor.audio_tokenizer import MimiPantaAudioTokenizer
 
 def test_collate_text_to_picto_simple():
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
@@ -22,14 +22,14 @@ def test_collate_text_to_picto_simple():
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     for batch in dataloader:
-        print(batch)
+        assert list(batch.keys()) == ['input_ids', 'attention_mask', 'input_ids_picto', 'attention_mask_picto', 'labels', 'labels_picto', 'task']
 
 
 def test_collate_text_to_picto_encode_decode():
@@ -45,9 +45,9 @@ def test_collate_text_to_picto_encode_decode():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -78,9 +78,9 @@ def test_length():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -104,9 +104,9 @@ def test_manual():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -131,9 +131,9 @@ def test_attention_mask():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -160,9 +160,9 @@ def test_labels():
                             )
     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
     processor = PantaProcessor(
-        audio_tokenizer = MimiPantaAudioTokenizer(device="cpu"),
-        text_model_name=config["processor"]["text_model_name"]["model"],
-        speech_model_str=config["processor"]["speech_model_str"]["model"]
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -179,4 +179,4 @@ def test_labels():
         assert torch.all(torch.eq(batch["labels"], labels))
 
 if __name__ == "__main__":
-    test_labels()
+    test_collate_text_to_picto_simple()

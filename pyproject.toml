@@ -11,6 +11,7 @@ dependencies = [
     "mistral-common",
     "omegaconf>=2.3.0",
     "pillow>=12.1.0",
+    "safetensors>=0.7.0",
     "soundfile>=0.13.1",
     "soxr>=1.0.0",
     "torch>=2.10.0",

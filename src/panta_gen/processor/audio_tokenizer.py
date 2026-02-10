@@ -29,6 +29,16 @@ class BasePantaAudioTokenizer(DacModel, ABC):
     def decode(self, audios: Any) -> Any:
         pass
 
+    @property
+    @abstractmethod
+    def vocab_size(self) -> int:
+        pass
+
+    @property
+    @abstractmethod
+    def text_id_token(self) -> int:
+        pass
+
 
 # Not described currently because it is not used
 class MimiPantaAudioTokenizer(BasePantaAudioTokenizer):
@@ -140,7 +150,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         Args:
             device (str, optional): Device for nn.Module of our tokenizer. Defaults to "cpu".
         """
-        self.device = device # Set the device
+        self._device = device # Set the device
         self.tokenizer = BiCodecTokenizer(device=device) # Intilize our tokenizer
         self.sampling_rate = self.tokenizer.config["sample_rate"] # Get the sampling rate
 
@@ -198,7 +208,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                 dtype=torch.long,
             ) # Conditionning with text tokens
             speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
-            semantic_tokens = semantic_tokens[i, : size_speech[i]] + self.semantic_offset # Semantic tokens with offset
+            semantic_tokens_current = semantic_tokens[i, : size_speech[i]] + self.semantic_offset # Semantic tokens with offset
             # Build template
             seq = torch.cat(
                 [
@@ -211,7 +221,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                     torch.tensor([self.special_token.EOS_AC]),
 
                     torch.tensor([self.special_token.BOS_SEM]),
-                    semantic_tokens,
+                    semantic_tokens_current,
                     torch.tensor([self.special_token.EOS_SEM]),
                 ]
             )
@@ -260,4 +270,22 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             global_tokens=acoustic_tokens.squeeze(),
             semantic_tokens=semantic_tokens
         )
+    
+    @property
+    def vocab_size(self) -> int:
+        """ Return the size of the vocabulary
+
+        Returns:
+            int: _description_
+        """
+        return self.size_vocabulary
+    
+    @property
+    def text_id_token(self) -> int:
+        """ Return the id of the special token for text
+
+        Returns:
+            int: _description_
+        """
+        return self.special_token.TEXT
 
