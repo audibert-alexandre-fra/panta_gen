@@ -10,6 +10,7 @@ import torch
 from transformers import AutoConfig, Ministral3Config, Mistral3ForConditionalGeneration
 from transformers.models.mistral3.modeling_mistral3 import Mistral3CausalLMOutputWithPast
 from panta_gen.data_processing.base_dataset import AvailableTasks, ModalityInfo, Modalities, TaskName
+from panta_gen.data_processing.dataset import UnifiedPantaDataset
 from panta_gen.model.ar_decoder import ArDecoder
 from panta_gen.model.panta_encoder import PantaTextGenerator
 from torch import LongTensor, FloatTensor
@@ -25,6 +26,20 @@ Training_type: TypeAlias = Literal[
     "full_model",
 ]
 
+def build_config_model(config: dict, processor) -> dict:
+    config_model = build_config(
+        name_text_model=config["model"]["text_model"]["name"],
+        name_audio_model=config["model"]["audio_model"]["name"],
+        num_hidden_layers_audio=config["model"]["num_hidden_layers_audio"],
+        num_hidden_layers_picto=config["model"]["num_hidden_layers_picto"],
+        nb_start_layer_audio_decoder=config["model"]["nb_start_layer_audio_decoder"],
+        nb_start_layer_picto_decoder=config["model"]["nb_start_layer_picto_decoder"],
+        text_token_id_audio=processor.text_id_token_audio,
+        text_token_id_picto=processor.text_id_token_picto,
+        vocab_size_audio=processor.vocab_size_audio,
+        vocab_size_picto=processor.vocab_size_picto
+    )
+    return config_model
 
 def build_config(
         name_text_model: str,
@@ -189,7 +204,7 @@ class PantaMultiModal(nn.Module):
         """ Return the parameters of the picto decoder"""
         return self.decoder_picto.parameters()
 
-    def get_optimiers_schedulers(
+    def _get_optimizers_schedulers(
             self,
             lr: float,
             weight_decay: float,
@@ -327,9 +342,23 @@ class PantaMultiModal(nn.Module):
             return optimizers_tasks, schedulers_tasks
         else:
             raise NotImplementedError(f"Training type {training_type} not implemented")
-
-
-
+    
+    def get_optimizers_and_schedulers(
+        self,
+        config: dict,
+        dataset_training: UnifiedPantaDataset,
+    ) -> tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]:
+        return self._get_optimizers_schedulers(  
+            lr=config["training"]["learning_rate"],
+            weight_decay=config["training"]["weight_decay"],
+            name_optimizer=config["training"]["name_optimizer"],
+            name_scheduler=config["training"]["name_scheduler"],
+            nb_steps=config["training"]["nb_steps"],
+            training_type=config["training"]["training_type"],
+            min_learning_rate=config["training"]["min_learning_rate"],
+            modality_info=dataset_training.modality_ratio()
+        )
+    
     def forward(
         self,
         training_type: str | None = None,

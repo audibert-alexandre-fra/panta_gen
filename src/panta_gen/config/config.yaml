@@ -14,6 +14,8 @@ model:
 
 training:
   batch_size: 4
+  gradient_accumulation_steps: 4
+  batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
@@ -32,8 +34,8 @@ training:
     from_scratch: true
     path: null
   steps_evaluate_model: 100
-  gradient_accumulation_steps: 4
   apply_upsampling: true
+  steps_save_model: 500
 
 datasets:
   ratio_split: 0.2

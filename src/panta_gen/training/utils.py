@@ -1,19 +1,96 @@
+from collections import defaultdict
 from typing import get_args
 import warnings
 import torch
 
+from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
+from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.data_processing.utils import resolve_path
+import logging
+from torch.utils.data import DataLoader
+from panta_gen.processor.base_processor import PantaProcessor
+from torch import nn 
+
+def display_gpu_info() -> None:
+    """ Display basics information about the gpu"""
+    gpu_available = torch.cuda.is_available()
+    flash_attention_available = torch.backends.cuda.flash_sdp_enabled()
+    bfloat16_available = torch.cuda.is_bf16_supported()
+    display_string_log("GPU information")
+    logging.info(f"GPU available: {gpu_available}")
+    logging.info(f"Flash attention available: {flash_attention_available}")
+    logging.info(f"Bfloat16 available: {bfloat16_available}")
+
 
 def get_available_device() -> None:
+    """ Get the available device"""
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def display_string_log(string: str) -> str:
+    """ Useless function to make the general display more readable"""
+    return logging.info(f"==== {string} ====")
+
+
+def build_dataloader(
+        dataset_training: UnifiedPantaDataset,
+        dataset_val: UnifiedPantaDataset,
+        processor: PantaProcessor,
+        config: dict,
+        rank: int,
+        world_size: int
+    ) -> tuple[DataLoader, DataLoader]:
+    """
+    Docstring for build_dataloader
+    
+    :param dataset_training: Description
+    :type dataset_training: UnifiedPantaDataset
+    :param dataset_val: Description
+    :type dataset_val: UnifiedPantaDataset
+    :param processor: Description
+    :type processor: PantaProcessor
+    :param config: Description
+    :type config: dict
+    :return: Description
+    :rtype: tuple[DataLoader, DataLoader]
+    """
+    collate_fn = GroupedPantaCollate(processor)
+    sampler_train = GlobalTaskDistributedSampler(
+        datasets=dataset_training, # Dataset Training
+        batch_size=config["training"]["batch_size"], 
+        rank=rank,
+        world_size=world_size,
+        shuffle=True, # Shuffle should be true here
+        apply_upsampling=config["training"]["apply_upsampling"] # if false, the sampling ratio is proportional to the dataset size
+    )
+    dataloader_train = torch.utils.data.DataLoader(
+        dataset_training,
+        sampler=sampler_train,
+        batch_size=config["training"]["batch_size"],
+        collate_fn=collate_fn # Use panta collate here
+    )
+    sampler_val = GlobalTaskDistributedSampler(
+        datasets=dataset_val,
+        batch_size=config["training"]["batch_size_val"],
+        rank=0, # rank should be 0 any way we will doing small evaluation
+        world_size=1, # to process all the data
+        shuffle=False,  # No shuffle to have consistent evaluation
+        apply_upsampling=False # Should be false here
+    )
+    dataloader_val = torch.utils.data.DataLoader(
+        dataset_val,
+        sampler=sampler_val,
+        batch_size=config["training"]["batch_size"],
+        collate_fn=collate_fn
+    )
+    return dataloader_train, dataloader_val, sampler_train
 
 
 def build_dataset(config_datasets: dict, current_path: str) -> tuple[UnifiedPantaDataset, UnifiedPantaDataset]:
     dataset_train_list = []
     dataset_dev_list = []
-    print(config_datasets)
     for dataset in config_datasets["datasets"]:
         dataset_name = dataset
         dataset = config_datasets["datasets"][dataset_name]
@@ -105,3 +182,25 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
             index_accumulation_picto += nb_picto
 
         return sub_batch_output
+
+
+def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.device, config: dict) -> dict:
+    model.eval()
+    with torch.no_grad:
+        count_task = defaultdict(int)
+        total_loss = defaultdict(float)
+        for batch in dataloader_val:
+            task = batch.pop("task")
+            batch = {k: v.to(device) for k, v in batch.items()}
+            output = model(**batch, training_type=config["training"]["training_type"], task=task)
+            dict_output = output.to_dict()
+            for k, v in dict_output.items():
+                if k != "nb_tasks":
+                    total_loss[task.values.name + "_" + k] = v.detach().cpu().float().item()
+                    count_task[task.values.name + "_" + k] += 1
+        # Normalize loss
+        for task in total_loss:
+            total_loss[task] /= count_task[task]
+        logging.info(f"==== Validation loss: {total_loss} ====")
+    model.train()
+    return total_loss
