@@ -1,3 +1,4 @@
+import os
 import pytest
 import json
 import tempfile
@@ -151,3 +152,11 @@ class TestAudioPreprocess:
         """Test preprocessing non-existent audio file."""
         with pytest.raises(Exception):
             audio_preprocess("/nonexistent/audio.wav")
+
+
+def test_audio_from_mp3():
+    audio_path = "/home/getalp/data/ASR_data/FR/CORPUS_AUDIO/COMMON_VOICE/cv-corpus-5-2020-06-22/fr/clips/common_voice_fr_20082099.mp3"
+    audio_preprocess(audio_path)
+    
+if __name__ == "__main__":
+    test_audio_from_mp3()

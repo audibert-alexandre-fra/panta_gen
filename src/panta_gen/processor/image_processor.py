@@ -13,26 +13,36 @@ from transformers.utils.chat_template_utils import Tensor
 
 
 
-def convert_png_image(path_to_png: str) -> "PIL.Image.Image":
-    """ Convert path to png and avoid to have transparent background
+def convert_png_image(path_to_png: str, target_size: int = 224) -> "PIL.Image.Image":
+    """Convert path to PNG, remove transparency, and resize to a smaller square size.
 
     Args:
         path_to_png (str): path to the .png
+        target_size (int): target size for width and height (square)
 
     Returns:
-        PIL.Image.Image: Return Pil image to be managed by the processor
+        PIL.Image.Image: RGB image ready for processor
     """
     image = Image.open(path_to_png)
+
+    # Convert palette or RGBA to RGB
     if image.mode == "P":
         image = image.convert("RGBA")
-    # If the image has transparency, replace it with a white background
+
     if image.mode == "RGBA":
-        background = Image.new("RGB", image.size, (255, 255, 255))  # white background
-        background.paste(image, mask=image.split()[3])  # alpha channel as mask
+        # Replace transparency with white background
+        background = Image.new("RGB", image.size, (255, 255, 255))
+        background.paste(image, mask=image.split()[3])
         image = background
     else:
-        image = image.convert("RGB")  # ensure RGB for other modes
+        image = image.convert("RGB")
+
+    # Resize to target size (square)
+    if image.size != (target_size, target_size):
+        image = image.resize((target_size, target_size), resample=Image.BILINEAR)
+
     return image
+
 
 
 def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_picto: str) -> str:

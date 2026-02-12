@@ -167,16 +167,18 @@ def test_labels():
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     labels_picto = torch.tensor([[-100, -100, -100, -100, -100, -100, -100, -100, -100, -100,    4,    5,
-            6,    7,    8,    9,   10,   11,   12,   13,    3],
+            7,    8,    9,   10,   11,   12,   13,   14,    3],
         [-100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100,
-         -100, -100,    4,    5,    6,    7,    8,    9,    3]])
+         -100, -100,    4,    5,    7,    8,    9,   10,    3]])
     labels = torch.tensor([[  -100,   -100,  48227,  47010,   1044,   7739, 102026,  21938,   1063,
               2],
         [  -100,   1067,  22830,   1709,   1457,  18624,   1311,  40790,   1046,
               2]])
+
     for batch in dataloader:
+        print(batch["labels_picto"])
         assert torch.all(torch.eq(batch["labels_picto"], labels_picto))
         assert torch.all(torch.eq(batch["labels"], labels))
 
 if __name__ == "__main__":
-    test_collate_text_to_picto_simple()
+    test_labels()

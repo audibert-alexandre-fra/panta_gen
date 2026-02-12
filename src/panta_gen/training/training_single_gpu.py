@@ -1,4 +1,5 @@
 from pathlib import Path
+from termios import tcflow
 
 import torch
 
@@ -9,7 +10,17 @@ from panta_gen.read_config import read_config
 from panta_gen.training.utils import  build_dataloader, build_dataset, build_sub_batch, display_gpu_info, display_string_log, eval_steps, get_available_device, get_dtype
 import logging
 import torch
-logging.basicConfig(level=logging.INFO)
+import mlflow
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
+    handlers=[
+        logging.FileHandler("training.log", mode="w"),  # "w" = overwrite
+        logging.StreamHandler()  # console
+    ]
+)
 
 def trainer(config: dict) -> None:
     current_path = Path(".").resolve().parent
@@ -65,44 +76,47 @@ def trainer(config: dict) -> None:
     sub_batch_size = config["training"]["batch_size"] // config["training"]["gradient_accumulation_steps"]
     epochs = 0
     steps = 0
-    raise
-    while steps < config["training"]["nb_steps"]:
-        model.train()
-        epochs += 1
-        sampler_training.set_epoch(epochs)
-        for batch in dataloader_train:
-            task = batch.pop("task") # get the task
-            for optimizer in optimizers[task]:
-                optimizer.zero_grad() # set the gradient optimizer to zeros
-            batch = {k: v.to(device) for k, v in batch.items()}
-            for sub_batch in build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=config_model):
-                if bfloat16_training:
-                    with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+    mlflow.set_experiment(config["training"]["experiment_name"])
+    with mlflow.start_run(run_name=config["training"]["run_name"]):
+        while steps < config["training"]["nb_steps"]:
+            model.train()
+            epochs += 1
+            sampler_training.set_epoch(epochs)
+            for batch in dataloader_train:
+                task = batch.pop("task") # get the task
+                for optimizer in optimizers[task]:
+                    optimizer.zero_grad() # set the gradient optimizer to zeros
+                batch = {k: v.to(device) for k, v in batch.items()}
+                for sub_batch in build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=config_model):
+                    if bfloat16_training:
+                        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+                            output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
+                            loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
+                    else:
                         output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
-                else:
-                    output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
-                    loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
-                # Correct gradient scaling for accumulation
-                (loss / config["training"]["gradient_accumulation_steps"]).backward()
-                print(output.to_dict())
-            for optimizer in optimizers[task]:
-                optimizer.step()
-            for scheduler in schedulers[task]:
-                scheduler.step()
-            steps += 1
-            # Stop Training
-            if steps >= config["training"]["nb_steps"]:
-                break
-            # Evaluate model
-            if steps % config["training"]["steps_evaluate_model"] == 0:
-                dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
-            if steps % config["training"]["steps_save_model"] == 0:
-                model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["name_model_save"] + "_step_" + str(steps))
-
-    model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["name_model_save"])
-    dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
-    print(dict_metric)
+                    # Correct gradient scaling for accumulation
+                    (loss / config["training"]["gradient_accumulation_steps"]).backward()
+                    print(output.to_dict(), steps)
+                for optimizer in optimizers[task]:
+                    optimizer.step()
+                for scheduler in schedulers[task]:
+                    scheduler.step()
+                steps += 1
+                # Stop Training
+                if steps >= config["training"]["nb_steps"]:
+                    break
+                # Evaluate model
+                if steps % config["training"]["steps_evaluate_model"] == 0:
+                    dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
+                    mlflow.log_metrics(dict_metric, step=steps)
+                if steps % config["training"]["steps_save_model"] == 0:
+                    model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (config["training"]["run_name"] + "_step_" + str(steps)))
+                    break
+        display_string_log("End of training")
+        model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])
+        dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
+        mlflow.log_metrics(dict_metric, step=steps + 1)
 
 
 

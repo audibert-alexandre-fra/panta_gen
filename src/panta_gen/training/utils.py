@@ -82,7 +82,7 @@ def build_dataloader(
     dataloader_val = torch.utils.data.DataLoader(
         dataset_val,
         sampler=sampler_val,
-        batch_size=config["training"]["batch_size"],
+        batch_size=config["training"]["batch_size_val"],
         collate_fn=collate_fn
     )
     return dataloader_train, dataloader_val, sampler_train
@@ -186,7 +186,7 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
 
 def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.device, config: dict) -> dict:
     model.eval()
-    with torch.no_grad:
+    with torch.no_grad():
         count_task = defaultdict(int)
         total_loss = defaultdict(float)
         for batch in dataloader_val:
@@ -196,8 +196,8 @@ def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.devic
             dict_output = output.to_dict()
             for k, v in dict_output.items():
                 if k != "nb_tasks":
-                    total_loss[task.values.name + "_" + k] = v.detach().cpu().float().item()
-                    count_task[task.values.name + "_" + k] += 1
+                    total_loss[task.value.name + "_" + k] = v.detach().cpu().float().item()
+                    count_task[task.value.name + "_" + k] += 1
         # Normalize loss
         for task in total_loss:
             total_loss[task] /= count_task[task]

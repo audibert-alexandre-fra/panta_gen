@@ -20,45 +20,46 @@ training:
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  name_model_save: "test"
+  experiment_name: "test"
+  run_name: "test"
   training_type: "adapter_decoder"
-  learning_rate: 0.001
-  nb_steps: 1000
+  learning_rate: 0.0005
+  nb_steps: 101
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
   warmup_steps: 10
   gradient_clip: 1.0
-  min_learning_rate: 0.00001
+  min_learning_rate: 0.000001
   init_model:
-    from_scratch: true
+    from_scratch: false
     path: null
   steps_evaluate_model: 100
   apply_upsampling: true
-  steps_save_model: 500
+  steps_save_model: 100
 
 datasets:
   ratio_split: 0.2
   datasets:
-    # text2speech:
-    #   importance: 1
-    #   task: text2speech
-    #   paths:
-    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
-    # speech2text:
-    #   importance: 1
-    #   task: speech2text
-    #   paths:
-    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
+    text2speech:
+      importance: 1
+      task: text2speech
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
+    speech2text:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
     text2picto:
       importance: 1
       task: text2picto
       paths:
         - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
-    # picto2text:
-    #   importance: 1
-    #   task: picto2text
-    #   paths:
-    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
 
   

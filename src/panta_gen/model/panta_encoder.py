@@ -2,11 +2,12 @@
 import logging
 import torch
 from typing_extensions import override
-from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Ministral3Config
-from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast
+from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Ministral3Config, Mistral3PreTrainedModel, PixtralVisionModel
+from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
 from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
 from typing import Any
+from typing import Optional
 
 
 class AttentionPoolSimple(nn.Module):
@@ -59,15 +60,68 @@ class WhisperTimeDownsamplerGLU(nn.Module):
         return self.norm(x)
 
 
+def position_ids_in_meshgrid(height, width, max_width, device):
+    h = torch.arange(height, device=device)
+    w = torch.arange(width, device=device)
+    h_grid, w_grid = torch.meshgrid(h, w, indexing="ij")
+
+    ids = h_grid * max_width + w_grid
+    ids = ids.reshape(-1)  # [tokens]
+
+    return ids
+
+
+
+class PixtralImageEncoder(PixtralVisionModel):
+    """ Pixtral image encoder"""
+    def __init__(self, config):
+        super().__init__(config)
+    
+    def forward(
+        self,
+        pixel_values: torch.Tensor,
+        image_sizes: torch.Tensor,
+        output_hidden_states: Optional[bool] = None,
+        output_attentions: Optional[bool] = None,
+        return_dict: Optional[bool] = None,
+        *args,
+        **kwargs):
+
+        # pass images through initial convolution independently
+        patch_embeds = self.patch_conv(pixel_values)
+        B, C, H_patch, W_patch = patch_embeds.shape
+        seq_len = H_patch * W_patch
+        patch_embeds = patch_embeds.permute(0, 2, 3, 1).reshape(B, seq_len, C)
+        patch_embeds = self.ln_pre(patch_embeds)
+
+        # positional embeddings
+        position_ids = position_ids_in_meshgrid(height=H_patch, width=W_patch, max_width=self.config.image_size // self.config.patch_size, device=patch_embeds.device)
+        kwargs["position_ids"] = position_ids
+
+        position_embeddings = self.patch_positional_embedding(patch_embeds, position_ids)
+
+        return self.transformer(
+            patch_embeds,
+            attention_mask=None,
+            position_embeddings=position_embeddings,
+            output_hidden_states=output_hidden_states,
+            output_attentions=output_attentions,
+            return_dict=True,
+            **kwargs,
+        )
+
+
 
 class PantaTextGenerator(Mistral3Model):
     """ Panta Text Generation"""
     def __init__(self, config: Ministral3Config) -> None:
         """ Initialize the model"""
-        self.vision_tower: nn.Module | None = None
-        self.multi_modal_projector: nn.Module | None = None
-        self.language_model: nn.Module | None = None
-        super().__init__(config=config)
+        Mistral3PreTrainedModel.__init__(self, config=config)
+        self.vision_tower = PixtralImageEncoder(config.vision_config)
+        self.multi_modal_projector = Mistral3MultiModalProjector(config)
+        self.language_model = AutoModel.from_config(config.text_config)
+
+
         self.lm_head: nn.Linear = nn.Linear(
             config.text_config.hidden_size,
             config.text_config.vocab_size,
@@ -121,11 +175,8 @@ class PantaTextGenerator(Mistral3Model):
         else:
             hs_pool = [image_outputs.hidden_states[layer_idx] for layer_idx in vision_feature_layer]
             selected_image_feature = torch.cat(hs_pool, dim=-1)
-        image_features = self.multi_modal_projector(selected_image_feature.squeeze(0), image_sizes)
-        downsample_ratio = self.vision_tower.patch_size * self.config.spatial_merge_size
-        split_sizes = [(height // downsample_ratio) * (width // downsample_ratio) for height, width in image_sizes]
-        image_features = torch.split(image_features.squeeze(0), split_sizes)
-        return image_features
+        image_features = self.multi_modal_projector(selected_image_feature.reshape(-1, selected_image_feature.shape[-1]), image_sizes)
+        return image_features.reshape(selected_image_feature.shape[0], -1, self.config.text_config.hidden_size)
 
     def get_placeholder_mask_vision(
         self, input_ids: torch.LongTensor, inputs_embeds: torch.FloatTensor, image_features: torch.FloatTensor
@@ -209,9 +260,6 @@ class PantaTextGenerator(Mistral3Model):
                 image_sizes=image_sizes,
                 training_type=training_type
             )
-            # Stack image
-            image_features = torch.stack(image_features).to(inputs_embeds.device, inputs_embeds.dtype)
-            # Pooling to have one feature vector per image
             image_features = self.pooling_image(image_features)
             # Compute the special mask for image tokens
             special_image_mask = self.get_placeholder_mask_vision(

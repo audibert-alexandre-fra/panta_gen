@@ -9,6 +9,7 @@ dependencies = [
     "einops>=0.8.2",
     "einx>=0.3.0",
     "mistral-common",
+    "mlflow>=3.9.0",
     "omegaconf>=2.3.0",
     "pillow>=12.1.0",
     "safetensors>=0.7.0",

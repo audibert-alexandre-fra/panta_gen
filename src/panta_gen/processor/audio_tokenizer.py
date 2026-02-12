@@ -217,11 +217,11 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                     torch.tensor([self.special_token.EOS_TEXT]),
 
                     torch.tensor([self.special_token.BOS_AC]),
-                    speaker_tokens,
+                    speaker_tokens.detach().cpu(),
                     torch.tensor([self.special_token.EOS_AC]),
 
                     torch.tensor([self.special_token.BOS_SEM]),
-                    semantic_tokens_current,
+                    semantic_tokens_current.detach().cpu(),
                     torch.tensor([self.special_token.EOS_SEM]),
                 ]
             )
