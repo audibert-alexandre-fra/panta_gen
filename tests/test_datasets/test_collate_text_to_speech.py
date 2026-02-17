@@ -11,6 +11,7 @@ from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
+from time import time
 
 @pytest.fixture
 def dataloader():
@@ -63,6 +64,8 @@ def dataloader():
     return dataloader
 
 def test_collate_text_to_speech_structure(dataloader):
+    print(len(dataloader))
+    a = time()
     for batch in dataloader:
         # required keys
         for key in [
@@ -85,6 +88,8 @@ def test_collate_text_to_speech_structure(dataloader):
 
         # batch dimension consistency
         assert batch["input_ids"].shape[0] == batch["input_ids_speech"].shape[0]
+    print(time() - a)
+    
 
 def test_sequence_lengths_are_bounded():
     json_path = (

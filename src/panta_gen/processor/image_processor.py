@@ -1,5 +1,6 @@
 """ Image processor for Panta and deal with pictogrammes"""
 from logging import warning
+import os
 import torch
 from transformers.models.pixtral.image_processing_pixtral import PixtralImageProcessor
 from PIL import Image
@@ -84,7 +85,10 @@ def preprocess_path(images: list[list] | list | Any, path_to_picto: str) -> list
             preprocess_path(images=image, path_to_picto=path_to_picto) for image in images
         ]
     else:
-        if (isinstance(images, str) or isinstance(images, pathlib.PosixPath)) and str(images).endswith(".png"):
+        if (isinstance(images, str) or isinstance(images, pathlib.PosixPath) or isinstance(images, int)):
+            images = str(images)
+            if not images.endswith('.png'):
+                images = str(images) + '.png'
             return convert_png_image(path_to_picto / images)
         else:
             return images
@@ -182,7 +186,7 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
             dict[str, torch.Tensor]: input_ids_picto, attention_mask_picto
         """
         picto_id = [
-            [self.picto2id[self.bos_token]] + [self.picto2id[picto] for picto in image] + [self.picto2id[self.eos_token]]
+            [self.picto2id[self.bos_token]] + [self.picto2id[str(picto) if str(picto).endswith(".png") else str(picto)+".png"] for picto in image] + [self.picto2id[self.eos_token]]
             for image in images
         ]
         if add_special_text_token is not None:

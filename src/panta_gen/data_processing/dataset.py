@@ -91,7 +91,7 @@ class PantaDataset(BasePantaDataset):
         """Return the task of the dataset."""
         return self._task
     
-    def split_dataset(self, ratio_split: float=0.1, shuffle: bool=False) -> "PantaDataset":
+    def split_dataset(self, nb_samples_val: int=100, shuffle: bool=False) -> "PantaDataset":
         """ Method to split the dataset into two parts, ratio split correspond to the ratio of the second part
 
         Args:
@@ -102,10 +102,8 @@ class PantaDataset(BasePantaDataset):
         """
         if shuffle:
             random.shuffle(self.dataset)
-        # Compute the index of the split
-        split_index = int(len(self.dataset) * (1 - ratio_split))
         # Split the dataset
-        self.dataset, extracted_dataset = self.dataset[:split_index], self.dataset[split_index:]
+        self.dataset, extracted_dataset = self.dataset[:nb_samples_val], self.dataset[nb_samples_val:]
         new_dataset = PantaDataset(jsons_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
         return new_dataset
 
@@ -186,8 +184,8 @@ class UnifiedPantaDataset(BasePantaDataset):
                 outputs[output_modality] += dataset.importance/total_importance
                 if output_modality != Modalities.TEXT: # The text Modality is always used in our approach.
                     outputs[Modalities.TEXT] += dataset.importance/total_importance
-        assert inputs[Modalities.TEXT] == 1 # Sanity check
-        assert outputs[Modalities.TEXT] == 1 # Sanity check
+        assert inputs[Modalities.TEXT] > 1 - 1e-5 and inputs[Modalities.TEXT] < 1 + 1e-5  # Sanity check
+        assert outputs[Modalities.TEXT] > 1 - 1e-5 and outputs[Modalities.TEXT] < 1 + 1e-5  # Sanity check
         assert all([v <= 1.0  for v in outputs.values()]) 
         assert all([v <= 1.0  for v in inputs.values()])
         return ModalityInfo(inputs=inputs, outputs=outputs)

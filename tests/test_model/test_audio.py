@@ -36,7 +36,7 @@ def dataloader():
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     return dataloader
 
-def test_compare_initiale_backbone_audio(dataloader):
+def test_compare_initiale_backbone_audio(dataloader, model):
     name_model = "openai/whisper-large-v3"
     audio_projector_ref = AutoModelForSpeechSeq2Seq.from_pretrained(name_model)
     audio_projector_ref = audio_projector_ref.model.encoder
@@ -49,12 +49,6 @@ def test_compare_initiale_backbone_audio(dataloader):
         / "config"
         / "config.yaml"
     )
-    config_model = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=name_model
-    )
-
-    model = PantaMultiModal(config_model)
     model.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
         name_audio_model=name_model

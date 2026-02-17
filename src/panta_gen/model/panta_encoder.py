@@ -2,7 +2,7 @@
 import logging
 import torch
 from typing_extensions import override
-from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Ministral3Config, Mistral3PreTrainedModel, PixtralVisionModel
+from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Cache, GenerationMixin, Ministral3Config, Mistral3PreTrainedModel, PixtralVisionModel
 from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
 from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
@@ -112,7 +112,7 @@ class PixtralImageEncoder(PixtralVisionModel):
 
 
 
-class PantaTextGenerator(Mistral3Model):
+class PantaTextGenerator(Mistral3Model, GenerationMixin):
     """ Panta Text Generation"""
     def __init__(self, config: Ministral3Config) -> None:
         """ Initialize the model"""
@@ -242,6 +242,11 @@ class PantaTextGenerator(Mistral3Model):
         input_features: FloatTensor | None = None,
         attention_mask_audio_encoder: LongTensor | None = None,
         training_type: str | None = None,
+        past_key_values: Optional[Cache] = None,
+        use_cache: Optional[bool] = None,
+        return_dict: Optional[bool] = None,
+        inputs_embeds: Optional[torch.FloatTensor] = None,
+        cache_position: Optional[torch.LongTensor] = None,
         **kwargs
     ) -> Any:
         logging.debug(f"input_ids: {input_ids.shape}")
@@ -251,7 +256,8 @@ class PantaTextGenerator(Mistral3Model):
             output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
         )
         # Get the input embeddings
-        inputs_embeds = self.get_input_embeddings()(input_ids)
+        if inputs_embeds is None: # we should do that to avoid error in generate()
+            inputs_embeds = self.get_input_embeddings()(input_ids)
         # Replace the image token embeddings by the image features
         if pixel_values is not None:
             image_features = self.get_image_features(
@@ -285,13 +291,15 @@ class PantaTextGenerator(Mistral3Model):
             )
             inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
 
-
         outputs = self.language_model(
             attention_mask=attention_mask,
             inputs_embeds=inputs_embeds,
             output_attentions=output_attentions,
             output_hidden_states=output_hidden_states,
             return_dict=True,
+            past_key_values=past_key_values,
+            use_cache=use_cache,
+            cache_position=cache_position,
             **kwargs,
         )
         # Extract the hidden states and compute the logits
@@ -313,3 +321,33 @@ class PantaTextGenerator(Mistral3Model):
             attentions=outputs.attentions
         )
         
+    def prepare_inputs_for_generation(
+        self,
+        input_ids,
+        past_key_values=None,
+        inputs_embeds=None,
+        pixel_values=None,
+        input_features=None,
+        attention_mask=None,
+        cache_position=None,
+        logits_to_keep=None,
+        **kwargs,
+    ):
+        # Overwritten -- in specific circumstances we don't want to forward image inputs to the model
+
+        model_inputs = super().prepare_inputs_for_generation(
+            input_ids,
+            past_key_values=past_key_values,
+            inputs_embeds=inputs_embeds,
+            attention_mask=attention_mask,
+            cache_position=cache_position,
+            logits_to_keep=logits_to_keep,
+            **kwargs,
+        )
+
+        if cache_position[0] == 0:
+            # If we're in cached decoding stage, pixel values should be None because input ids do not contain special image token anymore
+            # Otherwise we need pixel values to be passed to model
+            model_inputs["pixel_values"] = pixel_values
+            model_inputs["input_features"] = input_features
+        return model_inputs

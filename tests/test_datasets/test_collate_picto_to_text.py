@@ -11,6 +11,7 @@ from panta_gen.read_config import read_config
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 
 def test_collate_picto_to_text_simple():
+    #json_path = Path(__file__).resolve().parent.parent.parent / "datasets" / "train_processed.json"
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
 

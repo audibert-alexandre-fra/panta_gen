@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/src/panta_gen/training/training_single_gpu.py",
+            "program": "${workspaceFolder}/tests/test_datasets/test_collate_picto_to_text.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }

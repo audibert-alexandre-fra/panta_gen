@@ -69,7 +69,7 @@ def build_dataloader(
         dataset_training,
         sampler=sampler_train,
         batch_size=config["training"]["batch_size"],
-        collate_fn=collate_fn # Use panta collate here
+        collate_fn=collate_fn, # Use panta collate here,
     )
     sampler_val = GlobalTaskDistributedSampler(
         datasets=dataset_val,
@@ -111,7 +111,7 @@ def build_dataset(config_datasets: dict, current_path: str) -> tuple[UnifiedPant
                 task=task,
                 importance=importance,
             )
-            dev_dataset = train_dataset.split_dataset(ratio_split=config_datasets["ratio_split"])
+            dev_dataset = train_dataset.split_dataset(nb_samples_val=config_datasets["nb_samples_val"])
             dataset_train_list.append(train_dataset)
             dataset_dev_list.append(dev_dataset)
     return  UnifiedPantaDataset(datasets=dataset_train_list), UnifiedPantaDataset(datasets=dataset_dev_list)
@@ -196,7 +196,7 @@ def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.devic
             dict_output = output.to_dict()
             for k, v in dict_output.items():
                 if k != "nb_tasks":
-                    total_loss[task.value.name + "_" + k] = v.detach().cpu().float().item()
+                    total_loss[task.value.name + "_" + k] += v.detach().cpu().float().item()
                     count_task[task.value.name + "_" + k] += 1
         # Normalize loss
         for task in total_loss:

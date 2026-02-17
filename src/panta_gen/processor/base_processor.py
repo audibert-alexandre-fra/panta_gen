@@ -127,3 +127,11 @@ class PantaProcessor(ProcessorMixin):
     @property
     def text_id_token_picto(self) -> int:
         return self.image_processor.text_token_id
+    
+    @property
+    def pad_token_id_audio(self) -> int:
+        return self.audio_tokenizer.pad_token_id
+    
+    @property
+    def pad_token_id_picto(self) -> int:
+        return self.image_processor.pad_token_id

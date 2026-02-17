@@ -1,7 +1,7 @@
 """ Auto Regressive Decoder for other modalities as picto and speech"""
 from typing import Any
 import torch
-from transformers import AutoModel, Ministral3Config, Mistral3Model, Mistral3PreTrainedModel
+from transformers import AutoModel, Cache, GenerationMixin, Ministral3Config, Mistral3Model, Mistral3PreTrainedModel
 from transformers.models.mistral3.modeling_mistral3 import Mistral3CausalLMOutputWithPast
 from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
@@ -25,15 +25,16 @@ class TextProjector(nn.Module):
 
 
 
-class ArDecoder(Mistral3PreTrainedModel):
+class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
     def __init__(self, config: Ministral3Config, nb_start_layer: int, text_id_token: int) -> None:
         super().__init__(config)
         self.nb_start_layer: int = nb_start_layer
         self.text_id_token: int = text_id_token
         self.model: nn.Module = AutoModel.from_config(config)
         self.lm_head: nn.Linear = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+        self.lm_head.weight = self.model.embed_tokens.weight
         self.post_init()
-        self.text_projector: TextProjector= TextProjector(config.hidden_size)
+        self.text_projector: TextProjector = TextProjector(config.hidden_size)
 
     def init_from_pretrained(self, name_text_model: str,) -> None:
         """ Initialise model with weights of pre-trained model"""
@@ -77,6 +78,11 @@ class ArDecoder(Mistral3PreTrainedModel):
         labels: LongTensor | None = None,
         output_attentions : bool | None = None,
         output_hidden_states: bool | None = None,
+        past_key_values: None | Cache = None,
+        use_cache: bool | None = None,
+        return_dict: bool | None = None,
+        inputs_embeds: None | torch.FloatTensor = None,
+        cache_position: None | torch.LongTensor = None,
         **kwargs
     ) -> Any:
         output_hidden_states = True # TODO change it
@@ -87,7 +93,7 @@ class ArDecoder(Mistral3PreTrainedModel):
         # Get the input embeddings layer
         inputs_embeds = self.get_input_embeddings()(input_ids)
         if hidden_states_text is not None:
-            hidden_states_text = hidden_states_text[self.nb_start_layer - 1] # min 1
+            #hidden_states_text = hidden_states_text[self.nb_start_layer - 1] # min 1
             hidden_states_text_extracted = hidden_states_text[attention_mask_text.bool()]
             hidden_states_text_projected = self.text_projector(hidden_states_text_extracted)
             inputs_embeds = inputs_embeds.to(
@@ -96,8 +102,6 @@ class ArDecoder(Mistral3PreTrainedModel):
             )
             special_text_mask = self.get_placeholder_mask_text(input_ids, inputs_embeds, hidden_states_text_projected)
             inputs_embeds = inputs_embeds.masked_scatter(special_text_mask, hidden_states_text_projected)
-        else:
-            raise ValueError("No text features provided")
 
         # Forward pass through the model
         outputs = self.model(
@@ -106,6 +110,9 @@ class ArDecoder(Mistral3PreTrainedModel):
             output_attentions=output_attentions,
             output_hidden_states=output_hidden_states,
             return_dict=True,
+            past_key_values=past_key_values,
+            use_cache=use_cache,
+            cache_position=cache_position,
             **kwargs,
         )
         # Extract last hidden layers en logits
@@ -125,3 +132,34 @@ class ArDecoder(Mistral3PreTrainedModel):
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions
         )
+
+    def prepare_inputs_for_generation(
+        self,
+        input_ids,
+        past_key_values=None,
+        inputs_embeds=None,
+        hidden_states_text=None,
+        attention_mask_text=None,
+        attention_mask=None,
+        cache_position=None,
+        logits_to_keep=None,
+        **kwargs,
+    ):
+        # Overwritten -- in specific circumstances we don't want to forward image inputs to the model
+
+        model_inputs = super().prepare_inputs_for_generation(
+            input_ids,
+            past_key_values=past_key_values,
+            inputs_embeds=inputs_embeds,
+            attention_mask=attention_mask,
+            cache_position=cache_position,
+            logits_to_keep=logits_to_keep,
+            **kwargs,
+        )
+
+        if cache_position[0] == 0:
+            # If we're in cached decoding stage, pixel values should be None because input ids do not contain special image token anymore
+            # Otherwise we need pixel values to be passed to model
+            model_inputs["hidden_states_text"] = hidden_states_text
+            model_inputs["attention_mask_text"] = attention_mask_text
+        return model_inputs

@@ -63,31 +63,11 @@ def dataloader():
     return dataloader
 
 
-@pytest.fixture
-def config():
-    config = read_config(
-        Path(__file__).resolve().parent.parent.parent
-        / "src"
-        / "panta_gen"
-        / "config"
-        / "config.yaml"
-    )
-    config = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
-    )
-    assert hasattr(config, "text_config")
-    assert hasattr(config, "vision_config")
-    assert hasattr(config, "audio_config")
-    return config
 
-
-
-def test_forward_picto_to_text(dataloader, config):
-    model = PantaMultiModal(config)
+def test_forward_picto_to_text(dataloader, model):
     for batch in dataloader:
         model(**batch)
 
 
 if __name__ == "__main__":
-    test_forward_picto_to_text(dataloader=dataloader(), config=config())
+    test_forward_picto_to_text(dataloader=dataloader())

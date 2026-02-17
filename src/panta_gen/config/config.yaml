@@ -13,53 +13,56 @@ model:
 
 
 training:
-  batch_size: 4
-  gradient_accumulation_steps: 4
+  batch_size: 8
+  gradient_accumulation_steps: 8
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  experiment_name: "test"
-  run_name: "test"
+  experiment_name: "test_overfitting"
+  run_name: "test_overfitting"
   training_type: "adapter_decoder"
   learning_rate: 0.0005
-  nb_steps: 101
+  learning_rate_adapter: 0.0005
+  learning_rate_decoder: 0.00005
+  nb_steps: 5000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
   warmup_steps: 10
   gradient_clip: 1.0
-  min_learning_rate: 0.000001
+  min_learning_rate: 0.000005
   init_model:
     from_scratch: false
     path: null
-  steps_evaluate_model: 100
+  steps_evaluate_model: 5000
   apply_upsampling: true
-  steps_save_model: 100
+  steps_save_model: 5000
+  log_training_steps: true
 
 datasets:
-  ratio_split: 0.2
+  nb_samples_val: 100
   datasets:
     text2speech:
-      importance: 1
+      importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
     speech2text:
       importance: 1
       task: speech2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_speech.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
     text2picto:
-      importance: 1
+      importance: 2
       task: text2picto
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
     picto2text:
       importance: 1
       task: picto2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_picto.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
 
   

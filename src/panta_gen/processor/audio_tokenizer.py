@@ -235,6 +235,44 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         )
         return inputs_ids
 
+    def preprocess_audio_infer(self, attention_mask_text: Tensor, global_tokens: Tensor) -> Tensor:
+        batch_size = attention_mask_text.size(0) # Get the batch size
+        size_text = attention_mask_text.sum(-1) # Text the number of real text token for each sample in the batch
+        sequences = []
+        # Build all sequence for the batch
+        for i in range(batch_size):
+            text_tokens = torch.full(
+                (size_text[i],),
+                self.special_token.TEXT,
+                dtype=torch.long,
+            ) # Conditionning with text tokens
+            speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
+            # Build template
+            seq = torch.cat(
+                [
+                    torch.tensor([self.special_token.BOS_TEXT]),
+                    text_tokens,
+                    torch.tensor([self.special_token.EOS_TEXT]),
+
+                    torch.tensor([self.special_token.BOS_AC]),
+                    speaker_tokens.detach().cpu(),
+                    torch.tensor([self.special_token.EOS_AC]),
+
+                    torch.tensor([self.special_token.BOS_SEM]),
+                ]
+            )
+            sequences.append(seq)
+        ### Padding left
+        inputs_ids = pad_sequence(
+            sequences,
+            batch_first=True,
+            padding_value=self.special_token.PAD,
+            padding_side="left",
+        )
+        return inputs_ids
+
+
+
     def encode(self, audios: list[str]) -> tuple[Tensor, Tensor, Tensor]:
         """ Method to encode a list into tokens
 
@@ -288,4 +326,13 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             int: _description_
         """
         return self.special_token.TEXT
+
+    @property
+    def pad_token_id(self) -> int:
+        """ Return the id of the special token for audio
+
+        Returns:
+            int: _description_
+        """
+        return self.special_token.PAD
 

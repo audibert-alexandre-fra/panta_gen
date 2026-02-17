@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Iterator, Literal, TypeAlias
 from torch import nn
 import torch
-from transformers import AutoConfig, Ministral3Config, Mistral3ForConditionalGeneration
+from transformers import AutoConfig, Ministral3Config, Mistral3ForConditionalGeneration, PreTrainedModel
 from transformers.models.mistral3.modeling_mistral3 import Mistral3CausalLMOutputWithPast
 from panta_gen.data_processing.base_dataset import AvailableTasks, ModalityInfo, Modalities, TaskName
 from panta_gen.data_processing.dataset import UnifiedPantaDataset
@@ -17,8 +17,8 @@ from torch import LongTensor, FloatTensor
 from typing import Any
 from safetensors.torch import load_model, save_model
 from panta_gen.training.utils import optimizer_constructor, scheduler_constructor
-
-
+from typing_extensions import override
+import warnings
 # Base types for inputs modalities in the json
 Training_type: TypeAlias = Literal[
     "adapter_decoder",
@@ -37,7 +37,9 @@ def build_config_model(config: dict, processor) -> dict:
         text_token_id_audio=processor.text_id_token_audio,
         text_token_id_picto=processor.text_id_token_picto,
         vocab_size_audio=processor.vocab_size_audio,
-        vocab_size_picto=processor.vocab_size_picto
+        vocab_size_picto=processor.vocab_size_picto,
+        pad_token_id_audio=processor.pad_token_id_audio,
+        pad_token_id_picto=processor.pad_token_id_picto
     )
     return config_model
 
@@ -53,6 +55,9 @@ def build_config(
         nb_start_layer_picto_decoder: int=-4,
         text_token_id_audio: int=11,
         text_token_id_picto: int=12,
+        pad_token_id_audio: int=0,
+        pad_token_id_picto: int=0,
+        pad_token_id: int = 11
         ) -> Ministral3Config:
     """ Build config file for our modèle
 
@@ -102,6 +107,9 @@ def build_config(
     setattr(config, "nb_start_layer_picto_decoder", nb_start_layer_picto_decoder)
     setattr(config, "text_token_id_audio", text_token_id_audio)
     setattr(config, "text_token_id_picto", text_token_id_picto)
+    setattr(config, "pad_token_id_audio", pad_token_id_audio)
+    setattr(config, "pad_token_id_picto", pad_token_id_picto)
+    setattr(config, "pad_token_id", pad_token_id)
     return config
 
 @dataclass
@@ -140,13 +148,11 @@ class PantaMultiModalOutput:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
 
 
-class PantaMultiModal(nn.Module):
+class PantaMultiModal(PreTrainedModel):
     """ Panta Multi Modal model, with text encoder, audio encoder, audio decoder and picto decoder"""
+    _supports_sdpa = True
     def __init__(self, config: Ministral3Config) -> None:
-        super().__init__()
-        # Save config fails
-        self.config: Ministral3Config = config
-        # Build text model
+        super().__init__(config=config)
         self.text_model: PantaTextGenerator = PantaTextGenerator(config)
         # Build Audio decoder
         self.decoder_audio: ArDecoder = ArDecoder(
@@ -207,6 +213,8 @@ class PantaMultiModal(nn.Module):
     def _get_optimizers_schedulers(
             self,
             lr: float,
+            learning_rate_adapter: float,
+            learning_rate_decoder: float,
             weight_decay: float,
             name_optimizer: str,
             name_scheduler: str,
@@ -236,7 +244,7 @@ class PantaMultiModal(nn.Module):
         if training_type == "adapter_decoder":
             # AUDIO INPUT part
             optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
-                self.get_parameter_audio_adapter(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_audio_adapter(), lr=learning_rate_adapter, weight_decay=weight_decay
             )
             scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                 optimizer_adapter_audio, 
@@ -245,7 +253,7 @@ class PantaMultiModal(nn.Module):
             )
             # VISION INPUT Part
             optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
-                self.get_parameter_vision_adapter(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_vision_adapter(), lr=learning_rate_adapter, weight_decay=weight_decay
             )
             scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
                 optimizer_adapter_vision, 
@@ -255,7 +263,7 @@ class PantaMultiModal(nn.Module):
 
             # DECODER AUDIO output
             optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                self.get_parameter_decoder_audio(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_decoder_audio(), lr=learning_rate_decoder, weight_decay=weight_decay
             )
             scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_audio, 
@@ -265,7 +273,7 @@ class PantaMultiModal(nn.Module):
 
             # DECODER PICTO output
             optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                self.get_parameter_decoder_vision(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_decoder_vision(), lr=learning_rate_decoder, weight_decay=weight_decay
             )
             scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_vision, 
@@ -350,6 +358,8 @@ class PantaMultiModal(nn.Module):
     ) -> tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]:
         return self._get_optimizers_schedulers(  
             lr=config["training"]["learning_rate"],
+            learning_rate_adapter=config["training"]["learning_rate_adapter"],
+            learning_rate_decoder=config["training"]["learning_rate_decoder"],
             weight_decay=config["training"]["weight_decay"],
             name_optimizer=config["training"]["name_optimizer"],
             name_scheduler=config["training"]["name_scheduler"],
@@ -411,7 +421,7 @@ class PantaMultiModal(nn.Module):
             output_speech: Mistral3CausalLMOutputWithPast = self.decoder_audio(
                 input_ids=input_ids_speech,
                 attention_mask=attention_mask_audio,
-                hidden_states_text=text_output.hidden_states,
+                hidden_states_text=text_output.hidden_states[self.config.nb_start_layer_audio_decoder - 1],
                 attention_mask_text=attention_mask,
                 labels=labels_speech,
                 **kwargs
@@ -422,7 +432,7 @@ class PantaMultiModal(nn.Module):
             output_picto: Mistral3CausalLMOutputWithPast  = self.decoder_picto(
                 input_ids=input_ids_picto,
                 attention_mask=attention_mask_picto,
-                hidden_states_text=text_output.hidden_states,
+                hidden_states_text=text_output.hidden_states[self.config.nb_start_layer_picto_decoder - 1],
                 attention_mask_text=attention_mask,
                 labels=labels_picto,
                 **kwargs
@@ -469,5 +479,127 @@ class PantaMultiModal(nn.Module):
             self.decoder_picto.requires_grad_(True)
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
+        
+    @override
+    def generate(
+        self,
+        processor,
+        input_ids: torch.Tensor,
+        attention_mask: torch.Tensor | None=None,
+        pixel_values: torch.Tensor | None = None,
+        image_sizes: torch.Tensor | None = None,
+        input_features: torch.Tensor | None = None,
+        attention_mask_audio: torch.Tensor | None = None,
+        output_picto: bool = True,
+        output_speech: bool = True,
+        global_tokens: torch.Tensor = None,
+        max_length_text: int = 50,
+        max_length_audio: int = 300,
+        max_length_picto: int = 50
+    ):
+        text_output = self.text_model.generate(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            pixel_values=pixel_values,
+            image_sizes=image_sizes,
+            input_features=input_features,
+            attention_mask_audio=attention_mask_audio,
+            use_cache=True,    
+            return_dict_in_generate=True,
+            output_scores=True,
+            output_attentions=True,
+            output_hidden_states=True,
+            max_length=max_length_text + input_ids.shape[1]
+        )
+        sequences = text_output.sequences
+        output_dict = {}
+        output_dict["text"] = sequences
+        # get the number of padded tokens
+        last_token = sequences[:, -1:].clone()
+        with torch.no_grad():
+            last_hidden_states = self.text_model(
+                input_ids=last_token,
+                past_key_values=text_output.past_key_values,
+                use_cache=True,
+                output_hidden_states=True,
+                return_dict=True,
+                cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
+            ).hidden_states
+        hidden_states_text = text_output.hidden_states
+        if output_picto:
+            all_layer_picto = [
+                step_hidden_states[self.config.nb_start_layer_picto_decoder - 1]    # dernière layer
+                for step_hidden_states in hidden_states_text
+            ]
+            all_layer_picto += [last_hidden_states[self.config.nb_start_layer_picto_decoder - 1] ]
+            hidden_state_text_picto_from_decoding = torch.cat(all_layer_picto, dim=1)
+            position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
+            nb_tokens = (position_not_pad_tokens).sum(dim=1)
+            nb_tokens_max = torch.max(nb_tokens)
+            # build audio and picto mask_tokens
+            attention_mask_text = (torch.arange(nb_tokens_max).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
+            # hidden states init aléa
+            hidden_state_text = torch.zeros(
+                (sequences.shape[0],
+                nb_tokens_max,
+                hidden_state_text_picto_from_decoding.shape[-1]),
+            ).to(sequences.device)
+            hidden_state_text[attention_mask_text.bool()] = hidden_state_text_picto_from_decoding[position_not_pad_tokens.bool()]
+            input_ids = (attention_mask_text * self.config.text_token_id_picto)
+            token_bos = torch.tensor([processor.image_processor.bos_token_id], device=sequences.device).repeat(sequences.shape[0]).reshape(-1, 1)
+            input_ids = torch.cat((token_bos, input_ids), dim=1)
+            attention_mask = torch.cat((attention_mask_text, torch.ones_like(token_bos, device=sequences.device)), dim=1)
+            picto_output = self.decoder_picto.generate(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                hidden_states_text=hidden_state_text,
+                attention_mask_text=attention_mask_text,
+                use_cache=True,    
+                return_dict_in_generate=True,
+                output_scores=True,
+                output_attentions=True,
+                output_hidden_states=True,
+                max_length=max_length_picto + input_ids.shape[1]
+            )
+            output_dict["picto"] = picto_output.sequences
+        if output_speech:
+            if global_tokens is None:
+                warnings.warn("Output speech is set to True but no global tokens are provided, the speech generation is impossible")
+            else:
+                all_layer_audio = [
+                    step_hidden_states[self.config.nb_start_layer_audio_decoder - 1]
+                    for step_hidden_states in hidden_states_text
+                ]
+                all_layer_audio += [last_hidden_states[self.config.nb_start_layer_audio_decoder - 1] ]
+                hidden_state_text_picto_from_decoding = torch.cat(all_layer_audio, dim=1)
+                position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
+                nb_tokens = (position_not_pad_tokens).sum(dim=1)
+                nb_tokens_max = torch.max(nb_tokens)
+                # build audio and picto mask_tokens
+                attention_mask_text = (torch.arange(nb_tokens_max).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
+                # hidden states init aléa
+                hidden_state_text = torch.zeros(
+                    (sequences.shape[0],
+                    nb_tokens_max,
+                    hidden_state_text_picto_from_decoding.shape[-1]),
+                ).to(sequences.device)
+                hidden_state_text[attention_mask_text.bool()] = hidden_state_text_picto_from_decoding[position_not_pad_tokens.bool()]
+                inputs_ids = processor.audio_tokenizer.preprocess_audio_infer(attention_mask_text=attention_mask_text, global_tokens=global_tokens).to(device=sequences.device).long()
+                attention_mask = (inputs_ids != processor.audio_tokenizer.special_token.PAD).long()
+                audio_output = self.decoder_audio.generate(
+                    input_ids=inputs_ids,
+                    attention_mask=attention_mask,
+                    hidden_states_text=hidden_state_text,
+                    attention_mask_text=attention_mask_text,
+                    use_cache=True,    
+                    return_dict_in_generate=True,
+                    output_scores=True,
+                    output_attentions=True,
+                    output_hidden_states=True,
+                    max_length=max_length_audio + inputs_ids.shape[1]
+                )
+                output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
+        return output_dict
+        
 
 

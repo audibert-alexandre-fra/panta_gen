@@ -12,6 +12,7 @@ import logging
 import torch
 import mlflow
 import logging
+from time import time
 
 logging.basicConfig(
     level=logging.INFO,
@@ -27,7 +28,7 @@ def trainer(config: dict) -> None:
     device = get_available_device()
     display_string_log(f" Device use: {device}")
     processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
@@ -63,11 +64,11 @@ def trainer(config: dict) -> None:
         display_string_log("Not use our previous checkpoints")
     display_string_log(" Logging model info")
     model.log_nb_param_model()
-    model.to(device=device, dtype=get_dtype(str_dtype=config["model"]["dtype"]))
+    bfloat16_training = torch.cuda.is_bf16_supported()
+    model.to(device=device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
     display_string_log(f"Build optimizers and schedulers")
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.manage_grad(training_type=config["training"]["training_type"])
-    bfloat16_training = torch.cuda.is_bf16_supported()
     display_string_log(" The training will be in fp16" if bfloat16_training else " The training will be in fp32")
     display_string_log(f"==== Training ====")
     # Gradient accumulation: To avoid error, accumulate gradients will be done inside the batch, i.e the batch will be decomposed into sub batchs
@@ -97,11 +98,18 @@ def trainer(config: dict) -> None:
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
                     # Correct gradient scaling for accumulation
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
-                    print(output.to_dict(), steps)
                 for optimizer in optimizers[task]:
                     optimizer.step()
+                    optimizer.zero_grad()
                 for scheduler in schedulers[task]:
                     scheduler.step()
+                if config["training"]["log_training_steps"]:
+                    dict_log = {}
+                    dict_output = output.to_dict()
+                    for k, v in dict_output.items():
+                        if k != "nb_tasks":
+                            dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
+                    mlflow.log_metrics(dict_log, step=steps)
                 steps += 1
                 # Stop Training
                 if steps >= config["training"]["nb_steps"]:
@@ -121,7 +129,6 @@ def trainer(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    json_path = Path(".").resolve().parent / "data_exemples" / "text_picto.json"
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config.yaml"))
+    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_test_common_voice.yaml"))
     display_gpu_info()
     trainer(config=config)

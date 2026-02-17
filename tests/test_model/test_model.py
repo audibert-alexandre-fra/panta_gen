@@ -24,7 +24,9 @@ def test_build_config():
     assert hasattr(config, "audio_config")
 
 
-def test_init_model():
+
+
+def test_init_model_from_pretrained(model):
     config = read_config(
         Path(__file__).resolve().parent.parent.parent
         / "src"
@@ -32,34 +34,12 @@ def test_init_model():
         / "config"
         / "config.yaml"
     )
-    config = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
-    )
-    model = PantaMultiModal(config)
-    print(model)
-
-
-def test_init_model_from_pretrained():
-    config = read_config(
-        Path(__file__).resolve().parent.parent.parent
-        / "src"
-        / "panta_gen"
-        / "config"
-        / "config.yaml"
-    )
-    config_model = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
-    )
-    model = PantaMultiModal(config_model)
-    print(model)
     model.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
         name_audio_model=config["model"]["audio_model"]["name"],
     )
 
-def test_compare_initiale_backbone_model():
+def test_compare_initiale_backbone_model(model):
     inputs_ids = torch.arange(10).reshape(1, -1) + 10_000
     attention_mask = torch.ones_like(inputs_ids)
 
@@ -70,12 +50,6 @@ def test_compare_initiale_backbone_model():
         / "config"
         / "config.yaml"
     )
-    config_model = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
-    )
-
-    model = PantaMultiModal(config_model)
     model.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
         name_audio_model=config["model"]["audio_model"]["name"],
@@ -105,20 +79,7 @@ def test_compare_initiale_backbone_model():
 
 
 
-def test_save_load_model():
-    
-    config = read_config(
-        Path(__file__).resolve().parent.parent.parent
-        / "src"
-        / "panta_gen"
-        / "config"
-        / "config.yaml"
-    )
-    config_model = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
-    )
-    model = PantaMultiModal(config_model)
+def test_save_load_model(model):
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
         path = str(tmp_path / "model")

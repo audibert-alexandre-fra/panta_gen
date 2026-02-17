@@ -1,0 +1,165 @@
+import json
+from logging import config
+from pathlib import Path
+import tempfile
+
+import torch
+from panta_gen.data_processing.base_dataset import AvailableTasks
+from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer, TextToAllInfer
+from panta_gen.data_processing.dataset import PantaDataset
+from panta_gen.model.model import PantaMultiModal, build_config, build_config_model
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
+from panta_gen.processor.base_processor import PantaProcessor
+from panta_gen.read_config import read_config
+from transformers import Mistral3ForConditionalGeneration
+
+
+def model():
+    config = read_config(
+        Path(__file__).resolve().parent.parent.parent
+        / "src"
+        / "panta_gen"
+        / "config"
+        / "config.yaml"
+    )
+    processor = PantaProcessor(
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+    )
+    config_model = build_config_model(config=config, processor=processor)
+    model = PantaMultiModal(config_model)
+    model.init_from_pretrained(
+        name_text_model=config["model"]["text_model"]["name"],
+        name_audio_model=config["model"]["audio_model"]["name"],
+    )
+    model.eval()
+    return model
+
+
+
+
+def test_inference_text_only(model):
+    config = read_config(
+        Path(__file__).resolve().parent.parent.parent
+        / "src"
+        / "panta_gen"
+        / "config"
+        / "config.yaml"
+    )
+    processor = PantaProcessor(
+        model_max_length=2000,
+        audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=4, 
+    )
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_picto.json"
+    )
+    dataset = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2PICTO,
+    )
+    collate = TextToAllInfer(processor)
+    dataloader = torch.utils.data.DataLoader(
+        dataset=dataset,
+        batch_size=2,
+        shuffle=True,
+        collate_fn=collate,
+    )
+    for data in dataloader:
+        global_tokens = torch.zeros((2, 32))
+        output = model.generate(**data, processor=processor, global_tokens=global_tokens)
+        print("============= TEXT INPUT ============")
+        print(output)
+        break
+
+
+def test_inference_picto(model):
+    config = read_config(
+        Path(__file__).resolve().parent.parent.parent
+        / "src"
+        / "panta_gen"
+        / "config"
+        / "config.yaml"
+    )
+    processor = PantaProcessor(
+        model_max_length=2000,
+        audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=4, 
+    )
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_picto.json"
+    )
+    dataset = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2PICTO,
+    )
+    collate = PictoToaAllInfer(processor)
+    dataloader = torch.utils.data.DataLoader(
+        dataset=dataset,
+        batch_size=2,
+        shuffle=True,
+        collate_fn=collate,
+    )
+    for data in dataloader:
+        global_tokens = torch.zeros((2, 32))
+        output = model.generate(**data, processor=processor, global_tokens=global_tokens)
+        print("============ PICTO INPUT ============")
+        print(output)
+        break
+
+
+
+def test_inference_audio(model):
+    config = read_config(
+        Path(__file__).resolve().parent.parent.parent
+        / "src"
+        / "panta_gen"
+        / "config"
+        / "config.yaml"
+    )
+    processor = PantaProcessor(
+        model_max_length=2000,
+        audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=4, 
+    )
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_speech.json"
+    )
+    dataset = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.SPEECH2TEXT,
+    )
+    collate = SpeechToAllInfer(processor)
+    dataloader = torch.utils.data.DataLoader(
+        dataset=dataset,
+        batch_size=2,
+        shuffle=True,
+        collate_fn=collate,
+    )
+    for data in dataloader:
+        global_tokens = torch.zeros((2, 32))
+        output = model.generate(**data, processor=processor, global_tokens=global_tokens)
+        print("============ AUDIO INPUT ============")
+        print(output)
+        break
+
+if __name__ == "__main__":
+    model = model()
+    test_inference_picto(model)
+    test_inference_audio(model)
+    test_inference_text_only(model)
+

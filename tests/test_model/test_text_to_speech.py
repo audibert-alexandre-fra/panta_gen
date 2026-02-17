@@ -64,40 +64,11 @@ def dataloader():
     return dataloader
 
 
-@pytest.fixture
-def config():
-    config = read_config(
-        Path(__file__).resolve().parent.parent.parent
-        / "src"
-        / "panta_gen"
-        / "config"
-        / "config.yaml"
-    )
-    processor = PantaProcessor(
-        model_max_length=2000,
-        audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=4, 
-    )
-    config = build_config(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
-        vocab_size_audio=processor.vocab_size_audio,
-        text_token_id_audio=processor.text_id_token_audio
-    )
-    assert hasattr(config, "text_config")
-    assert hasattr(config, "vision_config")
-    assert hasattr(config, "audio_config")
-    return config
 
-
-
-def test_forward_text_to_speech(dataloader, config):
-    model = PantaMultiModal(config)
+def test_forward_text_to_speech(dataloader, model):
     model.to(dtype=torch.float32)
     for batch in dataloader:
         model(**batch)
 
 if __name__ == "__main__":
-    test_forward_text_to_speech(dataloader=dataloader(), config=config())
+    test_forward_text_to_speech(dataloader=dataloader())
