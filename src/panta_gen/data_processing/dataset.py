@@ -92,10 +92,10 @@ class PantaDataset(BasePantaDataset):
         return self._task
     
     def split_dataset(self, nb_samples_val: int=100, shuffle: bool=False) -> "PantaDataset":
-        """ Method to split the dataset into two parts, ratio split correspond to the ratio of the second part
+        """ Method to split the dataset into two parts, nb_samples_val defines the size of the scode part
 
         Args:
-            ratio_split (float, optional): The ratio of the second part. Defaults to 0.1.
+            nb_samples_val (int, optional): The size of the seconde part. Defaults to 100.
             shuffle: bool, optional: If we want to shuffle the dataset, be carefull on the impact for multi_gpu. Defaults to False.
         Returns:
             PantaDataset: Return the exactacted dataset. Warning the subsampling is done in place for the original pantadataset
@@ -103,7 +103,7 @@ class PantaDataset(BasePantaDataset):
         if shuffle:
             random.shuffle(self.dataset)
         # Split the dataset
-        self.dataset, extracted_dataset = self.dataset[:nb_samples_val], self.dataset[nb_samples_val:]
+        self.dataset, extracted_dataset = self.dataset[:-nb_samples_val], self.dataset[-nb_samples_val:]
         new_dataset = PantaDataset(jsons_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
         return new_dataset
 

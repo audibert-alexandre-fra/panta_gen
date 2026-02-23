@@ -78,9 +78,9 @@ def trainer(config: dict) -> None:
     epochs = 0
     steps = 0
     mlflow.set_experiment(config["training"]["experiment_name"])
+    model.train()
     with mlflow.start_run(run_name=config["training"]["run_name"]):
         while steps < config["training"]["nb_steps"]:
-            model.train()
             epochs += 1
             sampler_training.set_epoch(epochs)
             for batch in dataloader_train:
@@ -109,8 +109,8 @@ def trainer(config: dict) -> None:
                     for k, v in dict_output.items():
                         if k != "nb_tasks":
                             dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
+                    print(f"Step {steps}: {dict_log}")
                     mlflow.log_metrics(dict_log, step=steps)
-                steps += 1
                 # Stop Training
                 if steps >= config["training"]["nb_steps"]:
                     break
@@ -121,6 +121,7 @@ def trainer(config: dict) -> None:
                 if steps % config["training"]["steps_save_model"] == 0:
                     model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (config["training"]["run_name"] + "_step_" + str(steps)))
                     break
+                steps += 1
         display_string_log("End of training")
         model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])
         dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)

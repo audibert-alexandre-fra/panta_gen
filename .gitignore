@@ -15,3 +15,7 @@ datasets/
 src/panta_gen/training/checkpoints/
 *mlflow*
 src/panta_gen/training/training.log
+*/audio/*
+*/pred_picto/*
+*/picto_ground_truth/*
+*.log

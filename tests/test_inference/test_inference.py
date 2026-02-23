@@ -11,7 +11,7 @@ from panta_gen.model.model import PantaMultiModal, build_config, build_config_mo
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from transformers import Mistral3ForConditionalGeneration
+
 
 
 def model():
@@ -49,7 +49,7 @@ def test_inference_text_only(model):
         / "config.yaml"
     )
     processor = PantaProcessor(
-        model_max_length=2000,
+        model_max_length=3000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
@@ -71,11 +71,10 @@ def test_inference_text_only(model):
         shuffle=True,
         collate_fn=collate,
     )
-    for data in dataloader:
+    for (data, ground_truth) in dataloader:
         global_tokens = torch.zeros((2, 32))
         output = model.generate(**data, processor=processor, global_tokens=global_tokens)
-        print("============= TEXT INPUT ============")
-        print(output)
+        assert processor.tokenizer.decode(output["text"], skip_special_tokens=True) == ground_truth["text"]
         break
 
 
@@ -110,7 +109,7 @@ def test_inference_picto(model):
         shuffle=True,
         collate_fn=collate,
     )
-    for data in dataloader:
+    for (data, ground_truth) in dataloader:
         global_tokens = torch.zeros((2, 32))
         output = model.generate(**data, processor=processor, global_tokens=global_tokens)
         print("============ PICTO INPUT ============")
@@ -160,6 +159,4 @@ def test_inference_audio(model):
 if __name__ == "__main__":
     model = model()
     test_inference_picto(model)
-    test_inference_audio(model)
-    test_inference_text_only(model)
 

@@ -8,6 +8,29 @@ from torch import LongTensor, FloatTensor
 
 
 class TextProjector(nn.Module):
+    def __init__(self, dim: int) -> None:
+        super().__init__()
+        
+        self.norm = nn.LayerNorm(dim)
+        
+        self.proj = nn.Sequential(
+            nn.Linear(dim, dim, bias=False),
+            nn.GELU(),
+            nn.Dropout(0.1),
+            nn.Linear(dim, dim, bias=False)
+        )
+        
+        self.alpha = nn.Parameter(torch.ones(1) * 0.1)
+        
+        nn.init.xavier_uniform_(self.proj[0].weight)
+        nn.init.zeros_(self.proj[3].weight)  # start near identity
+        
+    def forward(self, x):
+        return x + self.alpha * self.proj(self.norm(x))
+    
+    
+
+class TextProjector(nn.Module):
     """ Projector for the text features to be injected in the decoder"""
     def __init__(self, dim: int) -> None:
         super().__init__()
@@ -19,14 +42,22 @@ class TextProjector(nn.Module):
         # Initialize the weights
         nn.init.xavier_uniform_(self.proj[0].weight)
         nn.init.xavier_uniform_(self.proj[2].weight)
-
+    
     def forward(self, x: Tensor) -> Tensor:
         return self.proj(x)
 
 
 
+
 class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
     def __init__(self, config: Ministral3Config, nb_start_layer: int, text_id_token: int) -> None:
+        """ Constructor of auto regressive decoder
+
+        Args:
+            config (Ministral3Config): Config to build the module
+            nb_start_layer (int): Number of start layer # TODO: to remove
+            text_id_token (int): TODO: To remove
+        """
         super().__init__(config)
         self.nb_start_layer: int = nb_start_layer
         self.text_id_token: int = text_id_token
@@ -85,6 +116,7 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         cache_position: None | torch.LongTensor = None,
         **kwargs
     ) -> Any:
+        # Set default values
         output_hidden_states = True # TODO change it
         output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
         output_hidden_states = (
@@ -109,13 +141,13 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
             inputs_embeds=inputs_embeds,
             output_attentions=output_attentions,
             output_hidden_states=output_hidden_states,
-            return_dict=True,
+            return_dict=True, # TODO: Change it
             past_key_values=past_key_values,
             use_cache=use_cache,
             cache_position=cache_position,
             **kwargs,
         )
-        # Extract last hidden layers en logits
+        # Extract last hidden layers and compute logits
         hidden_states = outputs.last_hidden_state
         logits = self.lm_head(hidden_states)
 
@@ -145,8 +177,9 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         logits_to_keep=None,
         **kwargs,
     ):
-        # Overwritten -- in specific circumstances we don't want to forward image inputs to the model
-
+        """
+        Function called just before foward pass in inference
+        """
         model_inputs = super().prepare_inputs_for_generation(
             input_ids,
             past_key_values=past_key_values,
@@ -156,10 +189,8 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
             logits_to_keep=logits_to_keep,
             **kwargs,
         )
-
         if cache_position[0] == 0:
-            # If we're in cached decoding stage, pixel values should be None because input ids do not contain special image token anymore
-            # Otherwise we need pixel values to be passed to model
+            # If we're in cached decoding stage, hidden states text should be None if it is not the first step
             model_inputs["hidden_states_text"] = hidden_states_text
             model_inputs["attention_mask_text"] = attention_mask_text
         return model_inputs

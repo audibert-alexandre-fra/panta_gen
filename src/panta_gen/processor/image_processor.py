@@ -11,9 +11,6 @@ from torch.nn.utils.rnn import pad_sequence
 from transformers.utils.chat_template_utils import Tensor
 
 
-
-
-
 def convert_png_image(path_to_png: str, target_size: int = 224) -> "PIL.Image.Image":
     """Convert path to PNG, remove transparency, and resize to a smaller square size.
 
@@ -70,6 +67,7 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
     new_im.save(filename)
     return filename
 
+
 def preprocess_path(images: list[list] | list | Any, path_to_picto: str) -> list[list] | list | Any:
     """ Add absolute path to list[list] | list | Any
 
@@ -115,7 +113,6 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         """Return the length of the vocabulary."""
         return len(self.picto2id)
 
-    
     def init_vocabulary(self) -> None:
         """ Initialize the vocabulary"""
         picto2id = {} # Final vocabulary

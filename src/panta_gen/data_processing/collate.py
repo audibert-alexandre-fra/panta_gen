@@ -169,7 +169,7 @@ class TextToSpeechCollate(PantaCollate):
         # Truncate to the maximum length
         tokens = tokens[:, :processor.model_max_length]
         # In our model everything is left padding (or at least should be) the only token for attention is pad
-        batch_enc["attention_mask_audio"] = (tokens != processor.audio_tokenizer.special_token.PAD).long()
+        batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
         batch_enc["input_ids_speech"] = tokens
         
         # Compute labels for text we only need to remove pad and bos tokens.

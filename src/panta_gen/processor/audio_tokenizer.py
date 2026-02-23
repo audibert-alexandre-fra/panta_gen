@@ -12,6 +12,7 @@ from panta_gen.data_processing.base_collate import InputModel
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.model.bicodec_tokenizer import BiCodecTokenizer
 from torch.nn.utils.rnn import pad_sequence
+import soundfile as sf
 
 
 class BasePantaAudioTokenizer(DacModel, ABC):
@@ -294,6 +295,40 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         } # Good format for the model
         return self.tokenizer.tokenize_batch(batch) # Tokenize the batch
 
+    def encode_with_padding(self, audio_paths: list[str]) -> tuple[Tensor, Tensor, Tensor]:
+        """ Return Global tokens, and semantic tokens, with padding and shiftting
+
+        Args:
+            audio_paths (list[str]): all path
+
+        Returns:
+            tuple[Tensor, Tensor, Tensor]: global tokens, semantic tokens
+        """
+        global_tokens, semantic_tokens, attention_mask = self.encode(audio_paths)
+        semantic_tokens = semantic_tokens + self.semantic_offset # Add the offset
+        size_speech = torch.ceil(
+            attention_mask.sum(-1) / attention_mask.shape[1]
+            * semantic_tokens.shape[1]
+        ).long()
+        global_tokens = global_tokens + self.speaker_offset
+        for index, index_to_pad in enumerate(size_speech):
+            semantic_tokens[index, index_to_pad:] = self.special_token.PAD
+        return global_tokens, semantic_tokens
+
+    def decode_with_padding(self, global_tokens: Tensor, semantic_tokens: Tensor) -> np.ndarray:
+        """ Method to decode signal with tokens"""
+        all_output = []
+        for global_token, semantic_token in zip(global_tokens, semantic_tokens):
+            semantic_token = semantic_token[semantic_token >= self.semantic_offset]
+            semantic_token = semantic_token - self.semantic_offset
+            global_token = global_token - self.speaker_offset
+            output = self.tokenizer.detokenize(global_tokens=global_token, semantic_tokens=semantic_token.unsqueeze(0))
+            all_output.append(output)
+        return all_output
+
+    def save_audio(self, audio_array: np.ndarray, path_to_save: str):
+        sf.write(path_to_save, audio_array, samplerate=self.sampling_rate)
+
     def decode(self, semantic_tokens: Tensor, acoustic_tokens: Tensor) -> np.ndarray:
         """ Method to decode signal with tokens
 
@@ -335,4 +370,13 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             int: _description_
         """
         return self.special_token.PAD
+
+    @property
+    def eos_token_id(self) -> int:
+        """ Return the id of the special token for audio
+
+        Returns:
+            int: _description_
+        """
+        return self.special_token.EOS_SEM
 

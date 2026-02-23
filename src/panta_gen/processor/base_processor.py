@@ -104,6 +104,18 @@ class PantaProcessor(ProcessorMixin):
             add_special_text_token=add_special_text_token
         )
     
+    def encode_audio(self, paths: list[str]) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.audio_tokenizer.encode_with_padding(paths)
+
+
+    def decode_audio(self, global_tokens, semantic_tokens, save_audio: bool=False, folder_path: str="audio") -> list[list[int]]:
+        audios = self.audio_tokenizer.decode_with_padding(global_tokens=global_tokens, semantic_tokens=semantic_tokens)
+        if save_audio:
+            os.makedirs(folder_path, exist_ok=True)
+            for index, audio in enumerate(audios):
+                self.audio_tokenizer.save_audio(audio, os.path.join(folder_path, f"{index}.wav"))
+        return audios
+    
     @override
     @classmethod
     def get_attributes(cls: "PantaProcessor") -> list[str]:
@@ -114,24 +126,49 @@ class PantaProcessor(ProcessorMixin):
 
     @property
     def vocab_size_audio(self) -> int:
+        """ Return the size of audio vocabulary
+
+        Returns:
+            int: size of the audio vocabulary
+        """
         return self.audio_tokenizer.vocab_size
     
     @property
     def text_id_token_audio(self) -> int:
+        """ Return the id of the text token in the audio vocabulary """
         return self.audio_tokenizer.text_id_token
     
     @property
     def vocab_size_picto(self) -> int:
+        """ Return the size of the picto vocabulary """
         return self.image_processor.vocab_size
     
     @property
     def text_id_token_picto(self) -> int:
+        """ Return the id of the text token in the picto vocabulary """
         return self.image_processor.text_token_id
     
     @property
     def pad_token_id_audio(self) -> int:
+        """ Return the id of the pad token in the audio vocabulary """
         return self.audio_tokenizer.pad_token_id
     
     @property
     def pad_token_id_picto(self) -> int:
+        """ Return the id of the pad token in the picto vocabulary """
         return self.image_processor.pad_token_id
+
+    @property
+    def eos_token_id_picto(self) -> int:
+        """ Return the id of the eos token in the picto vocabulary """
+        return self.image_processor.eos_token_id
+    
+    @property
+    def eos_token_id_audio(self) -> int:
+        """ Return the id of the eos token in the audio vocabulary """
+        return self.audio_tokenizer.eos_token_id
+    
+    @property
+    def eos_token_id_text(self) -> int:
+        """ Return the id of the eos token in the text vocabulary """
+        return self.tokenizer.eos_token_id

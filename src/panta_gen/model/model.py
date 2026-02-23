@@ -485,11 +485,12 @@ class PantaMultiModal(PreTrainedModel):
         self,
         processor,
         input_ids: torch.Tensor,
+        generate_text: bool,
         attention_mask: torch.Tensor | None=None,
         pixel_values: torch.Tensor | None = None,
         image_sizes: torch.Tensor | None = None,
         input_features: torch.Tensor | None = None,
-        attention_mask_audio: torch.Tensor | None = None,
+        attention_mask_audio_encoder: torch.Tensor | None = None,
         output_picto: bool = True,
         output_speech: bool = True,
         global_tokens: torch.Tensor = None,
@@ -497,57 +498,64 @@ class PantaMultiModal(PreTrainedModel):
         max_length_audio: int = 300,
         max_length_picto: int = 50
     ):
-        text_output = self.text_model.generate(
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            pixel_values=pixel_values,
-            image_sizes=image_sizes,
-            input_features=input_features,
-            attention_mask_audio=attention_mask_audio,
-            use_cache=True,    
-            return_dict_in_generate=True,
-            output_scores=True,
-            output_attentions=True,
-            output_hidden_states=True,
-            max_length=max_length_text + input_ids.shape[1]
-        )
-        sequences = text_output.sequences
         output_dict = {}
-        output_dict["text"] = sequences
-        # get the number of padded tokens
-        last_token = sequences[:, -1:].clone()
-        with torch.no_grad():
-            last_hidden_states = self.text_model(
-                input_ids=last_token,
-                past_key_values=text_output.past_key_values,
-                use_cache=True,
+        if generate_text:
+            text_output = self.text_model.generate(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                pixel_values=pixel_values,
+                image_sizes=image_sizes,
+                input_features=input_features,
+                attention_mask_audio_encoder=attention_mask_audio_encoder,
+                use_cache=True,    
+                return_dict_in_generate=True,
+                output_scores=True,
+                output_attentions=True,
                 output_hidden_states=True,
-                return_dict=True,
-                cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
+                max_new_tokens=max_length_text,
+                eos_token_id=processor.eos_token_id_text,
+            )
+            sequences = text_output.sequences
+            # get the number of padded tokens
+            last_token = sequences[:, -1:].clone()
+            with torch.no_grad():
+                last_hidden_states = self.text_model(
+                    input_ids=last_token,
+                    past_key_values=text_output.past_key_values,
+                    use_cache=True,
+                    output_hidden_states=True,
+                    return_dict=True,
+                    cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
+                ).hidden_states
+            last_hidden_concat = torch.stack(last_hidden_states)
+            hidden_states_generated_text = text_output.hidden_states
+            first_concat = [torch.stack(c) for c in hidden_states_generated_text]
+            hidden_without_last = torch.cat(first_concat, dim=-2)
+            hidden_states_text = torch.cat([hidden_without_last, last_hidden_concat], dim=-2)
+        else:
+            hidden_states_text = self.text_model(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
             ).hidden_states
-        hidden_states_text = text_output.hidden_states
+            sequences = input_ids
+        output_dict["text"] = sequences
         if output_picto:
-            all_layer_picto = [
-                step_hidden_states[self.config.nb_start_layer_picto_decoder - 1]    # dernière layer
-                for step_hidden_states in hidden_states_text
-            ]
-            all_layer_picto += [last_hidden_states[self.config.nb_start_layer_picto_decoder - 1] ]
-            hidden_state_text_picto_from_decoding = torch.cat(all_layer_picto, dim=1)
+            hidden_state_text_picto_from_decoding = hidden_states_text[self.config.nb_start_layer_picto_decoder -1]
             position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
             nb_tokens = (position_not_pad_tokens).sum(dim=1)
             nb_tokens_max = torch.max(nb_tokens)
             # build audio and picto mask_tokens
-            attention_mask_text = (torch.arange(nb_tokens_max).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
+            attention_mask_text = (torch.arange(nb_tokens_max, device=sequences.device).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
             # hidden states init aléa
-            hidden_state_text = torch.zeros(
+            hidden_state_text = torch.ones(
                 (sequences.shape[0],
                 nb_tokens_max,
                 hidden_state_text_picto_from_decoding.shape[-1]),
-            ).to(sequences.device)
+            ).to(sequences.device) * processor.pad_token_id_picto
             hidden_state_text[attention_mask_text.bool()] = hidden_state_text_picto_from_decoding[position_not_pad_tokens.bool()]
             input_ids = (attention_mask_text * self.config.text_token_id_picto)
             token_bos = torch.tensor([processor.image_processor.bos_token_id], device=sequences.device).repeat(sequences.shape[0]).reshape(-1, 1)
-            input_ids = torch.cat((token_bos, input_ids), dim=1)
+            input_ids = torch.cat((input_ids, token_bos), dim=1)
             attention_mask = torch.cat((attention_mask_text, torch.ones_like(token_bos, device=sequences.device)), dim=1)
             picto_output = self.decoder_picto.generate(
                 input_ids=input_ids,
@@ -559,32 +567,30 @@ class PantaMultiModal(PreTrainedModel):
                 output_scores=True,
                 output_attentions=True,
                 output_hidden_states=True,
-                max_length=max_length_picto + input_ids.shape[1]
+                max_new_tokens=max_length_picto,
+                eos_token_id=processor.eos_token_id_picto,
+                pad_token_id=processor.pad_token_id_picto
             )
             output_dict["picto"] = picto_output.sequences
         if output_speech:
             if global_tokens is None:
                 warnings.warn("Output speech is set to True but no global tokens are provided, the speech generation is impossible")
             else:
-                all_layer_audio = [
-                    step_hidden_states[self.config.nb_start_layer_audio_decoder - 1]
-                    for step_hidden_states in hidden_states_text
-                ]
-                all_layer_audio += [last_hidden_states[self.config.nb_start_layer_audio_decoder - 1] ]
-                hidden_state_text_picto_from_decoding = torch.cat(all_layer_audio, dim=1)
+                hidden_state_text_audio_from_decoding = hidden_states_text[self.config.nb_start_layer_audio_decoder -1]
                 position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
                 nb_tokens = (position_not_pad_tokens).sum(dim=1)
                 nb_tokens_max = torch.max(nb_tokens)
-                # build audio and picto mask_tokens
-                attention_mask_text = (torch.arange(nb_tokens_max).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
-                # hidden states init aléa
+                attention_mask_text = (torch.arange(nb_tokens_max, device=sequences.device).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
                 hidden_state_text = torch.zeros(
                     (sequences.shape[0],
                     nb_tokens_max,
-                    hidden_state_text_picto_from_decoding.shape[-1]),
+                    hidden_state_text_audio_from_decoding.shape[-1]),
                 ).to(sequences.device)
-                hidden_state_text[attention_mask_text.bool()] = hidden_state_text_picto_from_decoding[position_not_pad_tokens.bool()]
-                inputs_ids = processor.audio_tokenizer.preprocess_audio_infer(attention_mask_text=attention_mask_text, global_tokens=global_tokens).to(device=sequences.device).long()
+                hidden_state_text[attention_mask_text.bool()] = hidden_state_text_audio_from_decoding[position_not_pad_tokens.bool()]
+                inputs_ids = processor.audio_tokenizer.preprocess_audio_infer(
+                    attention_mask_text=attention_mask_text,
+                    global_tokens=global_tokens
+                ).to(device=sequences.device).long()
                 attention_mask = (inputs_ids != processor.audio_tokenizer.special_token.PAD).long()
                 audio_output = self.decoder_audio.generate(
                     input_ids=inputs_ids,
@@ -596,7 +602,9 @@ class PantaMultiModal(PreTrainedModel):
                     output_scores=True,
                     output_attentions=True,
                     output_hidden_states=True,
-                    max_length=max_length_audio + inputs_ids.shape[1]
+                    max_new_tokens=max_length_audio,
+                    eos_token_id=processor.eos_token_id_audio,
+                    pad_token_id=processor.pad_token_id_audio
                 )
                 output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         return output_dict

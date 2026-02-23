@@ -237,6 +237,22 @@ def test_up_sampling():
     assert all(build_panta_dataset(5, 10, 1, 1) == [2, 1]), f'{build_panta_dataset(5, 10, 1, 1)} != [2, 1]'
     assert all(build_panta_dataset(10, 5, 1, 1) == [1, 2]), f'{build_panta_dataset(10, 5, 1, 1)} != [1, 2]'
 
+
+def test_split():
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "data_exemples"
+        / "text_speech.json"
+    )
+    dataset_1 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+    original_size = len(dataset_1)
+    p = dataset_1.split_dataset(2)
+    assert len(p) == 2
+    assert len(dataset_1) == original_size - 2
+
 if __name__ == "__main__":
-    test_up_sampling()
+    test_split()
 

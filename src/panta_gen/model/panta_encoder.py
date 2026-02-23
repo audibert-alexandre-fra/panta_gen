@@ -25,7 +25,7 @@ class AttentionPoolSimple(nn.Module):
         pooled = (weights * x).sum(dim=1)       # weighted sum sur dim tokens
         return pooled
 
-
+                           
 class WhisperTimeDownsamplerGLU(nn.Module):
     """ Downsample by a factor 2, adapter of whisper model
 

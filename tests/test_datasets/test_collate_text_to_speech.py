@@ -17,8 +17,8 @@ from time import time
 def dataloader():
     json_path = (
         Path(__file__).resolve().parent.parent.parent
-        / "data_exemples"
-        / "text_speech.json"
+        / "datasets"
+        / "test_processed.json"
     )
     config = read_config(
         Path(__file__).resolve().parent.parent.parent
@@ -33,7 +33,7 @@ def dataloader():
             PantaDataset(
                 jsons_path=[str(json_path)],
                 task=AvailableTasks.TEXT2SPEECH,
-            )
+            ).split_dataset(nb_samples_val=8, shuffle=False)
         ]
     )
 
@@ -64,7 +64,6 @@ def dataloader():
     return dataloader
 
 def test_collate_text_to_speech_structure(dataloader):
-    print(len(dataloader))
     a = time()
     for batch in dataloader:
         # required keys
@@ -78,7 +77,9 @@ def test_collate_text_to_speech_structure(dataloader):
             "task",
         ]:
             assert key in batch
-
+        for key, value in batch.items():
+            print(f"======== {key} =========")
+            print(value)
         # shape consistency
         assert batch["input_ids"].shape == batch["attention_mask"].shape
         assert (
@@ -88,7 +89,6 @@ def test_collate_text_to_speech_structure(dataloader):
 
         # batch dimension consistency
         assert batch["input_ids"].shape[0] == batch["input_ids_speech"].shape[0]
-    print(time() - a)
     
 
 def test_sequence_lengths_are_bounded():

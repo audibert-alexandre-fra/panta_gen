@@ -1,10 +1,9 @@
-""" All collate functions for the training of our model"""
+""" All collate functions for inference of our model"""
 import math
 from torch import Tensor
 from typing import Any
 
-import torch
-from panta_gen.data_processing.base_collate import InputModel, PantaCollate
+from panta_gen.data_processing.base_collate import InputModel
 from typing_extensions import override
 
 from panta_gen.data_processing.utils import audio_preprocess
@@ -12,11 +11,11 @@ from panta_gen.processor.base_processor import PantaProcessor
 
 
 class TextToAllInfer:
-    """ Collate for text as input and picto as output
-    """
-    def __init__(self, processor: PantaProcessor):
+    """ Collate for text as input, and waiting other modalities as output """
+    def __init__(self, processor: PantaProcessor) -> None:
+        """ Constructor fo our collate function"""
         super().__init__()
-        self.processor = processor
+        self.processor: PantaProcessor = processor
     
     def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
         """ Build Batch for the model
@@ -26,16 +25,25 @@ class TextToAllInfer:
             processor (PantaProcessor): PantaProcessor to deal with all modalities
 
         Returns:
-            dict[InputModel, Tensor]: Depends on the task
+            dict[InputModel, Tensor]: Only text inputs
         """
-        # In Mistral Model we need to add special token. Remove it if not needed
+        # Catch and of generate text
+        eos = self.processor.tokenizer.eos_token
         batch_enc = self.processor(
-            text=[single_input["text"] for single_input in batch],
+            text=[single_input["text"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
             padding=True
         )
-        return batch_enc
+        ground_truth = {}
+        if batch[0].get("speech_path", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("pictos_path", None) is not None:
+            ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
+        if batch[0].get("text", None) is not None:
+            ground_truth["text"] = [single_input["text"] for single_input in batch]
+        batch_enc["generate_text"] = False
+        return batch_enc, ground_truth
 
 
 class PictoToaAllInfer:
@@ -62,7 +70,15 @@ class PictoToaAllInfer:
             truncation=True,
             padding=True
         )
-        return batch_enc
+        ground_truth = {}
+        if batch[0].get("speech_path", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("pictos_path", None) is not None:
+            ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
+        if batch[0].get("text", None) is not None:
+            ground_truth["text"] = [single_input["text"] for single_input in batch]
+        batch_enc["generate_text"] = True
+        return batch_enc, ground_truth
 
 
 class SpeechToAllInfer:
@@ -99,4 +115,16 @@ class SpeechToAllInfer:
             truncation=True,
             padding=True
         )
-        return batch_enc
+        audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
+        batch_enc['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
+        batch_enc['input_features'] = audio_process['input_features']
+        ground_truth = {}
+        if batch[0].get("speech_path", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("pictos_path", None) is not None:
+            ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
+        if batch[0].get("text", None) is not None:
+            ground_truth["text"] = [single_input["text"] for single_input in batch]
+        batch_enc["generate_text"] = True
+        return batch_enc, ground_truth
+
