@@ -28,25 +28,6 @@ class TextProjector(nn.Module):
     def forward(self, x):
         return x + self.alpha * self.proj(self.norm(x))
     
-    
-
-class TextProjector(nn.Module):
-    """ Projector for the text features to be injected in the decoder"""
-    def __init__(self, dim: int) -> None:
-        super().__init__()
-        self.proj: nn.Sequential = nn.Sequential(
-            nn.Linear(dim, dim, bias=False),
-            nn.GELU(),
-            nn.Linear(dim, dim, bias=False)
-        )
-        # Initialize the weights
-        nn.init.xavier_uniform_(self.proj[0].weight)
-        nn.init.xavier_uniform_(self.proj[2].weight)
-    
-    def forward(self, x: Tensor) -> Tensor:
-        return self.proj(x)
-
-
 
 
 class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):

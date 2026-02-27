@@ -1,0 +1,55 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-3B-Base-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 200
+  num_hidden_layers_audio: 2
+  num_hidden_layers_picto: 2
+  nb_start_layer_audio_decoder: -2
+  nb_start_layer_picto_decoder: -2
+  dtype: "float32"
+
+
+training:
+  seed: 50
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  batch_size_val: 2
+  model_text: "mistralai/Ministral-3-3B-Base-2512"
+  audio_encoder:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  experiment_name: "test_multi_gpu"
+  run_name: "test_multi_gpu"
+  training_type: "adapter_decoder"
+  learning_rate: 0.0005
+  learning_rate_adapter: 0.0005
+  learning_rate_decoder: 0.00002
+  nb_steps: 30
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 1
+  gradient_clip: 1.0
+  min_learning_rate: 0.0000001
+  init_model:
+    from_scratch: True
+    path: null
+  steps_evaluate_model: 10
+  apply_upsampling: true
+  steps_save_model: 10
+  log_training_steps: True
+  type_ddp: "single_node"
+  continue_training: True
+
+datasets:
+  nb_samples_val: 2
+  datasets:
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
+  

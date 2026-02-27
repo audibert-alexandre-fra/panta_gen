@@ -222,6 +222,7 @@ class PantaMultiModal(PreTrainedModel):
             training_type: Training_type,
             min_learning_rate: float,
             modality_info: ModalityInfo,
+            nb_warmup_steps: int
         ) -> tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]:
         """ Re
 
@@ -241,6 +242,9 @@ class PantaMultiModal(PreTrainedModel):
         Returns:
             dict[AvailableTasks]: tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]
         """
+        logging.debug(f"Training type: {training_type}")
+        logging.debug("Initializing optimizers and schedulers")
+        logging.debug(f" All hyperparamerts, lr={lr}, weight_decay={weight_decay}, name_optimizer={name_optimizer}, name_scheduler={name_scheduler}, nb_steps={nb_steps}, training_type={training_type}, min_learning_rate={min_learning_rate}, modality_info={modality_info}, nb_warmup_steps={nb_warmup_steps}")
         if training_type == "adapter_decoder":
             # AUDIO INPUT part
             optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
@@ -248,8 +252,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                 optimizer_adapter_audio, 
-                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
             # VISION INPUT Part
             optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
@@ -257,18 +262,19 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
                 optimizer_adapter_vision, 
-                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
-
             # DECODER AUDIO output
             optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
                 self.get_parameter_decoder_audio(), lr=learning_rate_decoder, weight_decay=weight_decay
             )
             scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_audio, 
-                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
 
             # DECODER PICTO output
@@ -277,8 +283,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_vision, 
-                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
             # Assign optimizers and schedulers
             optimizers_tasks = {
@@ -301,8 +308,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
                 optimizer_encoder_audio, 
-                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
 
             # Vision encoder input
@@ -311,8 +319,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
                 optimizer_encoder_vision, 
-                T_max=math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
 
             # Decoder Audio Outputs
@@ -321,8 +330,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_audio, 
-                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
 
             # Decoder Picto Outputs
@@ -331,8 +341,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_vision, 
-                T_max=math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]),
-                eta_min=min_learning_rate
+                t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
+                lr_min=min_learning_rate,
+                warmup_t=nb_warmup_steps
             )
 
             optimizers_tasks = {
@@ -366,7 +377,8 @@ class PantaMultiModal(PreTrainedModel):
             nb_steps=config["training"]["nb_steps"],
             training_type=config["training"]["training_type"],
             min_learning_rate=config["training"]["min_learning_rate"],
-            modality_info=dataset_training.modality_ratio()
+            modality_info=dataset_training.modality_ratio(),
+            nb_warmup_steps=config["training"]["nb_warmup_steps"],
         )
     
     def forward(
@@ -604,7 +616,10 @@ class PantaMultiModal(PreTrainedModel):
                     output_hidden_states=True,
                     max_new_tokens=max_length_audio,
                     eos_token_id=processor.eos_token_id_audio,
-                    pad_token_id=processor.pad_token_id_audio
+                    pad_token_id=processor.pad_token_id_audio,
+                    do_sample=True,
+                    temperature=1.1,
+                    top_k=50,
                 )
                 output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         return output_dict

@@ -7,7 +7,7 @@ from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.training.utils import  build_dataloader, build_dataset, build_sub_batch, display_gpu_info, display_string_log, eval_steps, get_available_device, get_dtype
+from panta_gen.training.utils import  build_dataloader, build_dataset, build_sub_batch, display_gpu_info, display_string_log, eval_steps, get_available_device, get_dtype, set_seed
 import logging
 import torch
 import mlflow
@@ -24,6 +24,8 @@ logging.basicConfig(
 )
 
 def trainer(config: dict) -> None:
+    # Set seed
+    set_seed(config["training"]["seed"])
     current_path = Path(".").resolve().parent
     device = get_available_device()
     display_string_log(f" Device use: {device}")
@@ -102,7 +104,7 @@ def trainer(config: dict) -> None:
                     optimizer.step()
                     optimizer.zero_grad()
                 for scheduler in schedulers[task]:
-                    scheduler.step()
+                    scheduler.step(epoch=steps)
                 if config["training"]["log_training_steps"]:
                     dict_log = {}
                     dict_output = output.to_dict()
@@ -118,9 +120,8 @@ def trainer(config: dict) -> None:
                 if steps % config["training"]["steps_evaluate_model"] == 0:
                     dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
                     mlflow.log_metrics(dict_metric, step=steps)
-                if steps % config["training"]["steps_save_model"] == 0:
+                if steps % config["training"]["steps_save_model"] == 0 and steps != 0:
                     model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (config["training"]["run_name"] + "_step_" + str(steps)))
-                    break
                 steps += 1
         display_string_log("End of training")
         model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])

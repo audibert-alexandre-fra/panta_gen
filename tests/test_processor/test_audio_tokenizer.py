@@ -30,21 +30,22 @@ def test_process_audios_with_mask(audios):
 def test_decode_audio(audios):
     tokenizer = BiCodecPantaTokenizer(device="cpu")
     global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
+    print(global_tokens.shape, semantic_tokens.shape, attention_mask.shape)
     output = tokenizer.decode(semantic_tokens, global_tokens)
     print(len(output))
 
-# def save_wave():
-#     tokenizer = BiCodecPantaTokenizer(device="cpu")
-#     audios = ["../../data_exemples/audios/100.wav", "../../data_exemples/audios/2.wav"]
-#     global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
-#     output = tokenizer.decode(semantic_tokens, global_tokens)
-#     os.makedirs("test", exist_ok=True)
-#     for i, single_audio in enumerate(output):
-#         print(single_audio.shape)
-#         index =  torch.ceil(attention_mask[i].sum() / attention_mask.shape[1] * len(single_audio.flatten())).long()
-#         print(index)
-#         single_audio =  single_audio[:index]
-#         save_signal_to_wav(single_audio, f"test/{i}.wav", signaling_rate=tokenizer.sampling_rate, expected_sampling_rate=tokenizer.sampling_rate)
+def save_wave():
+    tokenizer = BiCodecPantaTokenizer(device="cpu")
+    audios = ["../../data_exemples/audios/100.wav", "../../data_exemples/audios/2.wav"]
+    global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
+    output = tokenizer.decode(semantic_tokens, global_tokens)
+    os.makedirs("test", exist_ok=True)
+    for i, single_audio in enumerate(output):
+        print(single_audio.shape)
+        index =  torch.ceil(attention_mask[i].sum() / attention_mask.shape[1] * len(single_audio.flatten())).long()
+        print(index)
+        single_audio =  single_audio[:index]
+        save_signal_to_wav(single_audio, f"test/{i}.wav", signaling_rate=tokenizer.sampling_rate, expected_sampling_rate=tokenizer.sampling_rate)
 
 if __name__ == '__main__':
-    test_process_audios_with_mask(audios())
+    save_wave()

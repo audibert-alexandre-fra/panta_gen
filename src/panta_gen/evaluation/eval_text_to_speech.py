@@ -6,6 +6,7 @@ from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer, TextToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.metrics import evaluate_picto_generation, evaluate_text_generation
+from panta_gen.evaluation.utils import build_model
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
@@ -36,14 +37,13 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
             global_tokens=global_tokens.to(device),
             max_length_audio=500
         )
+        print(global_tokens)
         processor.decode_audio(
             global_tokens=output["audio"]["global_tokens"],
             semantic_tokens=output["audio"]["audio"],
             save_audio=True
         )
         print(ground_truth["text"])
-
-
 
 
 
@@ -95,7 +95,7 @@ if __name__ == '__main__':
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset_simple,
         batch_size=4,
-        shuffle=True,
+        shuffle=False,
         collate_fn=collate,
     )
     results = eval_text_to_speech(model=model, processor=processor, dataloader=dataloader, device=device)

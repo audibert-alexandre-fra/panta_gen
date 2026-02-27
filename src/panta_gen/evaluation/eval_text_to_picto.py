@@ -18,14 +18,6 @@ from panta_gen.training.utils import get_available_device
 import logging
 from tqdm import tqdm
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
-    handlers=[
-        logging.FileHandler("training.log", mode="w"),  # "w" = overwrite
-        logging.StreamHandler()  # console
-    ]
-)
 
 def preprocess(list_picto = list[list[str | int]]) -> list[list[str]]:
     """ This prepocess function is used to normalize picto representation

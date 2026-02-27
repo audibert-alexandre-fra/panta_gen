@@ -105,6 +105,8 @@ class PantaProcessor(ProcessorMixin):
         )
     
     def encode_audio(self, paths: list[str]) -> tuple[torch.Tensor, torch.Tensor]:
+        """ Warning it is add token shifting
+        """
         return self.audio_tokenizer.encode_with_padding(paths)
 
 

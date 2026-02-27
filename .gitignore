@@ -19,3 +19,5 @@ src/panta_gen/training/training.log
 */pred_picto/*
 */picto_ground_truth/*
 *.log
+dev/*
+*definition.csv

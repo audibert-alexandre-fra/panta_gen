@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/tests/test_datasets/test_collate_text_to_speech.py",
+            "program": "${workspaceFolder}/src/panta_gen/evaluation/test_duplica.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }

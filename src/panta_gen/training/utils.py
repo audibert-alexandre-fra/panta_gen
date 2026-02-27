@@ -1,8 +1,11 @@
 from collections import defaultdict
+import os
 from typing import get_args
 import warnings
+import numpy as np
 import torch
-
+import random
+from timm.scheduler.cosine_lr import CosineLRScheduler
 from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
@@ -32,6 +35,8 @@ def get_available_device() -> None:
 def display_string_log(string: str) -> str:
     """ Useless function to make the general display more readable"""
     return logging.info(f"==== {string} ====")
+
+
 
 
 def build_dataloader(
@@ -144,7 +149,7 @@ def scheduler_constructor(str_scheduler: str):
         case "StepLR":
             return torch.optim.lr_scheduler.StepLR
         case "CosineAnnealingLR":
-            return torch.optim.lr_scheduler.CosineAnnealingLR
+            return CosineLRScheduler
         case _:
             raise ValueError(f"Scheduler {str_scheduler} is not supported")
 
@@ -204,3 +209,16 @@ def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.devic
         logging.info(f"==== Validation loss: {total_loss} ====")
     model.train()
     return total_loss
+
+
+
+def set_seed(seed: int=42) -> None:
+    """Sets the seed of the experiment for reproducibility."""
+    random.seed(seed)
+    np.random.seed(seed)                  # NumPy
+    torch.manual_seed(seed)               # CPU
+    torch.cuda.manual_seed(seed)          # GPU
+    torch.cuda.manual_seed_all(seed)      # Multi-GPU
+    os.environ["PYTHONHASHSEED"] = str(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False

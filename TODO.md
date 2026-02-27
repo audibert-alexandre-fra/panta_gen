@@ -23,12 +23,5 @@ Pas import:
 
 
 TODO:
-    - [] Code pour fixer la seed
-    - [] Rajouter le warmup
-    - [] Création d'un csv et amélioration du decodage des pictos
-    - [] Netoyage et test
     - [] Lancer sur jean Zay Single GPU
-    - [] Augmenter la taille du batch à 16
-    - [] Changer projection text2audio
     - [] Lancer sur jean Zay Multi GPU.
-    - [] Json

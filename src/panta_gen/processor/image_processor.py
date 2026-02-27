@@ -1,4 +1,7 @@
 """ Image processor for Panta and deal with pictogrammes"""
+from dataclasses import dataclass
+from enum import IntEnum
+import json
 from logging import warning
 import os
 import torch
@@ -91,9 +94,23 @@ def preprocess_path(images: list[list] | list | Any, path_to_picto: str) -> list
         else:
             return images
 
+@dataclass(frozen=True)
+class SpecialTokenAudio:
+    id: int
+    label: str
+    description: str
+
+SPECIAL_TOKENS_AUDIO = [
+    SpecialTokenAudio(id=0, label="bos", description="start of sentence"),
+    SpecialTokenAudio(id=1, label="pad", description="padding"),
+    SpecialTokenAudio(id=2, label="text", description=" Token Text"),
+    SpecialTokenAudio(id=3, label="eos", description="end of sentence"),
+]
+
+
 
 class ImagePreprocessorPanta(PixtralImageProcessor):
-    def __init__(self, model_max_length: int, *args, **kwargs):
+    def __init__(self, model_max_length: int, path_to_json_vocab: str | None, *args, **kwargs):
         """ Constructor of Panta. Herite from Mistral ToDo change is it is needed
 
         Args:
@@ -104,29 +121,33 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         self.picto2id: dict | None = None
         self.id2picto: dict | None = None
         self.id_special_token: list | None = None
-        self.special_tokens: list = [("CLS", "bos"), ("PAD", "pad"), ("TEXT", "text"), ("EOS", "eos")] # special tokens
+        self.special_tokens: list = SPECIAL_TOKENS_AUDIO
         self.path_to_picto = pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac"
-        self.init_vocabulary()
+        if path_to_json_vocab is not None:
+            current_path = pathlib.Path(__file__).resolve().parent
+            path_to_json_vocab = current_path / "vocab_picto.json"
+        if not (os.path.exists(path_to_json_vocab)):
+            raise FileNotFoundError(f"File {path_to_json_vocab} does not exist")
+        self.picto_info = json.load(open(path_to_json_vocab))
+        self._init_vocabulary()
 
     @property
     def vocab_size(self) -> int:
         """Return the length of the vocabulary."""
         return len(self.picto2id)
 
-    def init_vocabulary(self) -> None:
+    def _init_vocabulary(self) -> None:
         """ Initialize the vocabulary"""
         picto2id = {} # Final vocabulary
-        id = -1 # Started ID
         for token in self.special_tokens: # Add special tokens
-            id += 1
-            picto2id[token[0]] = id
-            setattr(self, token[1] + '_token', token[0]) # Add special tokens
-            setattr(self, token[1] + '_token_id', id) # Add special tokens
-        self.id_special_token = [v for v in picto2id.values()]
-        for data in sorted(self.path_to_picto.iterdir()):
-            if data.name.endswith(".png"):
-                id += 1
-                picto2id[data.name] = id
+            picto2id[token.label] = token.id
+            setattr(self, token.label + '_token', token.label) # Add special tokens
+            setattr(self, token.label + '_token_id', token.id) # Add special tokens
+        nb_special_tokens = len(self.special_tokens)
+        self.id_special_token = [token.id for token in self.special_tokens]
+        for data in self.picto_info:
+            data["id"] += nb_special_tokens
+            picto2id[str(data["id_arasaac"]) + ".png"] = data["id"]
         assert len(picto2id) == len(set([id for id in picto2id.values()])) # Check if the vocabulary is unique
         assert list(range(len(picto2id))) == list(sorted(picto2id.values(), reverse=False)) # Sanity check no space in the vocabulary
         self.picto2id = picto2id # Set the final vocabulary

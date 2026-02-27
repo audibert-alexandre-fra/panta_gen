@@ -1,6 +1,7 @@
 """ Audio tokenizer used to encode audio into discrete tokens and to generate audio"""
 from abc import ABC, abstractmethod
 from enum import IntEnum
+import random
 from typing import Any
 import numpy as np
 import torch
@@ -163,6 +164,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         ) # Get the size of semantic quantizer
         self.special_token = SpecialToken # Set all special tokens
         self.init_vocab() # Intialize our vocabulary
+        self.proba_to_remove_speaker_token = 0.3
 
 
     def init_vocab(self) -> None:
@@ -211,21 +213,34 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
             semantic_tokens_current = semantic_tokens[i, : size_speech[i]] + self.semantic_offset # Semantic tokens with offset
             # Build template
-            seq = torch.cat(
-                [
-                    torch.tensor([self.special_token.BOS_TEXT]),
-                    text_tokens,
-                    torch.tensor([self.special_token.EOS_TEXT]),
+            if random.random() < self.proba_to_remove_speaker_token:
+                seq = torch.cat(
+                    [
+                        torch.tensor([self.special_token.BOS_TEXT]),
+                        text_tokens,
+                        torch.tensor([self.special_token.EOS_TEXT]),
 
-                    torch.tensor([self.special_token.BOS_AC]),
-                    speaker_tokens.detach().cpu(),
-                    torch.tensor([self.special_token.EOS_AC]),
+                        torch.tensor([self.special_token.BOS_SEM]),
+                        semantic_tokens_current.detach().cpu(),
+                        torch.tensor([self.special_token.EOS_SEM]),
+                    ]
+                )
+            else:
+                seq = torch.cat(
+                    [
+                        torch.tensor([self.special_token.BOS_TEXT]),
+                        text_tokens,
+                        torch.tensor([self.special_token.EOS_TEXT]),
 
-                    torch.tensor([self.special_token.BOS_SEM]),
-                    semantic_tokens_current.detach().cpu(),
-                    torch.tensor([self.special_token.EOS_SEM]),
-                ]
-            )
+                        torch.tensor([self.special_token.BOS_AC]),
+                        speaker_tokens.detach().cpu(),
+                        torch.tensor([self.special_token.EOS_AC]),
+
+                        torch.tensor([self.special_token.BOS_SEM]),
+                        semantic_tokens_current.detach().cpu(),
+                        torch.tensor([self.special_token.EOS_SEM]),
+                    ]
+                )
             sequences.append(seq)
         ### Padding left
         inputs_ids = pad_sequence(
@@ -247,7 +262,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                 self.special_token.TEXT,
                 dtype=torch.long,
             ) # Conditionning with text tokens
-            speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
+            speaker_tokens = global_tokens[i].squeeze() # Conditionning with the speaker tokens 
             # Build template
             seq = torch.cat(
                 [
@@ -272,16 +287,14 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         )
         return inputs_ids
 
-
-
     def encode(self, audios: list[str]) -> tuple[Tensor, Tensor, Tensor]:
-        """ Method to encode a list into tokens
+        """ Method to encode a list into tokens / no shifting is done here
 
         Args:
             audios (list[str]): list of path
 
         Returns:
-            Any: _description_
+            Any: 
         """
         all_audio = [] 
         voice_speaker = []
@@ -296,7 +309,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         return self.tokenizer.tokenize_batch(batch) # Tokenize the batch
 
     def encode_with_padding(self, audio_paths: list[str]) -> tuple[Tensor, Tensor, Tensor]:
-        """ Return Global tokens, and semantic tokens, with padding and shiftting
+        """ Return Global tokens, and semantic tokens, with padding and shiftting. Use for inference
 
         Args:
             audio_paths (list[str]): all path
@@ -339,8 +352,11 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         Returns:
             list: _description_
         """
+        acoustic_tokens = acoustic_tokens.squeeze()
+        if acoustic_tokens.dim() == 1:
+            acoustic_tokens = acoustic_tokens.unsqueeze(0)
         return self.tokenizer.detokenize(
-            global_tokens=acoustic_tokens.squeeze(),
+            global_tokens=acoustic_tokens,
             semantic_tokens=semantic_tokens
         )
     
