@@ -121,14 +121,13 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         self.multi_modal_projector = Mistral3MultiModalProjector(config)
         self.language_model = AutoModel.from_config(config.text_config)
 
-
         self.lm_head: nn.Linear = nn.Linear(
             config.text_config.hidden_size,
             config.text_config.vocab_size,
             bias=False
         )
         # Explicite tied
-        self.lm_head.weight = self.language_model.embed_tokens.weight
+        #self.lm_head.weight = self.language_model.embed_tokens.weight
         # Pooling layer for image features
         self.pooling_image: AttentionPoolSimple =  AttentionPoolSimple(config.text_config.hidden_size)
         # Post init to initialize weights of new modules
@@ -147,7 +146,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         self.load_state_dict(pretrained_model.state_dict(), strict=False)
         pre_trained_audio_model = AutoModelForSpeechSeq2Seq.from_pretrained(name_audio_model).model.encoder # Keep only the encoder part
         self.audio_encoder.load_state_dict(pre_trained_audio_model.state_dict(), strict=False)
-        assert self.lm_head.weight is self.language_model.embed_tokens.weight # Check tied weights
+        #assert self.lm_head.weight is self.language_model.embed_tokens.weight # Check tied weights
         del pretrained_model
         del pre_trained_audio_model
     
@@ -194,7 +193,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         Returns:
             torch.BoolTensor: Place holder mask
         """
-        special_image_mask = input_ids == self.config.image_token_id
+        special_image_mask = input_ids == self.config.image_token_index
         n_image_tokens = special_image_mask.sum()
         special_image_mask = special_image_mask.unsqueeze(-1).expand_as(inputs_embeds).to(inputs_embeds.device)
         if inputs_embeds[special_image_mask].numel() != image_features.numel():

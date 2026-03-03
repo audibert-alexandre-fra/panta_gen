@@ -4,11 +4,11 @@ model:
   audio_model:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  model_max_length: 200
-  num_hidden_layers_audio: 2
-  num_hidden_layers_picto: 2
-  nb_start_layer_audio_decoder: -2
-  nb_start_layer_picto_decoder: -2
+  model_max_length: 2048
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
   dtype: "float32"
 
 
@@ -27,7 +27,7 @@ training:
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00002
-  nb_steps: 30
+  nb_steps: 100
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
@@ -35,21 +35,35 @@ training:
   gradient_clip: 1.0
   min_learning_rate: 0.0000001
   init_model:
-    from_scratch: false
-    name: " test_speech_only_step_5"
-  steps_evaluate_model: 10
+    from_scratch: True
+    name: "test_multi_gpu_step_50"
+  steps_evaluate_model: 50
   apply_upsampling: true
-  steps_save_model: 10
+  steps_save_model: 50
   log_training_steps: True
   type_ddp: "single_node"
-  continue_training: false
+  continue_training: True
 
 datasets:
   nb_samples_val: 2
   datasets:
+    # text2speech:
+    #   importance: 2
+    #   task: text2speech
+    #   paths:
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    speech2text:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    text2picto:
+      importance: 2
+      task: text2picto
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
     picto2text:
       importance: 1
       task: picto2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
-  
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"

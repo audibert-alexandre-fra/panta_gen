@@ -65,5 +65,36 @@ def test_len():
         assert len(sampler) % batch_size == 0, "The length of the dataset should be divisible by the batch size."
 
 
+def test_restart_sampler():
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    PantaDataset(jsons_path=[str(json_path_text_speech)], task=AvailableTasks.TEXT2SPEECH),
+                                    PantaDataset(jsons_path=[str(json_path_text_picto)], task=AvailableTasks.TEXT2PICTO)
+                                ]
+                            )
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=1, world_size=2)
+    nb_sampler_init = 0
+    for a in sampler:
+        nb_sampler_init += 1
+    assert nb_sampler_init == 8
+    nb_sampler_shifted = 0
+    sampler.set_epoch(epoch=1, starting_steps=2)
+    for a in sampler:
+        nb_sampler_shifted += 1
+    assert nb_sampler_shifted == 4
+    nb_sampler_shifted = 0
+    sampler.set_epoch(epoch=1, starting_steps=4)
+    for a in sampler:
+        nb_sampler_shifted += 1
+    assert nb_sampler_shifted == 0
+    nb_sampler_shifted = 0
+    for a in sampler:
+        nb_sampler_shifted += 1
+    assert nb_sampler_shifted == 8
+
+
+
+
+
 if __name__ == "__main__":
-    test_build_dataloader_multi_gpu_test()
+    test_restart_sampler()

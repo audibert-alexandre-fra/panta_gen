@@ -253,6 +253,19 @@ def test_split():
     assert len(p) == 2
     assert len(dataset_1) == original_size - 2
 
+
+def test_not_empty():
+    json_path = (
+        Path(__file__).resolve().parent.parent.parent
+        / "datasets"
+        / "train_test.json"
+    )
+    dataset_1 = PantaDataset(
+        jsons_path=[str(json_path)],
+        task=AvailableTasks.TEXT2SPEECH,
+    )
+    assert len(dataset_1) != 0
+
 if __name__ == "__main__":
-    test_split()
+    test_not_empty()
 

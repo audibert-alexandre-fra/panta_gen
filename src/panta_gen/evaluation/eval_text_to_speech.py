@@ -49,7 +49,7 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "test_speech_only_step_80000"
+    checkpoint_name = "test_speech_only_step_100000"
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent

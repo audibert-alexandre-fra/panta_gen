@@ -96,7 +96,6 @@ def evaluate_picto_generation(
     meteor_scores = []
     for hyp, ref_list in zip(generated, ground_true_meteor):
         score = meteor_score(references=ref_list, hypothesis=hyp)
-        print(score, hyp, ref_list)
         meteor_scores.append(score)
     wer_ground_true = list(ground_true_sacre_bleu[0])
     return {

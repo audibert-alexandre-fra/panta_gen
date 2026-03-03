@@ -86,5 +86,17 @@ def test_save_load_model(model):
         model.save_model_safetensors(name_to_save=path)
         model.load_model_safetensors(name_to_load=path)
 
+
+def test_should_be_the_same(model):
+    assert model.text_model.lm_head.weight is model.text_model.language_model.embed_tokens.weight
+    assert model.decoder_audio.lm_head.weight is model.decoder_audio.model.embed_tokens.weight
+    assert model.decoder_picto.lm_head.weight is model.decoder_picto.model.embed_tokens.weight
+
+
+def last_two_layers_should_be_the_same(model):
+    assert torch.all(model.decoder_audio.layers[-1].self_attn.k_proj.weight == model.text_model.language_model.layers[-2].self_attn.k_proj.weight)
+    assert torch.all(model.decoder_picto.layers[-1].self_attn.k_proj.weight == model.text_model.language_model.layers[-2].self_attn.k_proj.weight)
+
+
 if __name__ == "__main__":
     test_save_load_model()

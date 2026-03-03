@@ -67,6 +67,10 @@ dict_task_name_available_task: dict[TaskName, AvailableTasks] = {
     for task in AvailableTasks
 }
 
+dict_available_task_task_name : dict[AvailableTasks, TaskName] = {
+    value: key for key, value in dict_task_name_available_task.items()
+}
+
 
 # Base classes
 class BasePantaDataset(Dataset, ABC):

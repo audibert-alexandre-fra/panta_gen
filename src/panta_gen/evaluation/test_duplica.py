@@ -14,7 +14,7 @@ shutil.copy(str(path_to_data / "ref.mp3"), "audio/ref.mp3")
 global_tokens_ref, semantic_tokens_ref, attention_mask_ref = tokenizer.encode(["audio/ref.mp3"])
 
 
-print(global_tokens_ref.shape, semantic_tokens_ref.shape, attention_mask_ref.shape)
+global_tokens_ref.shape, semantic_tokens_ref.shape, attention_mask_ref.shape)
 for audio in os.listdir(path_to_data):
     global_tokens, _, _ = tokenizer.encode([str(path_to_data / audio)])
     output = tokenizer.decode(semantic_tokens_ref, global_tokens)

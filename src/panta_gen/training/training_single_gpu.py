@@ -30,7 +30,7 @@ def trainer(config: dict) -> None:
     device = get_available_device()
     display_string_log(f" Device use: {device}")
     processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device=device),
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
@@ -50,7 +50,8 @@ def trainer(config: dict) -> None:
     display_string_log(f"Build config Model")
     config_model = build_config_model(config=config, processor=processor)
     display_string_log("Build Model")
-    model = PantaMultiModal(config_model)
+    path_to_load = str(current_path/ "model" / "test_panta_multimodal")
+    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     if not config["training"]["init_model"]["from_scratch"]:
         display_string_log(f"Load model with pre-trained weigths from original model")
         model.init_from_pretrained(
@@ -104,7 +105,7 @@ def trainer(config: dict) -> None:
                     optimizer.step()
                     optimizer.zero_grad()
                 for scheduler in schedulers[task]:
-                    scheduler.step(epoch=steps)
+                    scheduler.step()
                 if config["training"]["log_training_steps"]:
                     dict_log = {}
                     dict_output = output.to_dict()
@@ -131,6 +132,6 @@ def trainer(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_test_common_voice.yaml"))
+    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config.yaml"))
     display_gpu_info()
     trainer(config=config)

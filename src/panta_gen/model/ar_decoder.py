@@ -7,26 +7,41 @@ from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
 
 
+# class TextProjector(nn.Module):
+#     def __init__(self, dim: int) -> None:
+#         super().__init__()
+        
+#         self.norm = nn.LayerNorm(dim)
+        
+#         self.proj = nn.Sequential(
+#             nn.Linear(dim, dim, bias=False),
+#             nn.GELU(),
+#             nn.Dropout(0.1),
+#             nn.Linear(dim, dim, bias=False)
+#         )
+        
+#         self.alpha = nn.Parameter(torch.ones(1) * 0.1)
+        
+#         nn.init.xavier_uniform_(self.proj[0].weight)
+#         nn.init.zeros_(self.proj[3].weight)  # start near identity
+        
+#     def forward(self, x):
+#         return x + self.alpha * self.proj(self.norm(x))
+
+
+
 class TextProjector(nn.Module):
-    def __init__(self, dim: int) -> None:
+    def __init__(self, dim: int, bottleneck: int = 256):
         super().__init__()
-        
-        self.norm = nn.LayerNorm(dim)
-        
-        self.proj = nn.Sequential(
-            nn.Linear(dim, dim, bias=False),
-            nn.GELU(),
-            nn.Dropout(0.1),
-            nn.Linear(dim, dim, bias=False)
-        )
-        
-        self.alpha = nn.Parameter(torch.ones(1) * 0.1)
-        
-        nn.init.xavier_uniform_(self.proj[0].weight)
-        nn.init.zeros_(self.proj[3].weight)  # start near identity
-        
+
+        self.down = nn.Linear(dim, bottleneck, bias=False)
+        self.up = nn.Linear(bottleneck, dim, bias=False)
+
+        # init proche de zéro pour ne rien perturber au début
+        nn.init.zeros_(self.up.weight)
+
     def forward(self, x):
-        return x + self.alpha * self.proj(self.norm(x))
+        return x + self.up(self.down(x))
     
 
 
@@ -44,7 +59,7 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         self.text_id_token: int = text_id_token
         self.model: nn.Module = AutoModel.from_config(config)
         self.lm_head: nn.Linear = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
-        self.lm_head.weight = self.model.embed_tokens.weight
+        #self.lm_head.weight = self.model.embed_tokens.weight
         self.post_init()
         self.text_projector: TextProjector = TextProjector(config.hidden_size)
 

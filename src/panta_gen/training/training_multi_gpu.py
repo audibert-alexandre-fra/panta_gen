@@ -1,8 +1,6 @@
-import os
+import contextlib
 from pathlib import Path
-from termios import tcflow
 
-import idr_torch
 import torch
 
 from panta_gen.model.model import PantaMultiModal, build_config_model
@@ -17,7 +15,7 @@ import mlflow
 import logging
 from time import time
 import torch.distributed as dist
-from panta_gen.training.utils_multi_gpu import display_string_log_multi_gpu, load_optimizers_and_steps, save_optimizers_and_steps, setup_ddp, setup_distributed
+from panta_gen.training.utils_multi_gpu import display_string_log_multi_gpu, load_optimizers_and_steps, save_optimizers_and_steps, setup_ddp
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,14 +32,14 @@ def trainer_dpp(config: dict) -> None:
     ### Initilize the distributed environment ###
     local_device, rank, world_size, local_rank, is_main_process = setup_ddp(type_ddp=config["training"]["type_ddp"])
     set_seed(config["training"]["seed"])
-    display_string_log_multi_gpu(f" Nb gpu: {world_size}", rank=rank)
+    display_string_log_multi_gpu(f"Nb gpu: {world_size}", rank=rank)
 
 
     ###### Setup the Data ######
     current_path = Path(".").resolve().parent
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device=local_device),
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
@@ -63,7 +61,8 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
     config_model = build_config_model(config=config, processor=processor)
     display_string_log_multi_gpu("Build Model", rank=rank)
-    model = PantaMultiModal(config_model)
+    path_to_load = str(current_path/ "model" / "test_panta_multimodal")
+    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     if not config["training"]["init_model"]["from_scratch"]:
         display_string_log_multi_gpu(f"Load model with pre-trained weigths from original model", rank=rank)
         model.init_from_pretrained(
@@ -76,7 +75,7 @@ def trainer_dpp(config: dict) -> None:
     # Load model
     if config["training"]["init_model"]["name"] is not None:
         display_string_log_multi_gpu(f"Load model with pre-trained weigths from {config['training']['init_model']['name']}", rank=rank)
-        model.load_model(name=str(folder_to_save / config["training"]["init_model"]["name"]))
+        model.load_model_safetensors(name_to_load=str(folder_to_save / config["training"]["init_model"]["name"]))
     else:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
@@ -93,22 +92,26 @@ def trainer_dpp(config: dict) -> None:
     
     # Continue training
     if config['training']["continue_training"]:
+        display_string_log_multi_gpu(f"Continue training from {config['training']['init_model']['name']}", rank=rank)
         if config["training"]["init_model"]["name"] is None:
             raise ValueError("You need to provide a path to the model to continue training")
-        optimizers, steps, epochs_training_steps, epochs = load_optimizers_and_steps(str( folder_to_save /config["training"]["init_model"]["name"] + ".pt"), optimizers)
-        for scheduler in schedulers:
-            scheduler.step(steps)
+        optimizers, schedulers, steps, epochs_training_steps, epochs = load_optimizers_and_steps(
+            checkpoint_path=str(folder_to_save /(config["training"]["init_model"]["name"] + ".pt")),
+            optimizers=optimizers,
+            schedulers=schedulers
+        )
 
     # Init sampler
     sampler_training.set_epoch(epochs, starting_steps=epochs_training_steps)
     # Wrapper DDP:
+    # Remove useless grad
+    model.manage_grad(training_type=config["training"]["training_type"])
     model = DDP(
         model,
         device_ids=[local_rank],
         output_device=local_rank,
+        find_unused_parameters=True
     )
-    # Remove useless grad
-    model.module.manage_grad(training_type=config["training"]["training_type"])
 
     ### Training ###
     display_string_log_multi_gpu(" The training will be in fp16" if bfloat16_training else " The training will be in fp32", rank=rank)
@@ -119,9 +122,10 @@ def trainer_dpp(config: dict) -> None:
     sub_batch_size = config["training"]["batch_size"] // config["training"]["gradient_accumulation_steps"]
     if is_main_process:
         mlflow.set_experiment(config["training"]["experiment_name"])
-    if is_main_process:
-        mlflow.start_run(run_name=config["training"]["run_name"])
+        mlflow.log_dict(config, "config.json")
     model.train()
+
+
     # Avant la boucle principale
     dist.barrier() # Wait for all processes to reach this point
 
@@ -133,28 +137,33 @@ def trainer_dpp(config: dict) -> None:
             for optimizer in optimizers[task]:
                 optimizer.zero_grad() # set the gradient optimizer to zeros
             batch = {k: v.to(device=local_device) for k, v in batch.items()}
-            for sub_batch in build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=config_model):
-                if bfloat16_training:
-                    with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+            sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=config_model)
+            for i, sub_batch in enumerate(sub_batches):
+                is_last = (i == len(sub_batches) - 1)
+                # no_sync sur tous sauf le dernier
+                context = contextlib.nullcontext() if is_last else model.no_sync()
+                with context:
+                    if bfloat16_training:
+                        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+                            output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
+                            loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
+                    else:
                         output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
-                else:
-                    output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
-                    loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
-                # Correct gradient scaling for accumulation
-                (loss / config["training"]["gradient_accumulation_steps"]).backward()
+                    # Correct gradient scaling for accumulation
+                    (loss / config["training"]["gradient_accumulation_steps"]).backward()
             for optimizer in optimizers[task]:
                 optimizer.step()
                 optimizer.zero_grad()
             for scheduler in schedulers[task]:
-                scheduler.step(epoch=steps)
+                scheduler.step()
             if config["training"]["log_training_steps"] and is_main_process:
                 dict_log = {}
                 dict_output = output.to_dict()
                 for k, v in dict_output.items():
                     if k != "nb_tasks":
                         dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
-                print(f"Step {steps}: {dict_log}")
+                print(dict_log)
                 mlflow.log_metrics(dict_log, step=steps)
             # Stop Training
             if steps >= config["training"]["nb_steps"]:
@@ -166,20 +175,21 @@ def trainer_dpp(config: dict) -> None:
             if steps % config["training"]["steps_save_model"] == 0 and steps != 0 and is_main_process:
                 model.module.save_model_safetensors(name_to_save=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps)))
                 save_optimizers_and_steps(optimizers=optimizers,
-                                          steps=steps + 1,
-                                          epochs=epochs,
-                                          epochs_training_steps=epochs_training_steps + 1,
-                                          checkpoint_path=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps) + ".pt"))
+                                            schedulers=schedulers,
+                                            steps=steps + 1,
+                                            epochs=epochs,
+                                            epochs_training_steps=epochs_training_steps + 1,
+                                            checkpoint_path=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps) + ".pt"))
             dist.barrier()
             steps += 1
             epochs_training_steps += 1
         epochs += 1
         epochs_training_steps = 0
-        sampler_training.set_epoch(epochs)
+        sampler_training.set_epoch(epochs, starting_steps=None)
 
     if is_main_process:
         display_string_log_multi_gpu("End of training", rank=rank)
-        model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])
+        model.module.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])
         dict_metric = eval_steps(model=model.module, dataloader_val=dataloader_val, device=local_device, config=config)
         mlflow.log_metrics(dict_metric, step=steps + 1)
         mlflow.end_run()

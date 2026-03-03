@@ -2,12 +2,13 @@
 from copy import deepcopy
 from dataclasses import dataclass
 import logging
+from logging import config
 import math
 from pathlib import Path
 from typing import Any, Iterator, Literal, TypeAlias
 from torch import nn
 import torch
-from transformers import AutoConfig, Ministral3Config, Mistral3ForConditionalGeneration, PreTrainedModel
+from transformers import AutoConfig, Ministral3Config, Mistral3Config, Mistral3ForConditionalGeneration, MistralConfig, PixtralVisionConfig, PreTrainedModel, WhisperConfig
 from transformers.models.mistral3.modeling_mistral3 import Mistral3CausalLMOutputWithPast
 from panta_gen.data_processing.base_dataset import AvailableTasks, ModalityInfo, Modalities, TaskName
 from panta_gen.data_processing.dataset import UnifiedPantaDataset
@@ -42,6 +43,47 @@ def build_config_model(config: dict, processor) -> dict:
         pad_token_id_picto=processor.pad_token_id_picto
     )
     return config_model
+
+
+from copy import deepcopy
+from transformers import PretrainedConfig, AutoConfig
+
+class PantaMultiModalConfig(MistralConfig):
+    model_type = "panta_multimodal"
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        # audio encoder
+        audio_config = kwargs.get("audio_config")
+        if audio_config is not None:
+            self.audio_config = WhisperConfig(**audio_config)
+
+        # audio decoder
+        audio_decoder = kwargs.get("config_audio_decoder")
+        if audio_decoder is not None:
+            self.config_audio_decoder = MistralConfig(**audio_decoder)
+
+        # picto decoder
+        picto_decoder = kwargs.get("config_picto_decoder")
+        if picto_decoder is not None:
+            self.config_picto_decoder = MistralConfig(**picto_decoder)
+
+        # --- Text config ---
+        text_config = kwargs.get("text_config")
+        if text_config is not None:
+            self.text_config = MistralConfig(**text_config)
+
+        # --- Vision config ---
+        if "vision_config" in kwargs:
+            if isinstance(kwargs["vision_config"], dict):
+                self.vision_config = PixtralVisionConfig(**kwargs["vision_config"])
+            elif isinstance(kwargs["vision_config"], PretrainedConfig):
+                self.vision_config = PixtralVisionConfig(**kwargs["vision_config"].to_dict())
+    
+
+
+    
 
 def build_config(
         name_text_model: str,
@@ -151,6 +193,17 @@ class PantaMultiModalOutput:
 class PantaMultiModal(PreTrainedModel):
     """ Panta Multi Modal model, with text encoder, audio encoder, audio decoder and picto decoder"""
     _supports_sdpa = True
+    all_tied_weights_keys = {
+        "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
+        "decoder_audio.lm_head.weight": "decoder_audio.model.embed_tokens.weight",
+        "decoder_picto.lm_head.weight": "decoder_picto.model.embed_tokens.weight",
+    }
+    _tied_weights_keys = {
+        "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
+        "decoder_audio.lm_head.weight": "decoder_audio.model.embed_tokens.weight",
+        "decoder_picto.lm_head.weight": "decoder_picto.model.embed_tokens.weight",
+    }
+    config_class = PantaMultiModalConfig
     def __init__(self, config: Ministral3Config) -> None:
         super().__init__(config=config)
         self.text_model: PantaTextGenerator = PantaTextGenerator(config)
@@ -166,7 +219,16 @@ class PantaMultiModal(PreTrainedModel):
             nb_start_layer=config.nb_start_layer_picto_decoder,
             text_id_token=config.text_token_id_picto
         )
-    
+        self.tie_weights_hand()
+
+    def tie_weights_hand(self) -> None:
+        # text
+        self.text_model.lm_head.weight = self.text_model.language_model.embed_tokens.weight
+        # audio
+        self.decoder_audio.lm_head.weight = self.decoder_audio.model.embed_tokens.weight
+        # picto
+        self.decoder_picto.lm_head.weight = self.decoder_picto.model.embed_tokens.weight
+        
     def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
         """ Initialise model with weights of pre-trained model
 
@@ -300,7 +362,6 @@ class PantaMultiModal(PreTrainedModel):
                 AvailableTasks.TEXT2SPEECH: [scheduler_decoders_audio],
                 AvailableTasks.SPEECH2TEXT: [scheduler_adapter_audio],
             }
-            return optimizers_tasks, schedulers_tasks
         elif training_type == "encoder_decoder":
             # Audio encoder input
             optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
@@ -358,9 +419,9 @@ class PantaMultiModal(PreTrainedModel):
                 AvailableTasks.TEXT2SPEECH: [scheduler_decoders_audio],
                 AvailableTasks.SPEECH2TEXT: [scheduler_encoder_audio],
             }
-            return optimizers_tasks, schedulers_tasks
         else:
             raise NotImplementedError(f"Training type {training_type} not implemented")
+        return optimizers_tasks, schedulers_tasks
     
     def get_optimizers_and_schedulers(
         self,
@@ -618,7 +679,7 @@ class PantaMultiModal(PreTrainedModel):
                     eos_token_id=processor.eos_token_id_audio,
                     pad_token_id=processor.pad_token_id_audio,
                     do_sample=True,
-                    temperature=1.1,
+                    temperature=0.7,
                     top_k=50,
                 )
                 output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}

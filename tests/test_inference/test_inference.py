@@ -72,7 +72,7 @@ def test_inference_text_only(model):
         collate_fn=collate,
     )
     for (data, ground_truth) in dataloader:
-        global_tokens = torch.zeros((2, 32))
+        global_tokens = torch.ones((2, 32)) * 100
         output = model.generate(**data, processor=processor, global_tokens=global_tokens)
         assert processor.tokenizer.decode(output["text"], skip_special_tokens=True) == ground_truth["text"]
         break
@@ -110,7 +110,7 @@ def test_inference_picto(model):
         collate_fn=collate,
     )
     for (data, ground_truth) in dataloader:
-        global_tokens = torch.zeros((2, 32))
+        global_tokens = torch.ones((2, 32)) * 100
         output = model.generate(**data, processor=processor, global_tokens=global_tokens)
         print("============ PICTO INPUT ============")
         print(output)
@@ -149,14 +149,16 @@ def test_inference_audio(model):
         shuffle=True,
         collate_fn=collate,
     )
-    for data in dataloader:
-        global_tokens = torch.zeros((2, 32))
+    model.type(torch.float32)
+    for (data, ground_truth) in dataloader:
+        global_tokens = torch.ones((2, 32)) * 100
         output = model.generate(**data, processor=processor, global_tokens=global_tokens)
         print("============ AUDIO INPUT ============")
         print(output)
         break
 
 if __name__ == "__main__":
-    model = model()
-    test_inference_picto(model)
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
+    test_inference_audio(model)
 

@@ -46,6 +46,7 @@ class GlobalTaskDistributedSampler(Sampler):
         else:
             self.upsampling_factor = [1 for _ in range(len(datasets.datasets))] # No upsampling
         logging.info("Upsampling factor: {}".format(self.upsampling_factor))
+        self.starting_steps = None
 
     def set_epoch(self, epoch: int, starting_steps: int | None = None) -> None:
         """
@@ -133,7 +134,8 @@ class GlobalTaskDistributedSampler(Sampler):
             f"Indices size {len(indices)} is not a multiple of effective_batch_size {self.effective_batch_size}\n"
             f"Please check your batch size and world size configuration."
         )
-        rank_indices = indices[self.rank: len(indices): self.world_size]
         if self.starting_steps is not None:
-            rank_indices = rank_indices[self.starting_steps*self.effective_batch_size:]
+            indices = indices[self.starting_steps*self.effective_batch_size:]
+            self.starting_steps = None
+        rank_indices = indices[self.rank: len(indices): self.world_size]
         return iter(rank_indices)

@@ -47,6 +47,7 @@ class BiCodecTokenizer:
         self.model = BiCodec.load_from_checkpoint(self.path_to_config / "BiCodec").to(
             self.device
         )
+        self.model.eval()
         self.processor = Wav2Vec2FeatureExtractor.from_pretrained(
             self.path_to_config  / "wav2vec2-large-xlsr-53"
         )
@@ -100,6 +101,7 @@ class BiCodecTokenizer:
         ) / 3
         return feats_mix, attention_mask
 
+    @torch.no_grad()
     def tokenize_batch(self, batch: Dict[str, Any]) -> torch.Tensor:
         """tokenize the batch of audio
 

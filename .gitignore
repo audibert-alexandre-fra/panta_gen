@@ -21,3 +21,4 @@ src/panta_gen/training/training.log
 *.log
 dev/*
 *definition.csv
+src/panta_gen/training/mlruns/*

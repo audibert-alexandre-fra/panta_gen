@@ -7,14 +7,15 @@ model:
   model_max_length: 2048
   num_hidden_layers_audio: 6
   num_hidden_layers_picto: 4
-  nb_start_layer_audio_decoder: -2
+  nb_start_layer_audio_decoder: -6
   nb_start_layer_picto_decoder: -4
   dtype: "float32"
 
 
 training:
-  batch_size: 8
-  gradient_accumulation_steps: 8
+  seed: 50
+  batch_size: 4
+  gradient_accumulation_steps: 4
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
   audio_encoder:
@@ -30,7 +31,7 @@ training:
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  warmup_steps: 10
+  nb_warmup_steps: 10
   gradient_clip: 1.0
   min_learning_rate: 0.000005
   init_model:
@@ -42,27 +43,27 @@ training:
   log_training_steps: true
 
 datasets:
-  nb_samples_val: 100
+  nb_samples_val: 2
   datasets:
     text2speech:
       importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
     speech2text:
       importance: 1
       task: speech2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
     text2picto:
       importance: 2
       task: text2picto
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
     picto2text:
       importance: 1
       task: picto2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
 
   

@@ -197,7 +197,7 @@ class UnifiedPantaDataset(BasePantaDataset):
         dataset_size /= dataset_importance # Normalize by the importance
         dataset_size /= np.max(dataset_size) # Divide by the max to have values between 0 and 1
         final_upsampling = 1/dataset_size # Divide by the ratio to have values higher or equal than 1.
-        assert np.all(final_upsampling >= 1) # Sanity check
+        assert np.all(final_upsampling >= 1) , f"Upsampling ratio should be greater than 1 {final_upsampling}"
         return final_upsampling
 
 

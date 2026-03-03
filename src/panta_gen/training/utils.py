@@ -75,6 +75,7 @@ def build_dataloader(
         sampler=sampler_train,
         batch_size=config["training"]["batch_size"],
         collate_fn=collate_fn, # Use panta collate here,
+        num_workers=4,
     )
     sampler_val = GlobalTaskDistributedSampler(
         datasets=dataset_val,
@@ -88,7 +89,8 @@ def build_dataloader(
         dataset_val,
         sampler=sampler_val,
         batch_size=config["training"]["batch_size_val"],
-        collate_fn=collate_fn
+        collate_fn=collate_fn,
+        num_workers=4
     )
     return dataloader_train, dataloader_val, sampler_train
 
@@ -149,9 +151,20 @@ def scheduler_constructor(str_scheduler: str):
         case "StepLR":
             return torch.optim.lr_scheduler.StepLR
         case "CosineAnnealingLR":
-            return CosineLRScheduler
+            return CosineSchedulerWithInternalState
         case _:
             raise ValueError(f"Scheduler {str_scheduler} is not supported")
+
+
+class CosineSchedulerWithInternalState(CosineLRScheduler):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.inter_step = 0
+    
+    def step(self) -> None:
+        self.inter_step += 1
+        super().step(epoch=self.inter_step)
+
 
 
 def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: AvailableTasks, config) -> PantaDataset:
