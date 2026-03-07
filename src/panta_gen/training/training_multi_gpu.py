@@ -35,8 +35,6 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Nb gpu: {world_size}", rank=rank)
 
 
-    ###### Setup the Data ######
-    current_path = Path(".").resolve().parent
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
@@ -198,6 +196,8 @@ def trainer_dpp(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_test_multi_gpu.yaml"))
+    ###### Setup the Data ######
+    current_path = Path(__file__).resolve().parent
+    config = read_config(current_path.parent / "config" / "test_config_multi_gpu_jean_zay.yaml")
     display_gpu_info()
     trainer_dpp(config=config)
