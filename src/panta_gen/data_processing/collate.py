@@ -191,3 +191,4 @@ class TextToSpeechCollate(PantaCollate):
         batch_enc.update(labels)
         batch_enc["task"] = batch[0]["task"]
         return batch_enc
+

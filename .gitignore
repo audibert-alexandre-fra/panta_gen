@@ -22,3 +22,9 @@ src/panta_gen/training/training.log
 dev/*
 *definition.csv
 src/panta_gen/training/mlruns/*
+src/panta_gen/model/test_panta_multimodal
+*.wav
+*.parquet
+src/panta_gen/processor/mistralai/*
+src/panta_gen/processor/whisper_feature_extractor/*
+/src/panta_gen/processor/openai/*

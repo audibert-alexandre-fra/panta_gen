@@ -3,7 +3,7 @@ from pathlib import Path
 
 import torch
 
-from panta_gen.model.model import PantaMultiModal, build_config_model
+from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from torch.nn.parallel import DistributedDataParallel as DDP
@@ -57,9 +57,8 @@ def trainer_dpp(config: dict) -> None:
     ### Build the model ###
     display_string_log_multi_gpu(f"Modality info {dataset_training.modality_ratio()}", rank=rank)
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
-    config_model = build_config_model(config=config, processor=processor)
     display_string_log_multi_gpu("Build Model", rank=rank)
-    path_to_load = str(current_path/ "model" / "test_panta_multimodal")
+    path_to_load = str(current_path.parent / "model" / "test_panta_multimodal")
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     if not config["training"]["init_model"]["from_scratch"]:
         display_string_log_multi_gpu(f"Load model with pre-trained weigths from original model", rank=rank)
@@ -120,6 +119,7 @@ def trainer_dpp(config: dict) -> None:
     sub_batch_size = config["training"]["batch_size"] // config["training"]["gradient_accumulation_steps"]
     if is_main_process:
         mlflow.set_experiment(config["training"]["experiment_name"])
+        mlflow.start_run(run_name=config["training"]["run_name"])
         mlflow.log_dict(config, "config.json")
     model.train()
 
@@ -135,7 +135,7 @@ def trainer_dpp(config: dict) -> None:
             for optimizer in optimizers[task]:
                 optimizer.zero_grad() # set the gradient optimizer to zeros
             batch = {k: v.to(device=local_device) for k, v in batch.items()}
-            sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=config_model)
+            sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.module.config)
             for i, sub_batch in enumerate(sub_batches):
                 is_last = (i == len(sub_batches) - 1)
                 # no_sync sur tous sauf le dernier

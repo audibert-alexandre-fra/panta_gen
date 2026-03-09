@@ -8,7 +8,8 @@ import random
 from timm.scheduler.cosine_lr import CosineLRScheduler
 from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
-from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
+from panta_gen.data_processing.collate_tokenize import CollateTrainingTokenize
+from panta_gen.data_processing.dataset import PantaDataset, ParquetPantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.data_processing.utils import resolve_path
 import logging
@@ -95,6 +96,61 @@ def build_dataloader(
     return dataloader_train, dataloader_val, sampler_train
 
 
+def build_dataloader_pre_tokenize(
+        dataset_training: UnifiedPantaDataset,
+        dataset_val: UnifiedPantaDataset,
+        processor: PantaProcessor,
+        config: dict,
+        rank: int,
+        world_size: int
+    ) -> tuple[DataLoader, DataLoader]:
+    """
+    Docstring for build_dataloader
+    
+    :param dataset_training: Description
+    :type dataset_training: UnifiedPantaDataset
+    :param dataset_val: Description
+    :type dataset_val: UnifiedPantaDataset
+    :param processor: Description
+    :type processor: PantaProcessor
+    :param config: Description
+    :type config: dict
+    :return: Description
+    :rtype: tuple[DataLoader, DataLoader]
+    """
+    collate_fn = CollateTrainingTokenize(processor)
+    sampler_train = GlobalTaskDistributedSampler(
+        datasets=dataset_training, # Dataset Training
+        batch_size=config["training"]["batch_size"], 
+        rank=rank,
+        world_size=world_size,
+        shuffle=True, # Shuffle should be true here
+        apply_upsampling=config["training"]["apply_upsampling"] # if false, the sampling ratio is proportional to the dataset size
+    )
+    dataloader_train = torch.utils.data.DataLoader(
+        dataset_training,
+        sampler=sampler_train,
+        batch_size=config["training"]["batch_size"],
+        collate_fn=collate_fn, # Use panta collate here,
+        num_workers=4,
+    )
+    sampler_val = GlobalTaskDistributedSampler(
+        datasets=dataset_val,
+        batch_size=config["training"]["batch_size_val"],
+        rank=0, # rank should be 0 any way we will doing small evaluation
+        world_size=1, # to process all the data
+        shuffle=False,  # No shuffle to have consistent evaluation
+        apply_upsampling=False # Should be false here
+    )
+    dataloader_val = torch.utils.data.DataLoader(
+        dataset_val,
+        sampler=sampler_val,
+        batch_size=config["training"]["batch_size_val"],
+        collate_fn=collate_fn,
+        num_workers=4
+    )
+    return dataloader_train, dataloader_val, sampler_train
+
 def build_dataset(config_datasets: dict, current_path: str) -> tuple[UnifiedPantaDataset, UnifiedPantaDataset]:
     dataset_train_list = []
     dataset_dev_list = []
@@ -115,6 +171,35 @@ def build_dataset(config_datasets: dict, current_path: str) -> tuple[UnifiedPant
             train_dataset = PantaDataset(
                 name=dataset_name,
                 jsons_path = jsons_path,
+                task=task,
+                importance=importance,
+            )
+            dev_dataset = train_dataset.split_dataset(nb_samples_val=config_datasets["nb_samples_val"])
+            dataset_train_list.append(train_dataset)
+            dataset_dev_list.append(dev_dataset)
+    return  UnifiedPantaDataset(datasets=dataset_train_list), UnifiedPantaDataset(datasets=dataset_dev_list)
+
+
+def build_dataset_pre_tokenize(config_datasets: dict, current_path: str) -> tuple[UnifiedPantaDataset, UnifiedPantaDataset]:
+    dataset_train_list = []
+    dataset_dev_list = []
+    for dataset in config_datasets["datasets"]:
+        dataset_name = dataset
+        dataset = config_datasets["datasets"][dataset_name]
+        importance = dataset["importance"]
+        if dataset["task"] not in get_args(TaskName):
+            warnings.warn(
+                f"The dataset '{dataset}' is not in TaskName",
+                UserWarning
+            )
+        else:
+            parquet_path = [
+                resolve_path(path,  current_path) for path in dataset["paths"]
+            ]
+            task = dict_task_name_available_task[dataset["task"]]
+            train_dataset = ParquetPantaDataset(
+                name=dataset_name,
+                parquet_path = parquet_path,
                 task=task,
                 importance=importance,
             )
@@ -180,10 +265,14 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
         for sb_idx in range(total_batch_size // sub_batch_size):
             start = sb_idx * sub_batch_size
             end = (sb_idx + 1) * sub_batch_size
+            if hasattr(config, "image_token_index"):
+                id_img = config.image_token_index
+            else:
+                id_img = config.image_token_id
 
             # Nombre de pictos dans ce sous-batch
             nb_picto = (
-                batch["input_ids"][start:end] == config.image_token_id
+                batch["input_ids"][start:end] == id_img
             ).sum().item()
 
             sub_batch = {}

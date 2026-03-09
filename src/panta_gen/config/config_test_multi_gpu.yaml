@@ -36,13 +36,13 @@ training:
   min_learning_rate: 0.0000001
   init_model:
     from_scratch: True
-    name: "test_multi_gpu_step_50"
+    name: null
   steps_evaluate_model: 50
   apply_upsampling: true
   steps_save_model: 50
   log_training_steps: True
   type_ddp: "single_node"
-  continue_training: True
+  continue_training: false
 
 datasets:
   nb_samples_val: 2

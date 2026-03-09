@@ -3,12 +3,14 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import torch
 
 from panta_gen.data_processing.base_dataset import AvailableTasks, BasePantaDataset, Modalities, ModalityInfo
 from panta_gen.data_processing.utils import read_json, resolve_path
 from panta_gen.data_processing.utils import resolve_path
 from typing_extensions import override
 import random
+import pyarrow.parquet as pq
 
 
 class PantaDataset(BasePantaDataset):
@@ -108,6 +110,105 @@ class PantaDataset(BasePantaDataset):
         return new_dataset
 
 
+class ParquetPantaDataset(BasePantaDataset):
+    """
+    PantaDataset with ParquetFile
+    """
+
+    def __init__(self,
+                 parquet_path: list[str],
+                 task: AvailableTasks,
+                 name: str | None=None,
+                 importance: int=1,
+                 process_data: bool=True,
+                 *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        assert isinstance(task, AvailableTasks), "task should be of type AvailableTasks"
+        self._task: AvailableTasks = task
+        if process_data:
+            self.dataset: list[dict] = self.init_dataset(parquet_path=parquet_path)
+        else:
+            self.dataset: list[dict] = parquet_path
+        self.name = name if name is not None else task.value.name + "_" + str(importance)
+        self.importance = importance
+        assert importance > 0, "Important of the datasets should be strictly positive."
+    
+    def __len__(self):
+        return len(self.dataset)
+
+    def init_dataset(self, parquet_path: list[str]) -> list[dict[str, Any]]:
+        """
+        Initialize the dataset from a list of Parquet files.
+
+        Args:
+            parquet_path: List of paths to the Parquet files containing the dataset.
+
+        Returns:
+            List of dictionaries containing the dataset information.
+        """
+        datasets = []
+
+        for dataset_path in parquet_path:
+            path = Path(dataset_path)
+
+            if not path.exists():
+                raise ValueError(f"Path {dataset_path} doesn't exist")
+
+            table = pq.ParquetFile(path)
+            self.sanity_check(table)
+
+            for i in range(table.num_row_groups):
+                rg = table.read_row_group(i).to_pydict()
+
+                num_rows = len(next(iter(rg.values())))
+
+                for j in range(num_rows):
+                    sample = {
+                        k: torch.tensor(v[j], dtype=torch.long) if "path" not in k else v[j]
+                        for k, v in rg.items()
+                        if k != "task"
+                    }
+
+                    datasets.append(sample)
+
+        return datasets
+
+    @property
+    @override
+    def tasks(self) -> AvailableTasks:
+        """Return the task of the dataset."""
+        return self._task
+    
+    def sanity_check(self, table):
+        task_name = table.read_row_group(0).to_pydict()["task"][0]
+        assert task_name == self._task.value.name, f"Task sould be the same: parquet task {task_name}, giving task {self._task.value.name}"
+
+    def __getitem__(self, index: int) -> dict[str, str]:
+        """Retrieve a sample from the dataset.
+        
+        Args:
+            index: Index of the sample.
+            
+        Returns:
+            Dictionary containing text and speech_paths or pictos_paths
+        """
+        return self.dataset[index]
+
+    def split_dataset(self, nb_samples_val: int=100, shuffle: bool=False) -> "PantaDataset":
+        """ Method to split the dataset into two parts, nb_samples_val defines the size of the scode part
+
+        Args:
+            nb_samples_val (int, optional): The size of the seconde part. Defaults to 100.
+            shuffle: bool, optional: If we want to shuffle the dataset, be carefull on the impact for multi_gpu. Defaults to False.
+        Returns:
+            PantaDataset: Return the exactacted dataset. Warning the subsampling is done in place for the original pantadataset
+        """
+        if shuffle:
+            random.shuffle(self.dataset)
+        # Split the dataset
+        self.dataset, extracted_dataset = self.dataset[:-nb_samples_val], self.dataset[-nb_samples_val:]
+        new_dataset = ParquetPantaDataset(parquet_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
+        return new_dataset
 
 class UnifiedPantaDataset(BasePantaDataset):
     """ Dataset used to merge Panta datasets to a single unified dataset. """

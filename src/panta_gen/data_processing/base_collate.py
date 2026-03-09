@@ -9,20 +9,20 @@ from panta_gen.processor.base_processor import PantaProcessor
 
 # Input modalities for the model
 InputModel: TypeAlias = Literal[
-    "input_ids",
-    "attention_mask",
+    "input_ids", #
+    "attention_mask", #
     "pixel_values",
-    "image_sizes",
-    "input_ids_picto",
-    "attention_mask_picto",
-    "labels",
-    "labels_picto",
-    "attention_mask_audio_encoder",
+    "image_sizes", 
+    "input_ids_picto",#
+    "attention_mask_picto",#
+    "labels",#
+    "labels_picto",#
+    "attention_mask_audio_encoder",#
     'input_features',
-    "labels_speech",
-    "attention_mask_audio",
-    "input_ids_speech",
-    "task"
+    "labels_speech",#
+    "attention_mask_audio",#
+    "input_ids_speech",#
+    "task"#
 ]
 
 
@@ -54,6 +54,7 @@ class GroupedPantaCollate:
         assert all(x == all_task[0] for x in all_task), "Only one type of task"
         # Called the collate function from the task
         return all_task[0].value.collate(batch, self.processor)
+
 
 
 class PantaCollate(ABC):

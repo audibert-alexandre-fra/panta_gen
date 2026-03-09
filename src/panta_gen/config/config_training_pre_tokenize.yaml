@@ -14,56 +14,56 @@ model:
 
 training:
   seed: 50
-  batch_size: 4
+  batch_size: 16
   gradient_accumulation_steps: 4
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  experiment_name: "test_multi_gpu"
-  run_name: "test_multi_gpu"
+  experiment_name: "test_speech_only"
+  run_name: "test_speech_only"
   training_type: "adapter_decoder"
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00002
-  nb_steps: 30
+  nb_steps: 600000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 1
+  nb_warmup_steps: 1000
   gradient_clip: 1.0
   min_learning_rate: 0.0000001
   init_model:
-    from_scratch: True
+    from_scratch: false
     path: null
-  steps_evaluate_model: 10
+  steps_evaluate_model: 10000
   apply_upsampling: true
-  steps_save_model: 10
-  log_training_steps: True
-  type_ddp: "single_node"
-  continue_training: True
+  steps_save_model: 10000
+  log_training_steps: false
 
 datasets:
-  nb_samples_val: 2
+  nb_samples_val: 100
   datasets:
     text2speech:
       importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
-    speech2text:
-      importance: 1
-      task: speech2text
-      paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
-    text2picto:
-      importance: 2
-      task: text2picto
-      paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
-    picto2text:
-      importance: 1
-      task: picto2text
-      paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/all_audio_process.parquet"
+    # speech2text:
+    #   importance: 1
+    #   task: speech2text
+    #   paths: 
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/speech2text.parquet"
+    # text2picto:
+    #   importance: 2
+    #   task: text2picto
+    #   paths:
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text2picto.parquet"
+    # picto2text:
+    #   importance: 1
+    #   task: picto2text
+    #   paths:
+    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/picto2text.parquet"
+
+  

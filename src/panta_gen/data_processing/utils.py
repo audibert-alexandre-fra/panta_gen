@@ -22,7 +22,7 @@ def read_json(path: str) -> dict[str, Any]:
         Content of the JSON file
     """
     if not Path(path).exists():
-        raise FileNotFoundError
+        raise FileNotFoundError(f"{path}")
     with open(path, 'r', encoding='utf-8') as f:
         return json.load(f)
     

@@ -1,7 +1,9 @@
 """ Base class for Panata Processor"""
 import os
+from pathlib import Path
 from typing import Literal
 import torch
+from torchgen import local
 from transformers import AutoProcessor, WhisperFeatureExtractor
 from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
@@ -27,11 +29,13 @@ class PantaProcessor(ProcessorMixin):
             text_model_name (Literal[&quot;mistralai, optional): LLM model head. Defaults to "mistralai/Ministral-3-8B-Base-2512".
             speech_model_str (Literal[&quot;PantagrueLLM, optional): Speech model. Defaults to "openai/whisper-large-v3".
         """
+        current_path = Path(__file__).resolve().parent
         self.model_max_length = model_max_length
         # Load tokenizer
         tokenizer = MistralCommonBackend.from_pretrained(
-            text_model_name,
-            model_max_length=model_max_length
+            str(current_path / text_model_name),
+            model_max_length=model_max_length,
+            local_files_only=True
         )
         # Horrible things to make it work
         setattr(tokenizer, "init_kwargs", {"model_max_length": model_max_length})
@@ -45,7 +49,7 @@ class PantaProcessor(ProcessorMixin):
             case "PantagrueLLM/speech-large-14K":
                 feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
             case "openai/whisper-large-v3":
-                feature_extractor = WhisperFeatureExtractor.from_pretrained(speech_model_str)
+                feature_extractor = WhisperFeatureExtractor.from_pretrained(str(current_path /speech_model_str), local_files_only=True)
             case _:
                 raise ValueError(f"Unknown speech model {speech_model_str}")
         # Call constructor
