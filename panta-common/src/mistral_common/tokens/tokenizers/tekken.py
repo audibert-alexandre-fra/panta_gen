@@ -201,8 +201,8 @@ class Tekkenizer(Tokenizer):
         self._model = tiktoken.Encoding(
             name=name,
             pat_str=pattern,
-            mergeable_ranks=self._tekken_token2id_nospecial,
-            special_tokens={t["token_str"]: t["rank"] for t in special_tokens},  # special tokens are handled manually : Moi: None
+            mergeable_ranks={tok: idx + num_special_tokens for tok, idx in self._tekken_token2id_nospecial.items()},
+            special_tokens={t["token_str"]: t["rank"] for t in special_tokens},
         )
 
         self._version = version
@@ -414,7 +414,7 @@ class Tekkenizer(Tokenizer):
         # Lump special and non-special tokens together to minimize calls to decode
         decoded: list[str] = []
         for is_special, group in groupby(tokens, lambda t: t < self.num_special_tokens):
-            print(is_special, list([t for t in group]), self.num_special_tokens)
+            #print(is_special, list([t for t in group]), self.num_special_tokens)
             if is_special:
                 if special_token_policy == SpecialTokenPolicy.RAISE:
                     raise ValueError(
