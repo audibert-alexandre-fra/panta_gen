@@ -414,6 +414,7 @@ class Tekkenizer(Tokenizer):
         # Lump special and non-special tokens together to minimize calls to decode
         decoded: list[str] = []
         for is_special, group in groupby(tokens, lambda t: t < self.num_special_tokens):
+            print(is_special, list([t for t in group]), self.num_special_tokens)
             if is_special:
                 if special_token_policy == SpecialTokenPolicy.RAISE:
                     raise ValueError(
