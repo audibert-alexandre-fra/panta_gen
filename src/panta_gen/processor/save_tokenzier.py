@@ -7,16 +7,16 @@ from transformers.tokenization_mistral_common import MistralCommonBackend
 current_path = Path(__file__).resolve().parent
 config = read_config(current_path.parent / "config" / "config.yaml")
 
-# tokenizer = MistralCommonBackend.from_pretrained(
-#     config["training"]["model_text"],
-#     model_max_length=2048,
-# )
-# tokenizer.save_pretrained(config["training"]["model_text"])
+tokenizer = MistralCommonBackend.from_pretrained(
+    config["training"]["model_text"],
+    model_max_length=2048,
+)
+tokenizer.save_pretrained(config["training"]["model_text"])
 
 
-extract = WhisperFeatureExtractor.from_pretrained(config["training"]["audio_encoder"]["name"])
+# extract = WhisperFeatureExtractor.from_pretrained(config["training"]["audio_encoder"]["name"])
 
-extract.save_pretrained(config["training"]["audio_encoder"]["name"])
+# extract.save_pretrained(config["training"]["audio_encoder"]["name"])
 
 # from transformers.tokenization_mistral_common import MistralCommonBackend
 
