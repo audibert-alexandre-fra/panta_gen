@@ -93,8 +93,5 @@ def test_restart_sampler():
     assert nb_sampler_shifted == 8
 
 
-
-
-
 if __name__ == "__main__":
-    test_restart_sampler()
+    test_build_dataloader()

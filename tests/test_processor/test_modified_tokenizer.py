@@ -7,12 +7,12 @@ from panta_gen.processor.base_processor import PantaProcessor
 @pytest.mark.parametrize(
         ("model_name", "token_to_process"),
         [
-            ("mistralai/Ministral-3-8B-Base-2512", "[IMG]"),
-            ("mistralai/Ministral-3-8B-Base-2512", "[AUDIO]"),
-            ("mistralai/Ministral-3-8B-Base-2512", "<s>"),
-            ("mistralai/Ministral-3-8B-Base-2512", "</s>"),
-            ("mistralai/Ministral-3-8B-Base-2512", "<pad>"),
-            ("mistralai/Ministral-3-8B-Base-2512", "[AUDIO]"),
+            ("mistralai/Ministral-3-3B-Base-2512", "[IMG]"),
+            ("mistralai/Ministral-3-3B-Base-2512", "[AUDIO]"),
+            ("mistralai/Ministral-3-3B-Base-2512", "<s>"),
+            ("mistralai/Ministral-3-3B-Base-2512", "</s>"),
+            ("mistralai/Ministral-3-3B-Base-2512", "<pad>"),
+            ("mistralai/Ministral-3-3B-Base-2512", "[AUDIO]"),
             ("mistralai/Ministral-3-3B-Base-2512", "[IMG]"),
             ("mistralai/Ministral-3-3B-Base-2512", "[AUDIO]"),
             ("mistralai/Ministral-3-3B-Base-2512", "<s>"),

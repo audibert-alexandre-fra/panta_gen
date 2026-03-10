@@ -18,7 +18,7 @@ class PantaProcessor(ProcessorMixin):
             self,
             audio_tokenizer: DacModel = None,
             model_max_length: int = 2048,
-            text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-8B-Base-2512",
+            text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-3B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
             compress_audio_ration: int = 2, #TODO changer le nom
         ) -> None:

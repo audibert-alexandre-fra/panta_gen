@@ -10,7 +10,7 @@ from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 
 
-#@pytest.fixture(scope="session")
+@pytest.fixture(scope="session")
 def model():
     path_to_pre_trained_model = Path(__file__).resolve().parent.parent / "src/panta_gen/model/test_panta_multimodal"
     config = read_config(

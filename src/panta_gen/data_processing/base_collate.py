@@ -53,7 +53,7 @@ class GroupedPantaCollate:
             all_task.append(b["task"])
         assert all(x == all_task[0] for x in all_task), "Only one type of task"
         # Called the collate function from the task
-        return all_task[0].value.collate(batch, self.processor)
+        return all_task[0].value.collate()(batch, self.processor)
 
 
 

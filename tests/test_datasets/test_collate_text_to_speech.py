@@ -59,6 +59,7 @@ def dataloader():
         sampler=sampler,
         batch_size=batch_size,
         collate_fn=collate_fn,
+        num_workers=2,
     )
 
     return dataloader

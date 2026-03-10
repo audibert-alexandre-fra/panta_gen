@@ -9,9 +9,9 @@ import tempfile
 @pytest.mark.parametrize(
     ("images_inputs", "model_name"),
     (
-        (Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png", "mistralai/Ministral-3-8B-Base-2512"),
-        ([Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png"], "mistralai/Ministral-3-8B-Base-2512"),
-        ([Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png"] * 5, "mistralai/Ministral-3-8B-Base-2512"),
+        (Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png", "mistralai/Ministral-3-3B-Base-2512"),
+        ([Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png"], "mistralai/Ministral-3-3B-Base-2512"),
+        ([Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png"] * 5, "mistralai/Ministral-3-3B-Base-2512"),
         (Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png", "mistralai/Ministral-3-3B-Base-2512"),
         ([Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png"], "mistralai/Ministral-3-3B-Base-2512"),
         ([Path(__file__).resolve().parent.parent.parent / "data_exemples" / "11100.png"] * 5, "mistralai/Ministral-3-3B-Base-2512")

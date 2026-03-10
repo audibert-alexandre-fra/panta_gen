@@ -55,10 +55,10 @@ class Tasks:
 
 class AvailableTasks(Enum):
     """Available task definitions."""
-    TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate())
-    SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT,), collate=SpeechToTextCollate())
-    TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,), collate=TextToPictoCollate())
-    PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate())
+    TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate)
+    SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT,), collate=SpeechToTextCollate)
+    TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,), collate=TextToPictoCollate)
+    PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate)
 
 
 # Global dictionnary to map TaskName with AvailableTasks
