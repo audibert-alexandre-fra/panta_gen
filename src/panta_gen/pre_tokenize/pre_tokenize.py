@@ -60,7 +60,7 @@ def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str],
         dataset_panta,
         batch_size=1,
         collate_fn=collate_fn, # Use panta collate here,
-        num_workers=0 if device == "cpu" else 0,
+        num_workers=2 if device == "cpu" else 0,
         sampler=sampler
     )
     records_chunk = []

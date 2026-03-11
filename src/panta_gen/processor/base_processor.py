@@ -178,3 +178,12 @@ class PantaProcessor(ProcessorMixin):
     def eos_token_id_text(self) -> int:
         """ Return the id of the eos token in the text vocabulary """
         return self.tokenizer.eos_token_id
+
+    @property
+    def nb_token_speaker_tokens(self) -> int:
+        """ Return the number of speaker tokens """
+        return self.audio_tokenizer.nb_speaker_encoding_tokens
+    
+    def remove_accoutic_token_from_sequence(self, sequence: list[int]) -> list[int]:
+        """ Remove the acoustic token from the sequence """
+        return self.audio_tokenizer.remove_acoustic_token_from_sequence(sequence)

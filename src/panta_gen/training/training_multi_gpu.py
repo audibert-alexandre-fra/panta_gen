@@ -152,7 +152,7 @@ def trainer_dpp(config: dict) -> None:
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
             for optimizer in optimizers[task]:
                 optimizer.step()
-                optimizer.zero_grad()
+                optimizer.zero_grad(set_to_none=True)
             for scheduler in schedulers[task]:
                 scheduler.step()
             if config["training"]["log_training_steps"] and is_main_process:

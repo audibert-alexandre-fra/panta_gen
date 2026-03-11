@@ -3,8 +3,10 @@
 
 
 import math
+import random
 from typing import Any
 
+from timm import task
 from torch import Tensor
 import torch
 
@@ -15,20 +17,21 @@ from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
-
+import logging
 
 class CollateTrainingTokenize:
     """
     CollateTrainingTokenize: This class is used for training on tokenized data
     """
-    def __init__(self, processor: PantaProcessor) -> None:
+    def __init__(self, processor: PantaProcessor, sampling_speaker_token: float=0.0) -> None:
         """ Constructor of our collate
 
         Args:
             processor (PantaProcessor): PantaProcessor to deal with all modalities
         """
+        logging.info(f"sampling_speaker_token value {sampling_speaker_token}")
         self.processor: PantaProcessor = processor
-        self.collate = CollatePreTokenizeFunction() # New collate which not used the default collate used initially in available tasks
+        self.collate = CollatePreTokenizeFunction(sampling_speaker_toker=sampling_speaker_token) # New collate which not used the default collate used initially in available tasks
 
     def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
         """ Collate function . Only one task at time. The collate function is choiced is defined inside the batch
@@ -173,6 +176,15 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
         
         
 class CollatePreTokenizeFunction(PantaCollate):
+    def __init__(self, sampling_speaker_toker: str):
+        self.sampling_speaker_toker = sampling_speaker_toker
+        assert self.sampling_speaker_toker >= 0 and self.sampling_speaker_toker <= 1
+
+    def compute_pose_sampling(self, remove_token_pos: None | list, nb_sample: int) -> list:
+        if remove_token_pos is not None:
+            return remove_token_pos
+        else:
+            return [0 if random.random() < self.sampling_speaker_toker else 1 for _ in range(nb_sample)]
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
         """ Take text as input and output speech
@@ -186,20 +198,40 @@ class CollatePreTokenizeFunction(PantaCollate):
         """
         keys = list(batch[0].keys())
         inputs = {}
+        remove_token_pos = None
         for key in keys:
-            if "attention_mask" in key:
+            if "attention_mask" in key and key != "attention_mask_audio":
                 inputs[key] = pad_sequence([single[key] for single in batch],
                                         batch_first=True,
                                         padding_value=0,
                                         padding_side="left",
                                     )
-            elif "labels" in key:
+            elif key == "attention_mask_audio":
+                compute_pose_sampling = self.compute_pose_sampling(remove_token_pos, len(batch))
+                inputs[key] = pad_sequence([single[key] if compute_pose_sampling[index] else single[key][:-processor.nb_token_speaker_tokens] #remove right which should be 1
+                                            for index,single in enumerate(batch)
+                                        ],
+                        batch_first=True,
+                        padding_value=0,
+                        padding_side="left",
+                    )
+            
+            elif "labels" in key and key != "labels_speech":
                 inputs[key] = pad_sequence([single[key] for single in batch],
                                         batch_first=True,
                                         padding_value=-100,
                                         padding_side="left",
                                     )
-            elif "input_ids" == key:
+            elif "labels_speech" == key:
+                compute_pose_sampling = self.compute_pose_sampling(remove_token_pos, len(batch))
+                inputs[key] = pad_sequence([single[key] if compute_pose_sampling[index] else single[key][processor.nb_token_speaker_tokens:] #remove left which are normally -100
+                                            for index, single in enumerate(batch)
+                                            ],
+                                        batch_first=True,
+                                        padding_value=-100,
+                                        padding_side="left",
+                                    )
+            elif "input_ids" == key and key != "input_ids_speech":
                 inputs[key] = pad_sequence([single[key] for single in batch],
                                         batch_first=True,
                                         padding_value=processor.tokenizer.pad_token_id,
@@ -212,9 +244,12 @@ class CollatePreTokenizeFunction(PantaCollate):
                                         padding_side="left",
                                     )
             elif "input_ids_speech" == key:
-                inputs[key] = pad_sequence([single[key] for single in batch],
+                compute_pose_sampling = self.compute_pose_sampling(remove_token_pos, len(batch))
+                inputs[key] = pad_sequence([single[key] if compute_pose_sampling[index] else self.processor.remove_accoutic_token_from_sequence(single[key])
+                                            for index, single in enumerate(batch)
+                                            ],
                                         batch_first=True,
-                                        padding_value=processor.pad_token_id_picto,
+                                        padding_value=processor.pad_token_id_audio,
                                         padding_side="left",
                                     )
             elif "task" == key:

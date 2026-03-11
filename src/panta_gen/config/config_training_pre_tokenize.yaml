@@ -41,29 +41,30 @@ training:
   apply_upsampling: true
   steps_save_model: 10000
   log_training_steps: false
+  sampling_speaker_token: 0.3
 
 datasets:
-  nb_samples_val: 100
+  nb_samples_val: 10
   datasets:
     text2speech:
       importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/all_audio_process.parquet"
-    # speech2text:
-    #   importance: 1
-    #   task: speech2text
-    #   paths: 
-    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/speech2text.parquet"
-    # text2picto:
-    #   importance: 2
-    #   task: text2picto
-    #   paths:
-    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text2picto.parquet"
-    # picto2text:
-    #   importance: 1
-    #   task: picto2text
-    #   paths:
-    #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/picto2text.parquet"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/text2speech.parquet"
+    speech2text:
+      importance: 1
+      task: speech2text
+      paths: 
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/speech2text.parquet"
+    text2picto:
+      importance: 2
+      task: text2picto
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/text2picto.parquet"
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/picto2text.parquet"
 
   

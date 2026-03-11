@@ -105,20 +105,8 @@ def build_dataloader_pre_tokenize(
         world_size: int
     ) -> tuple[DataLoader, DataLoader]:
     """
-    Docstring for build_dataloader
-    
-    :param dataset_training: Description
-    :type dataset_training: UnifiedPantaDataset
-    :param dataset_val: Description
-    :type dataset_val: UnifiedPantaDataset
-    :param processor: Description
-    :type processor: PantaProcessor
-    :param config: Description
-    :type config: dict
-    :return: Description
-    :rtype: tuple[DataLoader, DataLoader]
     """
-    collate_fn = CollateTrainingTokenize(processor)
+    collate_fn = CollateTrainingTokenize(processor=processor, sampling_speaker_token=config["training"]["sampling_speaker_token"])
     sampler_train = GlobalTaskDistributedSampler(
         datasets=dataset_training, # Dataset Training
         batch_size=config["training"]["batch_size"], 

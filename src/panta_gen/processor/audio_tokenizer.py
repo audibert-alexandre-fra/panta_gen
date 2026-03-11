@@ -164,7 +164,6 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         ) # Get the size of semantic quantizer
         self.special_token = SpecialToken # Set all special tokens
         self.init_vocab() # Intialize our vocabulary
-        self.proba_to_remove_speaker_token = 0.0
 
 
     def init_vocab(self) -> None:
@@ -208,34 +207,21 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
             semantic_tokens_current = semantic_tokens[i] + self.semantic_offset # Semantic tokens with offset
             # Build template
-            if random.random() < self.proba_to_remove_speaker_token:
-                seq = torch.cat(
-                    [
-                        torch.tensor([self.special_token.BOS_TEXT]),
-                        text_tokens,
-                        torch.tensor([self.special_token.EOS_TEXT]),
+            seq = torch.cat(
+                [
+                    torch.tensor([self.special_token.BOS_TEXT]),
+                    text_tokens,
+                    torch.tensor([self.special_token.EOS_TEXT]),
 
-                        torch.tensor([self.special_token.BOS_SEM]),
-                        semantic_tokens_current.detach().cpu(),
-                        torch.tensor([self.special_token.EOS_SEM]),
-                    ]
-                )
-            else:
-                seq = torch.cat(
-                    [
-                        torch.tensor([self.special_token.BOS_TEXT]),
-                        text_tokens,
-                        torch.tensor([self.special_token.EOS_TEXT]),
+                    torch.tensor([self.special_token.BOS_AC]),
+                    speaker_tokens.detach().cpu(),
+                    torch.tensor([self.special_token.EOS_AC]),
 
-                        torch.tensor([self.special_token.BOS_AC]),
-                        speaker_tokens.detach().cpu(),
-                        torch.tensor([self.special_token.EOS_AC]),
-
-                        torch.tensor([self.special_token.BOS_SEM]),
-                        semantic_tokens_current.detach().cpu(),
-                        torch.tensor([self.special_token.EOS_SEM]),
-                    ]
-                )
+                    torch.tensor([self.special_token.BOS_SEM]),
+                    semantic_tokens_current.detach().cpu(),
+                    torch.tensor([self.special_token.EOS_SEM]),
+                ]
+            )
             sequences.append(seq)
         ### Padding left
         inputs_ids = pad_sequence(
@@ -381,4 +367,13 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             int: _description_
         """
         return self.special_token.EOS_SEM
+    
+    @property
+    def nb_speaker_encoding_tokens(self):
+        return 34 # 32 for the speaker and 2 for the BOS and EOS
 
+    def remove_ac_section(self, seq: Tensor) -> Tensor:
+        """ Remove the acoustic section from the sequence"""
+        start = (seq == self.special_token.BOS_AC).nonzero(as_tuple=True)[0].item()
+        end = (seq == self.special_token.EOS_AC).nonzero(as_tuple=True)[0].item()
+        return torch.cat((seq[:start], seq[end+1:]))

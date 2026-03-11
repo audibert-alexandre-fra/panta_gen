@@ -40,7 +40,7 @@ def test_build_compare_pre_tokenize(task: AvailableTasks):
     print(f"task: {task.value.name}")
     current_path = Path(__file__).resolve().parent
     config = read_config(current_path / "config_test_tokenized.yaml")
-    json_path = "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    json_path = "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test_short.json"
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
@@ -67,7 +67,7 @@ def test_build_compare_pre_tokenize(task: AvailableTasks):
     unified_dataset_standard = UnifiedPantaDataset(datasets=[dataset_standard])
 
     # Build Collate
-    collate_fn_parquet = CollateTrainingTokenize(processor=processor)
+    collate_fn_parquet = CollateTrainingTokenize(processor=processor, sampling_speaker_token=0)
     collate_fn_standard = GroupedPantaCollate(processor=processor)
 
     # Build Sampler
@@ -114,4 +114,4 @@ def test_build_compare_pre_tokenize(task: AvailableTasks):
     os.remove(dataset_name + ".parquet")
 
 if __name__ == '__main__':
-    test_build_compare_pre_tokenize(AvailableTasks.PICTO2TEXT)
+    test_build_compare_pre_tokenize(AvailableTasks.SPEECH2TEXT)

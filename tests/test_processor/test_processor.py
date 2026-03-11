@@ -10,7 +10,7 @@ from panta_gen.processor.base_processor import PantaProcessor
 from torch import nn
 from transformers import DacModel
 
-#@pytest.fixture
+@pytest.fixture
 def processor():
     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
     return PantaProcessor(
