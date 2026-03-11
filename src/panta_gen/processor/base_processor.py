@@ -119,7 +119,7 @@ class PantaProcessor(ProcessorMixin):
         if save_audio:
             os.makedirs(folder_path, exist_ok=True)
             for index, audio in enumerate(audios):
-                self.audio_tokenizer.save_audio(audio, os.path.join(folder_path, f"{index}.wav"))
+                self.audio_tokenizer.save_audio(audio[0], os.path.join(folder_path, f"{index}.wav"))
         return audios
     
     @override

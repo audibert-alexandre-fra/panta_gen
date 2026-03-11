@@ -164,7 +164,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         ) # Get the size of semantic quantizer
         self.special_token = SpecialToken # Set all special tokens
         self.init_vocab() # Intialize our vocabulary
-        self.proba_to_remove_speaker_token = 0.3
+        self.proba_to_remove_speaker_token = 0.0
 
 
     def init_vocab(self) -> None:
@@ -194,14 +194,9 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         Returns:
             dict[str, Tensor]: Dictionnary containing good inputs for the model
         """
-        batch_size = attention_mask_text.size(0) # Get the batch size
+        batch_size = len(attention_mask_text) # Get the batch size
         size_text = attention_mask_text.sum(-1) # Text the number of real text token for each sample in the batch
-
         global_tokens, semantic_tokens, attention_mask = self.encode(audio_paths) # Encode the audios
-        size_speech = torch.ceil(
-            attention_mask.sum(-1) / attention_mask.shape[1]
-            * semantic_tokens.shape[1]
-        ).long() # Get the number of real acoustic token for each sample in the batch
         sequences = []
         # Build all sequence for the batch
         for i in range(batch_size):
@@ -211,7 +206,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                 dtype=torch.long,
             ) # Conditionning with text tokens
             speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
-            semantic_tokens_current = semantic_tokens[i, : size_speech[i]] + self.semantic_offset # Semantic tokens with offset
+            semantic_tokens_current = semantic_tokens[i] + self.semantic_offset # Semantic tokens with offset
             # Build template
             if random.random() < self.proba_to_remove_speaker_token:
                 seq = torch.cat(
@@ -318,14 +313,8 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             tuple[Tensor, Tensor, Tensor]: global tokens, semantic tokens
         """
         global_tokens, semantic_tokens, attention_mask = self.encode(audio_paths)
-        semantic_tokens = semantic_tokens + self.semantic_offset # Add the offset
-        size_speech = torch.ceil(
-            attention_mask.sum(-1) / attention_mask.shape[1]
-            * semantic_tokens.shape[1]
-        ).long()
-        global_tokens = global_tokens + self.speaker_offset
-        for index, index_to_pad in enumerate(size_speech):
-            semantic_tokens[index, index_to_pad:] = self.special_token.PAD
+        semantic_tokens = [single_seg + self.semantic_offset for single_seg in semantic_tokens] # Add the offse
+        global_tokens = [single_global + self.speaker_offset for single_global in global_tokens]
         return global_tokens, semantic_tokens
 
     def decode_with_padding(self, global_tokens: Tensor, semantic_tokens: Tensor) -> np.ndarray:
@@ -335,7 +324,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
             semantic_token = semantic_token[semantic_token >= self.semantic_offset]
             semantic_token = semantic_token - self.semantic_offset
             global_token = global_token - self.speaker_offset
-            output = self.tokenizer.detokenize(global_tokens=global_token, semantic_tokens=semantic_token.unsqueeze(0))
+            output = self.tokenizer.detokenize(global_tokens=global_token.unsqueeze(0), semantic_tokens=semantic_token.unsqueeze(0))
             all_output.append(output)
         return all_output
 
@@ -352,9 +341,6 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         Returns:
             list: _description_
         """
-        acoustic_tokens = acoustic_tokens.squeeze()
-        if acoustic_tokens.dim() == 1:
-            acoustic_tokens = acoustic_tokens.unsqueeze(0)
         return self.tokenizer.detokenize(
             global_tokens=acoustic_tokens,
             semantic_tokens=semantic_tokens

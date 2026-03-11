@@ -55,6 +55,7 @@ class BiCodecTokenizer:
             self.path_to_config  / "wav2vec2-large-xlsr-53",
             use_safetensors=False
         ).to(self.device)
+        self.feature_extractor.eval()
         self.feature_extractor.config.output_hidden_states = True
 
     def get_ref_clip(self, wav: np.ndarray) -> np.ndarray:
@@ -85,21 +86,32 @@ class BiCodecTokenizer:
         wav_ref = torch.from_numpy(wav_ref).unsqueeze(0).float()
         return wav, wav_ref
 
+    @torch.no_grad()
     def extract_wav2vec2_features(self, wavs: torch.Tensor) -> torch.Tensor:
         """extract wav2vec2 features"""
-        inputs = self.processor(
-            wavs,
-            sampling_rate=16000,
-            return_tensors="pt",
-            padding=True,
-            output_hidden_states=True,
-        )
-        attention_mask = inputs.attention_mask
-        feat = self.feature_extractor(inputs.input_values.to(self.feature_extractor.device))
-        feats_mix = (
-            feat.hidden_states[11] + feat.hidden_states[14] + feat.hidden_states[16]
-        ) / 3
-        return feats_mix, attention_mask
+        all_attention = []
+        all_features = []
+        for single_audio in wavs:
+            inputs = self.processor(
+                [single_audio],
+                sampling_rate=16000,
+                return_tensors="pt",
+                padding=True,
+                output_hidden_states=True,
+            )
+
+            attention_mask = inputs.attention_mask
+
+            feat = self.feature_extractor(
+                inputs.input_values.to(self.feature_extractor.device),
+                attention_mask=attention_mask.to(self.feature_extractor.device),
+            )
+            feats_mix = (
+                feat.hidden_states[11] + feat.hidden_states[14] + feat.hidden_states[16]
+            ) / 3
+            all_attention.append(attention_mask)
+            all_features.append(feats_mix)
+        return all_features, all_attention
 
     @torch.no_grad()
     def tokenize_batch(self, batch: Dict[str, Any]) -> torch.Tensor:
@@ -115,7 +127,7 @@ class BiCodecTokenizer:
             global_tokens: global tokens. shape: (batch_size, seq_len, global_dim)
         """
         feats, attention_mask = self.extract_wav2vec2_features(batch["wav"])
-        batch["feat"] = feats.to(self.device)
+        batch["feat"] = feats
         batch["ref_wav"] = batch["ref_wav"].to(self.device)
         semantic_tokens, global_tokens = self.model.tokenize(batch)
         return global_tokens, semantic_tokens, attention_mask
@@ -145,9 +157,8 @@ class BiCodecTokenizer:
         Returns:
             wav_rec: waveform. shape: (batch_size, seq_len) for batch or (seq_len,) for single
         """
-        global_tokens = global_tokens.unsqueeze(1)
         wav_rec = self.model.detokenize(semantic_tokens, global_tokens)
-        return wav_rec.detach().squeeze().cpu().numpy()
+        return [wav.detach().squeeze().cpu().numpy() for wav in wav_rec]
 
 
 

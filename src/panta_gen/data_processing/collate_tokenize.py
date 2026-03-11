@@ -19,7 +19,7 @@ from torch.nn.utils.rnn import pad_sequence
 
 class CollateTrainingTokenize:
     """
-    GroupedPantaCollate: This class class is the collate function which should be used in the dataloader
+    CollateTrainingTokenize: This class is used for training on tokenized data
     """
     def __init__(self, processor: PantaProcessor) -> None:
         """ Constructor of our collate
@@ -28,7 +28,7 @@ class CollateTrainingTokenize:
             processor (PantaProcessor): PantaProcessor to deal with all modalities
         """
         self.processor: PantaProcessor = processor
-        self.collate = CollatePreTokenizeFunction()
+        self.collate = CollatePreTokenizeFunction() # New collate which not used the default collate used initially in available tasks
 
     def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
         """ Collate function . Only one task at time. The collate function is choiced is defined inside the batch
@@ -51,7 +51,7 @@ class CollateTrainingTokenize:
 
 class CollateForPreTokenize:
     """
-    GroupedPantaCollate: This class class is the collate function which should be used in the dataloader
+    CollateForPreTokenize: This class is udsed to pre-tokenize all inputs_outputs
     """
     def __init__(self, processor: PantaProcessor) -> None:
         """ Constructor of our collate
@@ -76,24 +76,26 @@ class CollateForPreTokenize:
         for b in batch:
             all_task.append(b["task"])
         assert all(x == all_task[0] for x in all_task), "Only one type of task"
+
+        # Called the collate function from the task.
         match all_task[0]:
             case AvailableTasks.TEXT2SPEECH:
-                collate = TextToSpeechCollate()
+                collate = TextToSpeechCollate() # We use the default collate
             case AvailableTasks.SPEECH2TEXT:
-                collate = SpeechToTextCollatePreTokenize()
+                collate = SpeechToTextCollatePreTokenize() # we have to build a different collate because Speech input can't be tokenized
             case AvailableTasks.TEXT2PICTO:
-                collate = TextToPictoCollate()
+                collate = TextToPictoCollate() # We use the default collate
             case AvailableTasks.PICTO2TEXT:
-                collate = PictoToTextCollatePreTokenize()
+                collate = PictoToTextCollatePreTokenize() # we have to build a different collate because Picto input can't be tokenized
             case _:
-                raise ValueError(f" Task {all_task[0].value.name} is not known")
+                raise ValueError(f" Task {all_task[0].value.name} is not known") # Should not happen
         return collate(batch, self.processor)
 
 
 class PictoToTextCollatePreTokenize(PantaCollate):
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-        """ The collate take picto and merge it with text for the input of the model.
+        """ The collate for pretokenize same as PictoToTextCollate but we not process images and keep list picto
 
         Args:
             batch (list[dict[str, Any]]): Batch of samples
@@ -102,8 +104,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         Returns:
             dict[InputModel, Tensor]: Depends on the task
         """
-        # In Mistral Model we need to add special token. Remove it if not needed
-        # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
+        # Pre-tokenize
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
             text=[ "[IMG]"* len(single_input["pictos_path"]) + single_input["text"] + eos for single_input in batch],
@@ -119,24 +120,24 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         ] = -100
         batch_enc["labels"] = labels
         batch_enc["task"] = batch[0]["task"]
-        batch_enc["pictos_path"] = [single_input["pictos_path"] for single_input in batch],
+        # keep path
+        batch_enc["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         return batch_enc
 
 
 class SpeechToTextCollatePreTokenize(PantaCollate):
     @override
     def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-        """ Take speech as input and merge the speech to the text as input for the model
+        """ The collate for pretokenize same as SpeechToTextCollate but the input speech is not process and keep as a path
 
         Args:
             batch (list[dict[str, Any]]): Batch of samples
             processor (PantaProcessor): PantaProcessor to deal with all modalities
 
         Returns:
-            dict[InputModel, Tensor]: Containing mask for speech encoder, text, features for the speech and labels for the text.
+            dict[InputModel, Tensor]: Depends on the task
         """
         # Catch the sampling rate for the audio
-
         sampling_rate = processor.feature_extractor.sampling_rate
         # Preprocess the audio to obtain the desire sampling rate for our model
         audio = [
@@ -167,7 +168,7 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
         batch_enc["task"] = batch[0]["task"]
         batch_enc["speech_path"] = [str(single_input["speech_path"])
             for single_input in batch
-        ]
+        ] # keep the speech path
         return batch_enc
         
         
@@ -234,7 +235,10 @@ class CollatePreTokenizeFunction(PantaCollate):
 
             elif "pictos_path" == key:
                 batch_enc = processor(
-                        images=[single_input["pictos_path"][0][0] for single_input in batch], # images_inputs,
+                        images=[image
+                            for single_input in batch
+                            for image in single_input["pictos_path"][0]
+                            ], # images_inputs,
                         return_tensors="pt",
                         truncation=True,
                         padding=True

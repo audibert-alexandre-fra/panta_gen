@@ -112,9 +112,8 @@ class PantaDataset(BasePantaDataset):
 
 class ParquetPantaDataset(BasePantaDataset):
     """
-    PantaDataset with ParquetFile
+    PantaDataset which treat parquet files
     """
-
     def __init__(self,
                  parquet_path: list[str],
                  task: AvailableTasks,
@@ -147,30 +146,22 @@ class ParquetPantaDataset(BasePantaDataset):
             List of dictionaries containing the dataset information.
         """
         datasets = []
-
         for dataset_path in parquet_path:
             path = Path(dataset_path)
-
             if not path.exists():
                 raise ValueError(f"Path {dataset_path} doesn't exist")
-
             table = pq.ParquetFile(path)
             self.sanity_check(table)
-
             for i in range(table.num_row_groups):
                 rg = table.read_row_group(i).to_pydict()
-
                 num_rows = len(next(iter(rg.values())))
-
                 for j in range(num_rows):
                     sample = {
                         k: torch.tensor(v[j], dtype=torch.long) if "path" not in k else v[j]
                         for k, v in rg.items()
                         if k != "task"
                     }
-
                     datasets.append(sample)
-
         return datasets
 
     @property
@@ -209,6 +200,7 @@ class ParquetPantaDataset(BasePantaDataset):
         self.dataset, extracted_dataset = self.dataset[:-nb_samples_val], self.dataset[-nb_samples_val:]
         new_dataset = ParquetPantaDataset(parquet_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
         return new_dataset
+
 
 class UnifiedPantaDataset(BasePantaDataset):
     """ Dataset used to merge Panta datasets to a single unified dataset. """

@@ -16,69 +16,96 @@ from panta_gen.read_config import read_config
 import pyarrow as pa
 import pyarrow.parquet as pq
 from tqdm import tqdm
-
-current_path = Path(__file__).resolve().parent.parent
-config = read_config(current_path / 'config' / 'config_pre_tokenize.yaml')
-processor = PantaProcessor(
-    audio_tokenizer = BiCodecPantaTokenizer(device="cuda"),
-    text_model_name=config["model"]["text_model"]["name"],
-    speech_model_str=config["model"]["audio_model"]["name"],
-    compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
-)
+import argparse
 
 
-def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path):
+def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str], processor: PantaProcessor, device) -> None:
+    """ Pre tokenize a datasets
+
+    Args:
+        task (AvailableTasks): The type of task that we want to treat
+        dataset_name (str): The name of the dataset. It will be the name of dataset used for the sauvegarde
+        jsons_path (list[str]): list of jsons path
+        processor (PantaProcessor): The processor that we want to use
+
+    Raises:
+        ValueError: _description_
+    """
     if task not in AvailableTasks:
         raise ValueError("The task is not available")
 
+    # Build our Panta dataset, we will use the same function than before to process the data
     dataset = PantaDataset(
                 name=dataset_name,
                 jsons_path = jsons_path,
                 task=task,
                 importance=1,
             )
+    # Build our Unified Panta dataset
     dataset_panta = UnifiedPantaDataset(datasets=[dataset])
+
+    # Build our processor
     collate_fn = CollateForPreTokenize(processor)
+
+    # Build our sampler, we can use the same sampler than before
     sampler = GlobalTaskDistributedSampler(
         datasets=dataset_panta,
-        batch_size=1,
-        rank=0, # rank should be 0 any way we will doing small evaluation
-        world_size=1, # to process all the data
+        batch_size=1, # Batch de 1, not optimized but we are sure that we have not useless padding
+        rank=0, # rank should be 0  code for single gpu
+        world_size=1, # code for single gpu
         shuffle=False,  # No shuffle to have consistent evaluation
-        apply_upsampling=False # Should be false here
+        apply_upsampling=False # Should be false here, be cause we don't want to upsample at this time
     )
     dataloader = torch.utils.data.DataLoader(
         dataset_panta,
         batch_size=1,
         collate_fn=collate_fn, # Use panta collate here,
-        num_workers=0,
+        num_workers=0 if device == "cpu" else 0,
         sampler=sampler
     )
     records_chunk = []
     for i, batch in tqdm(enumerate(dataloader)):
-        # Transformer le batch en dict compatible Parquet
-        task = batch.pop('task')
-        record = {key: value.squeeze(0).tolist() if isinstance(value, torch.Tensor) else value for key, value in batch.items()}
+        # Compute task in parquet format
+        task = batch.pop('task') # remove the task
+        assert task is not None, "Task should not be None"
+        record = {key: value.squeeze().tolist() if isinstance(value, torch.Tensor) else value for key, value in batch.items()}
         record.update({"task": task.value.name})
         records_chunk.append(record)
-
-
-    # Écrire le dernier chunk
+    # Save in parquet
     if len(records_chunk) > 0:
         table = pa.Table.from_pylist(records_chunk)
         pq.write_table(table, f"{dataset_name}.parquet")
 
 
-def process_all_dataset(config):
+def process_all_dataset(config: dict) -> None:
+    """
+    Process all datasets in a config file
+    """
+    # check that dataset name are different
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    processor = PantaProcessor(
+        audio_tokenizer = BiCodecPantaTokenizer(device=device),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+    )
+    names_dataset = list(config["datasets"]['datasets'].keys())
+    if len(names_dataset) != len(set(names_dataset)):
+        raise ValueError("Dataset names must be unique")
     for dataset_name in config["datasets"]['datasets']:
         dataset_info = config["datasets"]['datasets'][dataset_name]
         task = dict_task_name_available_task[dataset_info["task"]]
-        pre_tokenize(task=task, dataset_name=dataset_name, jsons_path=dataset_info["paths"])
+        # Pre-tokenize
+        pre_tokenize(task=task, dataset_name=dataset_name, jsons_path=list(set(dataset_info["paths"])), processor=processor, device=device) # list set to remvoe duplicates
 
-
-    
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=str, default="config_pre_tokenize.yaml")
+    args = parser.parse_args()
+
+    current_path = Path(__file__).resolve().parent.parent
+    config = read_config(current_path / 'config' / args.config)
     process_all_dataset(config)
 
 

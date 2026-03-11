@@ -12,35 +12,6 @@ model:
   dtype: "float32"
 
 
-training:
-  seed: 50
-  batch_size: 4
-  gradient_accumulation_steps: 4
-  batch_size_val: 2
-  model_text: "mistralai/Ministral-3-3B-Base-2512"
-  audio_encoder:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
-  experiment_name: "test_overfitting"
-  run_name: "test_overfitting"
-  training_type: "adapter_decoder"
-  learning_rate: 0.0005
-  learning_rate_adapter: 0.0005
-  learning_rate_decoder: 0.00005
-  nb_steps: 5000
-  weight_decay: 0.01
-  name_optimizer: "AdamW"
-  name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 10
-  gradient_clip: 1.0
-  min_learning_rate: 0.000005
-  init_model:
-    from_scratch: false
-    path: null
-  steps_evaluate_model: 5000
-  apply_upsampling: true
-  steps_save_model: 5000
-  log_training_steps: true
 
 datasets:
   datasets:
@@ -48,6 +19,7 @@ datasets:
       importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/all_data_audio_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
 
   

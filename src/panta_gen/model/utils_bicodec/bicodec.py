@@ -161,11 +161,15 @@ class BiCodec(nn.Module):
         """
         feat = batch["feat"]
         mel = self.mel_transformer(batch["ref_wav"]).squeeze(1)
-
-        z = self.encoder(feat.transpose(1, 2))
-        semantic_tokens = self.quantizer.tokenize(z)
-        global_tokens = self.speaker_encoder.tokenize(mel.transpose(1, 2))
-        return semantic_tokens, global_tokens
+        all_global_features = []
+        all_semantic_tokens = []
+        for single_features, single_mel in zip(feat, mel):
+            z = self.encoder(single_features.transpose(1, 2))
+            semantic_tokens = self.quantizer.tokenize(z)
+            global_tokens = self.speaker_encoder.tokenize(single_mel.unsqueeze(0).transpose(1, 2))
+            all_global_features.append(global_tokens.squeeze())
+            all_semantic_tokens.append(semantic_tokens.squeeze())
+        return all_semantic_tokens, all_global_features
 
     @torch.no_grad()
     def detokenize(self, semantic_tokens, global_tokens):
@@ -179,13 +183,15 @@ class BiCodec(nn.Module):
         Returns:
             tensor: Reconstructed waveform.
         """
-        z_q = self.quantizer.detokenize(semantic_tokens)
-        d_vector = self.speaker_encoder.detokenize(global_tokens)
-        x = self.prenet(z_q, d_vector)
-        x = x + d_vector.unsqueeze(-1)
-        wav_recon = self.decoder(x)
-
-        return wav_recon
+        all_wave = []
+        for single_seg, single_global in zip(semantic_tokens, global_tokens):
+            z_q = self.quantizer.detokenize(single_seg.unsqueeze(0))
+            d_vector = self.speaker_encoder.detokenize(single_global.unsqueeze(0).unsqueeze(0))
+            x = self.prenet(z_q, d_vector)
+            x = x + d_vector.unsqueeze(-1)
+            wav_recon = self.decoder(x)
+            all_wave.append(wav_recon)
+        return all_wave
 
     def init_mel_transformer(self, config: Dict[str, Any]):
         """

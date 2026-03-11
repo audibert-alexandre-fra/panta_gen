@@ -18,7 +18,6 @@ def test_init_tokenizer():
 def test_process_audios(audios):
     tokenizer = BiCodecPantaTokenizer(device="cpu")
     semantic_tokens, global_tokens, attention_mask = tokenizer.encode(audios)
-    print(semantic_tokens.shape, global_tokens.shape, attention_mask.shape)
 
 
 def test_process_audios_with_mask(audios):
@@ -30,22 +29,31 @@ def test_process_audios_with_mask(audios):
 def test_decode_audio(audios):
     tokenizer = BiCodecPantaTokenizer(device="cpu")
     global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
-    print(global_tokens.shape, semantic_tokens.shape, attention_mask.shape)
     output = tokenizer.decode(semantic_tokens, global_tokens)
-    print(len(output))
 
 def save_wave():
     tokenizer = BiCodecPantaTokenizer(device="cpu")
-    audios = ["../../data_exemples/audios/100.wav", "../../data_exemples/audios/2.wav"]
+    current_path = Path(__file__).resolve().parent
+    audios = [str(current_path / "../../data_exemples/audios/100.wav"),  str(current_path / "../../data_exemples/audios/2.wav")]
     global_tokens, semantic_tokens, attention_mask = tokenizer.encode(audios)
     output = tokenizer.decode(semantic_tokens, global_tokens)
     os.makedirs("test", exist_ok=True)
     for i, single_audio in enumerate(output):
-        print(single_audio.shape)
-        index =  torch.ceil(attention_mask[i].sum() / attention_mask.shape[1] * len(single_audio.flatten())).long()
-        print(index)
-        single_audio =  single_audio[:index]
         save_signal_to_wav(single_audio, f"test/{i}.wav", signaling_rate=tokenizer.sampling_rate, expected_sampling_rate=tokenizer.sampling_rate)
+
+
+
+def test_diff_group():
+    tokenizer = BiCodecPantaTokenizer(device="cpu")
+    current_path = Path(__file__).resolve().parent
+    audios_1 = [str(current_path / "../../data_exemples/audios/100.wav"),  str(current_path / "../../data_exemples/audios/2.wav")]
+    audios_2 = [str(current_path / "../../data_exemples/audios/100.wav")]
+    global_tokens_1, semantic_tokens_1, attention_mask_1 = tokenizer.encode(audios_1)
+    global_tokens_2, semantic_tokens_2, attention_mask_2 = tokenizer.encode(audios_2)
+    assert torch.all(global_tokens_1[0] == global_tokens_2[0])
+    assert torch.all(semantic_tokens_1[0] == semantic_tokens_2[0])
+
+
 
 if __name__ == '__main__':
     save_wave()

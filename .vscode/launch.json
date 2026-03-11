@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/src/panta_gen/processor/test_load_processor.py",
+            "program": "${workspaceFolder}/tests/test_processor/test_processor.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }
