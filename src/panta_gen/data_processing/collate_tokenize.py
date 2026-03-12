@@ -207,8 +207,8 @@ class CollatePreTokenizeFunction(PantaCollate):
                                         padding_side="left",
                                     )
             elif key == "attention_mask_audio":
-                compute_pose_sampling = self.compute_pose_sampling(remove_token_pos, len(batch))
-                inputs[key] = pad_sequence([single[key] if compute_pose_sampling[index] else single[key][:-processor.nb_token_speaker_tokens] #remove right which should be 1
+                remove_token_pos = self.compute_pose_sampling(remove_token_pos, len(batch))
+                inputs[key] = pad_sequence([single[key] if remove_token_pos[index] else single[key][:-processor.nb_token_speaker_tokens] #remove right which should be 1
                                             for index,single in enumerate(batch)
                                         ],
                         batch_first=True,
@@ -223,8 +223,8 @@ class CollatePreTokenizeFunction(PantaCollate):
                                         padding_side="left",
                                     )
             elif "labels_speech" == key:
-                compute_pose_sampling = self.compute_pose_sampling(remove_token_pos, len(batch))
-                inputs[key] = pad_sequence([single[key] if compute_pose_sampling[index] else single[key][processor.nb_token_speaker_tokens:] #remove left which are normally -100
+                remove_token_pos = self.compute_pose_sampling(remove_token_pos, len(batch))
+                inputs[key] = pad_sequence([single[key] if remove_token_pos[index] else single[key][processor.nb_token_speaker_tokens:] #remove left which are normally -100
                                             for index, single in enumerate(batch)
                                             ],
                                         batch_first=True,
@@ -244,8 +244,8 @@ class CollatePreTokenizeFunction(PantaCollate):
                                         padding_side="left",
                                     )
             elif "input_ids_speech" == key:
-                compute_pose_sampling = self.compute_pose_sampling(remove_token_pos, len(batch))
-                inputs[key] = pad_sequence([single[key] if compute_pose_sampling[index] else self.processor.remove_accoutic_token_from_sequence(single[key])
+                remove_token_pos = self.compute_pose_sampling(remove_token_pos, len(batch))
+                inputs[key] = pad_sequence([single[key] if remove_token_pos[index] else processor.remove_accoutic_token_from_sequence(single[key])
                                             for index, single in enumerate(batch)
                                             ],
                                         batch_first=True,

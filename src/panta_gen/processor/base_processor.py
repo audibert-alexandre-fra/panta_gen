@@ -186,4 +186,4 @@ class PantaProcessor(ProcessorMixin):
     
     def remove_accoutic_token_from_sequence(self, sequence: list[int]) -> list[int]:
         """ Remove the acoustic token from the sequence """
-        return self.audio_tokenizer.remove_acoustic_token_from_sequence(sequence)
+        return self.audio_tokenizer.remove_ac_section(sequence)

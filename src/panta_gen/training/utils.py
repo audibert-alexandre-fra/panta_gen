@@ -6,6 +6,7 @@ import numpy as np
 import torch
 import random
 from timm.scheduler.cosine_lr import CosineLRScheduler
+from panta_gen.data_processing import sampler
 from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
 from panta_gen.data_processing.collate_tokenize import CollateTrainingTokenize
@@ -99,6 +100,7 @@ def build_dataloader(
 def build_dataloader_pre_tokenize(
         dataset_training: UnifiedPantaDataset,
         dataset_val: UnifiedPantaDataset,
+        dataset_eval_train: UnifiedPantaDataset,
         processor: PantaProcessor,
         config: dict,
         rank: int,
@@ -137,7 +139,22 @@ def build_dataloader_pre_tokenize(
         collate_fn=collate_fn,
         num_workers=4
     )
-    return dataloader_train, dataloader_val, sampler_train
+    sampler_eval_train = GlobalTaskDistributedSampler(
+        datasets=dataset_eval_train,
+        batch_size=config["training"]["batch_size_val"],
+        rank=0, # rank should be 0 any way we will doing small evaluation
+        world_size=1, # to process all the data
+        shuffle=False,  # No shuffle to have consistent evaluation
+        apply_upsampling=False # Should be false here
+    )
+    dataloader_eval_train = torch.utils.data.DataLoader(
+        dataset_eval_train,
+        sampler=sampler_eval_train,
+        batch_size=config["training"]["batch_size_val"],
+        collate_fn=collate_fn,
+        num_workers=4
+    )
+    return dataloader_train, dataloader_val, dataloader_eval_train, sampler_train
 
 def build_dataset(config_datasets: dict, current_path: str) -> tuple[UnifiedPantaDataset, UnifiedPantaDataset]:
     dataset_train_list = []
@@ -168,9 +185,10 @@ def build_dataset(config_datasets: dict, current_path: str) -> tuple[UnifiedPant
     return  UnifiedPantaDataset(datasets=dataset_train_list), UnifiedPantaDataset(datasets=dataset_dev_list)
 
 
-def build_dataset_pre_tokenize(config_datasets: dict, current_path: str) -> tuple[UnifiedPantaDataset, UnifiedPantaDataset]:
+def build_datasets_pre_tokenize(config_datasets: dict, current_path: str) -> tuple[UnifiedPantaDataset, UnifiedPantaDataset]:
     dataset_train_list = []
     dataset_dev_list = []
+    dataset_train_eval = []
     for dataset in config_datasets["datasets"]:
         dataset_name = dataset
         dataset = config_datasets["datasets"][dataset_name]
@@ -194,7 +212,8 @@ def build_dataset_pre_tokenize(config_datasets: dict, current_path: str) -> tupl
             dev_dataset = train_dataset.split_dataset(nb_samples_val=config_datasets["nb_samples_val"])
             dataset_train_list.append(train_dataset)
             dataset_dev_list.append(dev_dataset)
-    return  UnifiedPantaDataset(datasets=dataset_train_list), UnifiedPantaDataset(datasets=dataset_dev_list)
+            dataset_train_eval.append(train_dataset.split_dataset_not_in_place(nb_samples_val=config_datasets["nb_samples_val"]))
+    return  UnifiedPantaDataset(datasets=dataset_train_list), UnifiedPantaDataset(datasets=dataset_dev_list), UnifiedPantaDataset(datasets=dataset_train_eval)
 
 
 def get_dtype(str_dtype: str):
@@ -279,7 +298,7 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
         return sub_batch_output
 
 
-def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.device, config: dict) -> dict:
+def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.device, config: dict, add_suffix: str="val") -> dict:
     model.eval()
     with torch.no_grad():
         count_task = defaultdict(int)
@@ -298,7 +317,8 @@ def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.devic
             total_loss[task] /= count_task[task]
         logging.info(f"==== Validation loss: {total_loss} ====")
     model.train()
-    return total_loss
+    final_dict = { add_suffix + "_" + k: v  for k, v in total_loss.items() }
+    return final_dict
 
 
 
@@ -312,3 +332,12 @@ def set_seed(seed: int=42) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
+
+
+def display_learning_rate(dict_optimizers: dict[str, list[torch.optim.Optimizer]]) -> dict:
+    """Displays the learning rate of the optimizers."""
+    output_dict = {}
+    for task in dict_optimizers:
+        for index, optimizer in enumerate(dict_optimizers[task]):
+            output_dict[task.value.name + "_"+ "lr"+ "_" + str(index)] = optimizer.param_groups[0]["lr"]
+    return output_dict

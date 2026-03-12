@@ -15,10 +15,9 @@ model:
 datasets:
   datasets:
     all_audio_process:
-      importance: 2
+      importance: 1
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/all_data_audio_processed.json"
 
   

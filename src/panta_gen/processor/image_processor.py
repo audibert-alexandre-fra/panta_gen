@@ -12,6 +12,9 @@ from typing import Any
 import pathlib
 from torch.nn.utils.rnn import pad_sequence
 from transformers.utils.chat_template_utils import Tensor
+import pathlib
+import zipfile
+from pathlib import Path
 
 
 def convert_png_image(path_to_png: str, target_size: int = 224) -> "PIL.Image.Image":
@@ -71,28 +74,38 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
     return filename
 
 
-def preprocess_path(images: list[list] | list | Any, path_to_picto: str) -> list[list] | list | Any:
-    """ Add absolute path to list[list] | list | Any
+import pathlib
+import zipfile
 
-    Args:
-        images (list[list] | list | Any): In general it would be the list of the pictogrammes
-        path_to_picto (str): Path to access to pictos
+import pathlib
+import zipfile
 
-    Returns:
-        list[list] | list | Any: Return new paths with absolute path
-    """
+def preprocess_path(images, path_to_picto, zip_obj=None):
+    """Load images from folder or zip, assuming the name exists in the zip."""
+        # Cas zip
+    if path_to_picto.suffix == ".zip":
+        if zip_obj is None:
+            zip_obj = zipfile.ZipFile(path_to_picto)
+
     if isinstance(images, list):
-        return [
-            preprocess_path(images=image, path_to_picto=path_to_picto) for image in images
-        ]
-    else:
-        if (isinstance(images, str) or isinstance(images, pathlib.PosixPath) or isinstance(images, int)):
-            images = str(images)
-            if not images.endswith('.png'):
-                images = str(images) + '.png'
+        return [preprocess_path(image, path_to_picto, zip_obj) for image in images]
+
+    if isinstance(images, (str, pathlib.Path, int)):
+        images = str(images)
+        if not images.endswith(".png"):
+            images += ".png"
+
+        path_to_picto = pathlib.Path(path_to_picto)
+
+        # Cas dossier normal
+        if path_to_picto.is_dir():
             return convert_png_image(path_to_picto / images)
-        else:
-            return images
+        if path_to_picto.suffix == ".zip":
+            # On suppose que le fichier est dans le zip, on ouvre directement
+            with zip_obj.open(f"arasaac/{Path(images).name}") as f:
+                return convert_png_image(f)
+    return images
+
 
 @dataclass(frozen=True)
 class SpecialTokenAudio:
@@ -122,7 +135,7 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         self.id2picto: dict | None = None
         self.id_special_token: list | None = None
         self.special_tokens: list = SPECIAL_TOKENS_AUDIO
-        self.path_to_picto = pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac"
+        self.path_to_picto = pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac.zip"
         if path_to_json_vocab is not None:
             current_path = pathlib.Path(__file__).resolve().parent
             path_to_json_vocab = current_path / "vocab_picto.json"
@@ -231,3 +244,5 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         """ Simple overide to allow the image processor to process path directly"""
         images = preprocess_path(images=images, path_to_picto=self.path_to_picto)
         return super().preprocess(images, *args, **kwargs)
+
+

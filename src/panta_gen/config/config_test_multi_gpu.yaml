@@ -14,8 +14,8 @@ model:
 
 training:
   seed: 50
-  batch_size: 4
-  gradient_accumulation_steps: 4
+  batch_size: 8
+  gradient_accumulation_steps: 2
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
   audio_encoder:
@@ -43,6 +43,7 @@ training:
   log_training_steps: True
   type_ddp: "single_node"
   continue_training: false
+  sampling_speaker_token: 0.3
 
 datasets:
   nb_samples_val: 2
@@ -56,14 +57,14 @@ datasets:
       importance: 1
       task: speech2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/speech2text.parquet"
     text2picto:
       importance: 2
       task: text2picto
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/text2picto.parquet"
     picto2text:
       importance: 1
       task: picto2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/picto2text.parquet"

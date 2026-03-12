@@ -199,5 +199,4 @@ if __name__ == '__main__':
     ###### Setup the Data ######
     current_path = Path(__file__).resolve().parent
     config = read_config(current_path.parent / "config" / "test_config_multi_gpu_jean_zay.yaml")
-    display_gpu_info()
     trainer_dpp(config=config)

@@ -144,4 +144,4 @@ def test_labels():
 
 
 if __name__ == "__main__":
-    test_collate_picto_to_text_simple()
+    test_length()

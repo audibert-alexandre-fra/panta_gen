@@ -38,6 +38,7 @@ def test_decoding_encoding_speech_processor(processor):
     global_tokens, semantic_tokens = processor.encode_audio(data)
     decoding_audio = processor.decode_audio(global_tokens, semantic_tokens, save_audio=True)
 
+
 def test_good_id(processor):
     assert processor.vocab_size_audio == 12296
     assert processor.text_id_token_audio == 0

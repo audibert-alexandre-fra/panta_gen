@@ -28,3 +28,4 @@ src/panta_gen/model/test_panta_multimodal
 src/panta_gen/processor/mistralai/*
 src/panta_gen/processor/whisper_feature_extractor/*
 /src/panta_gen/processor/openai/*
+arasaac.zip

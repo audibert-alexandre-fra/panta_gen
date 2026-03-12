@@ -1,13 +1,14 @@
 from pathlib import Path
 from termios import tcflow
+from tracemalloc import start
 
 import torch
 
-from panta_gen.model.model import PantaMultiModal, build_config_model
+from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.training.utils import  build_dataloader, build_dataloader_pre_tokenize, build_dataset, build_dataset_pre_tokenize, build_sub_batch, display_gpu_info, display_string_log, eval_steps, get_available_device, get_dtype, set_seed
+from panta_gen.training.utils import build_dataloader_pre_tokenize, build_datasets_pre_tokenize, build_sub_batch, display_gpu_info, display_learning_rate, display_string_log, eval_steps, get_available_device, get_dtype, set_seed
 import logging
 import torch
 import mlflow
@@ -36,11 +37,12 @@ def trainer(config: dict) -> None:
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
     display_string_log("Create dataset")
-    dataset_training, dataset_val = build_dataset_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)
+    dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)
     display_string_log(f"Dataset training: {dataset_training}")
-    dataloader_train, dataloader_val, sampler_training = build_dataloader_pre_tokenize(
+    dataloader_train, dataloader_val, dataloader_eval_train, sampler_training = build_dataloader_pre_tokenize(
         dataset_training=dataset_training,
         dataset_val=dataset_val,
+        dataset_eval_train=dataset_eval_train,
         processor=processor,
         config=config,
         rank=0,
@@ -82,6 +84,7 @@ def trainer(config: dict) -> None:
     mlflow.set_experiment(config["training"]["experiment_name"])
     model.train()
     with mlflow.start_run(run_name=config["training"]["run_name"]):
+        mlflow.log_dict(config, "config.json")
         while steps < config["training"]["nb_steps"]:
             epochs += 1
             sampler_training.set_epoch(epochs)
@@ -111,14 +114,16 @@ def trainer(config: dict) -> None:
                     for k, v in dict_output.items():
                         if k != "nb_tasks":
                             dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
-                    print(f"Step {steps}: {dict_log}")
                     mlflow.log_metrics(dict_log, step=steps)
                 # Stop Training
                 if steps >= config["training"]["nb_steps"]:
                     break
                 # Evaluate model
                 if steps % config["training"]["steps_evaluate_model"] == 0:
-                    dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
+                    dict_metric_eval = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config, add_suffix="eval")
+                    dict_metric_train = eval_steps(model=model, dataloader_val=dataloader_eval_train, device=device, config=config, add_suffix="train")
+                    learning_rate = display_learning_rate(dict_optimizers=optimizers)
+                    dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
                     mlflow.log_metrics(dict_metric, step=steps)
                 if steps % config["training"]["steps_save_model"] == 0 and steps != 0:
                     model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (config["training"]["run_name"] + "_step_" + str(steps)))

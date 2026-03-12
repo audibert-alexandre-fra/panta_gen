@@ -11,7 +11,7 @@ from panta_gen.data_processing.utils import resolve_path
 from typing_extensions import override
 import random
 import pyarrow.parquet as pq
-
+from copy import deepcopy
 
 class PantaDataset(BasePantaDataset):
     """Dataset for handling text and speech data pairs."""
@@ -198,6 +198,12 @@ class ParquetPantaDataset(BasePantaDataset):
             random.shuffle(self.dataset)
         # Split the dataset
         self.dataset, extracted_dataset = self.dataset[:-nb_samples_val], self.dataset[-nb_samples_val:]
+        new_dataset = ParquetPantaDataset(parquet_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
+        return new_dataset
+    
+    def split_dataset_not_in_place(self, nb_samples_val: int=100) -> "PantaDataset":
+        """ Method to split the dataset for train evaluation """
+        extracted_dataset = deepcopy(self.dataset[:nb_samples_val])
         new_dataset = ParquetPantaDataset(parquet_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
         return new_dataset
 
