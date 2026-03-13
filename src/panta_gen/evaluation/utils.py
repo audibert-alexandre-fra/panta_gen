@@ -1,3 +1,6 @@
+from calendar import c
+from pathlib import Path
+
 from torch import nn
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.base_processor import PantaProcessor
@@ -15,8 +18,9 @@ def build_model(checkpoints_path: str, processor: PantaProcessor, config: dict) 
     Returns:
         PantaMultiModal: _description_
     """
-    config_model = build_config_model(config=config, processor=processor)
-    model = PantaMultiModal(config_model)
+    current_path = Path(__file__).resolve().parent
+    path_to_load = str(current_path.parent / "model" / "test_panta_multimodal")
+    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     model.load_model_safetensors(checkpoints_path)
     model.to(dtype=torch.float32)
     return model

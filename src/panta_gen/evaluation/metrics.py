@@ -2,6 +2,7 @@
 import os
 import re
 import unicodedata
+from nltk import text
 import sacrebleu
 from nltk.translate.meteor_score import meteor_score
 from nltk.tokenize import word_tokenize
@@ -9,8 +10,10 @@ import nltk
 from jiwer import wer
 import torch
 from transformers import Wav2Vec2FeatureExtractor, WavLMForXVector
-
 from panta_gen.data_processing.utils import audio_preprocess
+import torch
+from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
+
 
 nltk.download('punkt')
 nltk.download('wordnet')
@@ -134,3 +137,55 @@ def evaluate_audio_generation(
     return {
         "Similarity": sum(all_similarity) / len(all_similarity)
     }
+
+
+def evaluate_text_speech(generated_true_folder_path: str, text_groud_true: dict):
+    device = "cuda:0" if torch.cuda.is_available() else "cpu"
+    torch_dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+
+    model_id = "openai/whisper-large-v3-turbo"
+
+    model = AutoModelForSpeechSeq2Seq.from_pretrained(
+        model_id, torch_dtype=torch_dtype, low_cpu_mem_usage=True, use_safetensors=True
+    )
+    model.to(device)
+
+    processor = AutoProcessor.from_pretrained(model_id)
+
+    pipe = pipeline(
+        "automatic-speech-recognition",
+        model=model,
+        tokenizer=processor.tokenizer,
+        feature_extractor=processor.feature_extractor,
+        torch_dtype=torch_dtype,
+        device=device,
+    )
+    all_ground_true = []
+    all_generated = []
+    for file_name in os.listdir(generated_true_folder_path):
+        path_generated = os.path.join(generated_true_folder_path, file_name)
+        result = pipe(path_generated, return_timestamps="word")
+        generated = result["text"]
+        ground_true = text_groud_true[file_name]
+        all_ground_true.append(ground_true)
+        all_generated.append(generated)
+    return evaluate_text_generation(ground_true=all_ground_true, generated=all_generated)
+
+
+def eval_audio_generation(
+    ground_true_folder_path: str,
+    generated_true_folder_path: str,
+    text_groud_true: dict,
+):
+    similarity_score = evaluate_audio_generation(ground_true_folder_path=ground_true_folder_path, generated_true_folder_path=generated_true_folder_path)
+    generated_eval = evaluate_text_speech(generated_true_folder_path=generated_true_folder_path, text_groud_true=text_groud_true)
+    ground_true_eval = evaluate_text_speech(generated_true_folder_path=ground_true_folder_path, text_groud_true=text_groud_true)
+    generated_eval = {'generated_' + k: v for k, v in generated_eval.items()}
+    ground_true_eval = {'ground_true_' + k: v for k, v in ground_true_eval.items()}
+    similarity_score.update(generated_eval)
+    similarity_score.update(ground_true_eval)
+    return similarity_score
+        
+
+if __name__ == "__main__":
+    evaluate_text_speech()

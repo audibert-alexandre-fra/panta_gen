@@ -25,7 +25,18 @@ def read_json(path: str) -> dict[str, Any]:
         raise FileNotFoundError(f"{path}")
     with open(path, 'r', encoding='utf-8') as f:
         return json.load(f)
-    
+
+
+def save_json(path: str, data: dict[str, Any]):
+    if not(path.endswith(".json")):
+        path += ".json"
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(
+            data,
+            f,
+            indent=4,
+            ensure_ascii=False
+        )
 
 def resolve_path(path1: str | Path, path2: str | Path, **kwargs) -> Path:
     """
@@ -128,3 +139,15 @@ def save_signal_to_wav(
     signal = signal.audio_array
     
     sf.write(filename, signal, expected_sampling_rate)
+
+
+def audio_meta_data(
+    audio_path: str,
+) -> Tensor:
+    waveform = Audio.from_file(audio_path, strict=False)
+    meta_data = {
+        "sampling_rate": waveform.sampling_rate,
+        "duration": waveform.duration(),
+    }
+    return meta_data
+

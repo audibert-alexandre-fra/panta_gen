@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/tests/test_pre_tokenized/test_dataset_pre_tokenize.py",
+            "program": "${workspaceFolder}/src/panta_gen/evaluation/eval_text_to_speech.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }

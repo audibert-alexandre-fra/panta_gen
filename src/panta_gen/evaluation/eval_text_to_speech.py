@@ -5,13 +5,15 @@ import torch
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer, TextToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
-from panta_gen.evaluation.metrics import evaluate_picto_generation, evaluate_text_generation
+from panta_gen.data_processing.utils import audio_preprocess
+from panta_gen.evaluation.metrics import eval_audio_generation, evaluate_picto_generation, evaluate_text_generation
 from panta_gen.evaluation.utils import build_model
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 from panta_gen.training.utils import get_available_device
+import soundfile as sf
 
 
 def preprocess(list_picto = list[list[str]]) -> list[list[str]]:
@@ -23,10 +25,13 @@ def preprocess(list_picto = list[list[str]]) -> list[list[str]]:
     ]
 
 def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader, device="cpu"):
-    all_generated = []
-    all_ground_truth = []
     model.eval()
+    all_global_tokens = []
+    all_semantic_tokens = []
+    all_text = []
+    all_path_audio_ground_truth = []
     for (data, ground_truth) in dataloader:
+        print(ground_truth)
         data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
         global_tokens, semantic_tokens = processor.encode_audio(ground_truth["speech"])
         output = model.generate(
@@ -34,22 +39,41 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
             processor=processor,
             output_picto=False,
             output_speech=True,
-            global_tokens=global_tokens.to(device),
+            global_tokens=torch.stack(global_tokens).to(device),
             max_length_audio=500
         )
-        print(global_tokens)
-        processor.decode_audio(
-            global_tokens=output["audio"]["global_tokens"],
-            semantic_tokens=output["audio"]["audio"],
-            save_audio=True
-        )
-        print(ground_truth["text"])
+        all_global_tokens.extend(output["audio"]["global_tokens"])
+        all_semantic_tokens.extend(output["audio"]["audio"])
+        all_text.extend(ground_truth["text"])
+        all_path_audio_ground_truth.extend(ground_truth["speech"])
+
+    print(all_text)
+    all_text_dict = {f"{i}.wav": text for i, text in enumerate(all_text)}
+    processor.decode_audio(
+        global_tokens=all_global_tokens,
+        semantic_tokens=all_semantic_tokens,
+        save_audio=True
+    )
+    repository = 'ground_truth_speech'
+    if os.path.exists(repository):
+        import shutil
+        shutil.rmtree(repository)
+    os.makedirs(repository, exist_ok=True)
+    for i, audio_path in enumerate(all_path_audio_ground_truth):
+        audio_array = audio_preprocess(audio_path, sample_rate_expected=processor.audio_tokenizer.sampling_rate)
+        sf.write(repository+f"/{i}.wav", audio_array, samplerate=processor.audio_tokenizer.sampling_rate)
+    
+    return eval_audio_generation(
+        ground_true_folder_path=repository,
+        generated_true_folder_path="audio",
+        text_groud_true=all_text_dict
+    )
 
 
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "test_speech_only_step_100000"
+    checkpoint_name = "test_speech_only_step_80000"
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent
@@ -90,7 +114,7 @@ if __name__ == '__main__':
         jsons_path=[str(json_path)],
         task=AvailableTasks.TEXT2SPEECH,
     )
-    dataset_simple = dataset.split_dataset(nb_samples_val=4)
+    dataset_simple = dataset.split_dataset(nb_samples_val=20)
     collate = TextToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset_simple,
