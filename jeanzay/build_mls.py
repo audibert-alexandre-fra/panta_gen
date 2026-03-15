@@ -7,6 +7,7 @@ path = "/lustre/fsstor/projects/rech/oou/commun/pretraining_data/Panta_v0/Speech
 data = read_json(os.path.join(path, "train.json"))
 all_data = []
 for single_data in tqdm(data):
+    print(single_data)
     dict_input = {}
     dict_input["text"] = single_data["trans"]
     dict_input["speech_path"] = [os.path.join(path, "audio.tar"), single_data["path"]]
