@@ -3,7 +3,7 @@ from tqdm import tqdm
 from panta_gen.data_processing.utils import read_json, save_json
 
 
-path = "/lustre/fsstor/projects/rech/oou/commun/pretraining_data/Panta_v0/SpeechData/aligned/manual_transc/mls_french/train"
+path = "/lustre/fsn1/projects/rech/oou/uid39ok/train"
 data = read_json(os.path.join(path, "train.json"))
 all_data = []
 for key in tqdm(data):
