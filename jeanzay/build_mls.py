@@ -9,6 +9,6 @@ all_data = []
 for key in tqdm(data):
     dict_input = {}
     dict_input["text"] = data[key]["trans"]
-    dict_input["speech_path"] = [os.path.join(path, "audio.tar"), data[key]["path"]]
+    dict_input["speech_path"] = [os.path.join(path, "audio.tar"), data[key]["path"].lstrip("./")]
     all_data.append(dict_input)
 save_json(path="mls_dataset", data=all_data)
