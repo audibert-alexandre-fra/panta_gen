@@ -1,6 +1,7 @@
 """ Folder processing json path"""
 import logging
 import os
+from tqdm import tqdm
 
 from panta_gen.data_processing.utils import audio_meta_data, read_json, save_json
 from panta_gen.processor.base_processor import PantaProcessor
@@ -65,7 +66,8 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
     """ Remove unvalid element in json path """
     data = read_json(json_path)
     to_keep = []
-    for single_data in data:
+    for index, single_data in enumerate(data):
+        print(f'{index}: {len(data)}')
         if len(single_data.keys()) == 0:
             continue
         valide = True

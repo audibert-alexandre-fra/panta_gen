@@ -13,16 +13,16 @@ model:
 
 datasets:
   datasets:
-    text2picto:
+    text2speech:
       importance: 2
       task: text2speech
       paths:
-        - "test_tar_processed.json" 
-    picto2text:
+        - "mls_dataset_processed.json" 
+    speech2text:
       importance: 2
       task: speech2text
       paths:
-      - "test_tar_processed.json"
+      - "mls_dataset_processed.json"
 
     
 
