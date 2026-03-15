@@ -15,4 +15,8 @@ processor = PantaProcessor(
     speech_model_str=config["model"]["audio_model"]["name"],
     compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
 )
+from time import time
+start_time = time()
 process_json(json_path=Path(path_data).name + ".json", processor=processor, name_json=Path(path_data).name + "_processed")
+print("====== TIME ======")
+print(time() - start_time)
