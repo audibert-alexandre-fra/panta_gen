@@ -1,26 +1,23 @@
 #!/bin/bash
-#SBATCH --job-name=process-json-v100-cpu
+#SBATCH --job-name=process-json-v100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16          # nombre de threads Python
+#SBATCH --cpus-per-task=16
+#SBATCH --gres=gpu:1                # obligatoire pour le compte v100
 #SBATCH --hint=nomultithread
 #SBATCH --time=02:00:00
 #SBATCH --output=./logs_slurm/job_%j.out
 #SBATCH --error=./logs_slurm/job_%j.err
-#SBATCH --account=bbo@v100          # compte pour partition V100
+#SBATCH --account=bbo@v100          # compte GPU
 
 module purge
-module load cpuarch/amd             # module CPU sur Jean Zay
-
-module purge
-module load cpuarch/amd        # module CPU sur Jean Zay
+module load cpuarch/amd
 
 set -x -e
 
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
-# créer le dossier logs si nécessaire
 mkdir -p ./logs_slurm
 
-# exécuter le script Python
+# exécution Python (CPU uniquement, ne pas utiliser le GPU)
 uv run python -u process_json.py
