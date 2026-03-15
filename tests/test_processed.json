@@ -1,0 +1,72 @@
+[
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/100.wav"
+        ],
+        "text": "Les données sont importantes."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/101.wav"
+        ],
+        "text": "Bonjour, comment allez-vous?"
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/102.wav"
+        ],
+        "text": "Merci pour votre attention."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/103.wav"
+        ],
+        "text": "Merci pour votre attention."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/104.wav"
+        ],
+        "text": "Python est très utile."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/105.wav"
+        ],
+        "text": "L'audio est généré correctement."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/106.wav"
+        ],
+        "text": "Bonjour, comment allez-vous?"
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/107.wav"
+        ],
+        "text": "L'audio est généré correctement."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/108.wav"
+        ],
+        "text": "Merci pour votre attention."
+    },
+    {
+        "speech_path": [
+            "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios.tar",
+            "audios/109.wav"
+        ],
+        "text": "Merci pour votre attention."
+    }
+]

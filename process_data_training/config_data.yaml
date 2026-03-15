@@ -1,0 +1,29 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-3B-Base-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2048
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+
+datasets:
+  datasets:
+    text2picto:
+      importance: 2
+      task: text2speech
+      paths:
+        - "test_tar_processed.json" 
+    picto2text:
+      importance: 2
+      task: speech2text
+      paths:
+      - "test_tar_processed.json"
+
+    
+
+  

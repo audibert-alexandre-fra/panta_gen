@@ -144,7 +144,8 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
         sampling_rate = processor.feature_extractor.sampling_rate
         # Preprocess the audio to obtain the desire sampling rate for our model
         audio = [
-            audio_preprocess(single_input["speech_path"], sample_rate_expected=sampling_rate)
+            audio_preprocess(audio_path=single_input["speech_path"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path"], list) else
+            audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
             for single_input in batch
         ]
         # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
@@ -169,9 +170,11 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
         batch_enc["labels"] = labels
         # Add the audio features for the encoder
         batch_enc["task"] = batch[0]["task"]
-        batch_enc["speech_path"] = [str(single_input["speech_path"])
-            for single_input in batch
-        ] # keep the speech path
+        assert len(batch) == 1, " Suppose that batch is length 1 for pretokenize"
+        if isinstance(batch[0]["speech_path"], list): # Same type for parquet list[str]
+            batch_enc["speech_path"] = batch[0]["speech_path"]
+        else:
+            batch_enc["speech_path"] = [str(batch[0]["speech_path"])]
         return batch_enc
         
         
@@ -258,7 +261,8 @@ class CollatePreTokenizeFunction(PantaCollate):
             elif "speech_path" == key:
                 sampling_rate = processor.feature_extractor.sampling_rate
                 audio = [
-                    audio_preprocess(single_input["speech_path"][0], sample_rate_expected=sampling_rate)
+                    audio_preprocess(audio_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate) if len(single_input["speech_path"]) == 1 else
+                    audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
                     for single_input in batch
                 ]
                 # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.

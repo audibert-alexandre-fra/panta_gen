@@ -13,8 +13,8 @@ from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 from time import time
 
-@pytest.fixture
-def dataloader():
+
+def dataloader_standard():
     json_path = (
         Path(__file__).resolve().parent.parent.parent
         / "datasets"
@@ -36,7 +36,6 @@ def dataloader():
             ).split_dataset(nb_samples_val=8, shuffle=False)
         ]
     )
-
     batch_size = 2
     sampler = GlobalTaskDistributedSampler(
         datasets=dataset,
@@ -45,14 +44,12 @@ def dataloader():
         world_size=1,
         shuffle=False,
     )
-
     processor = PantaProcessor(
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
     )
-
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset,
@@ -61,11 +58,42 @@ def dataloader():
         collate_fn=collate_fn,
         num_workers=2,
     )
-
     return dataloader
 
+
+def dataloader_tar():
+    """Fixture to load the Picto_To_Text_Dataset."""
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_to_speech_tar.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.TEXT2SPEECH),
+                                ]
+                            )
+    batch_size = 2
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
+    processor = PantaProcessor(
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=4
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    return dataloader
+
+
+
+@pytest.mark.parametrize(
+        "dataloader",
+    [
+        dataloader_standard,
+        dataloader_tar
+    ],
+)
 def test_collate_text_to_speech_structure(dataloader):
-    a = time()
+    dataloader = dataloader()
     for batch in dataloader:
         # required keys
         for key in [
@@ -144,7 +172,17 @@ def test_sequence_lengths_are_bounded():
         assert batch["input_ids_speech"].shape[1] <= processor.model_max_length
         assert batch["attention_mask_audio"].sum() > 0
 
+
+
+@pytest.mark.parametrize(
+        "dataloader",
+    [
+        dataloader_standard,
+        dataloader_tar
+    ],
+)
 def test_text_labels_masking(dataloader):
+    dataloader = dataloader()
     for batch in dataloader:
         labels = batch["labels"]
         input_ids = batch["input_ids"]
@@ -157,7 +195,17 @@ def test_text_labels_masking(dataloader):
         # bos_positions = labels == labels.max()
         # assert torch.all(labels[bos_positions] == -100)
 
+
+
+@pytest.mark.parametrize(
+        "dataloader",
+    [
+        dataloader_standard,
+        dataloader_tar
+    ],
+)
 def test_only_acoustic_tokens_are_learned(dataloader):
+    dataloader = dataloader()
     config = read_config(
         Path(__file__).resolve().parent.parent.parent
         / "src"
@@ -184,6 +232,8 @@ def test_only_acoustic_tokens_are_learned(dataloader):
         # ensure some acoustic tokens are learned
         assert valid.any()
 
+
+
 if __name__ == "__main__":
     #dataloader = test_collate_text_to_speech()
-    test_collate_text_to_speech_structure(dataloader())
+    test_collate_text_to_speech_structure()

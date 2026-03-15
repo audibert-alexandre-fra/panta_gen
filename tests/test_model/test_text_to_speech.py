@@ -64,11 +64,42 @@ def dataloader():
     return dataloader
 
 
+@pytest.fixture()
+def dataloader_tar():
+    """Fixture to load the Picto_To_Text_Dataset."""
+    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_to_speech_tar.json"
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+
+    dataset = UnifiedPantaDataset(datasets=
+                                [
+                                    PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.TEXT2SPEECH),
+                                ]
+                            )
+    batch_size = 2
+    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=2, rank=0, world_size=1, shuffle=False)
+    processor = PantaProcessor(
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=4
+    )
+    collate_fn = GroupedPantaCollate(processor)
+    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    return dataloader
+
+
 
 def test_forward_text_to_speech(dataloader, model):
     model.to(dtype=torch.float32)
     for batch in dataloader:
         model(**batch)
+
+
+def test_forward_text_to_speech_tar(dataloader, model):
+    model.to(dtype=torch.float32)
+    for batch in dataloader:
+        model(**batch)
+
 
 if __name__ == "__main__":
     test_forward_text_to_speech(dataloader=dataloader())

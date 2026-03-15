@@ -43,16 +43,22 @@ def process_picto(picto: list[str], processor: PantaProcessor) -> bool:
     return True
 
 
-def process_speech(speech_path: str) -> bool:
+def process_speech(speech_path: str | list) -> bool:
     """Process speech and check if it is valid"""
-    if not os.path.exists(speech_path):
-        logging.debug(f"Speech path does not exist {speech_path}")
+    try:
+        if not isinstance(speech_path, list):
+            audio_info = audio_meta_data(speech_path)
+        else:
+            audio_info = audio_meta_data(audio_path=speech_path[1], tar_path=speech_path[0])
+        duration = audio_info["duration"]
+        if duration < MIN_DURATION_SPEECH:
+            logging.debug(f"Too short speech {speech_path}")
+            return False
+        return True
+    except Exception as e:
+        logging.error(e)
         return False
-    duration = audio_meta_data(speech_path)["duration"]
-    if duration < MIN_DURATION_SPEECH:
-        logging.debug(f"Too short speech {speech_path}")
-        return False
-    return True
+
 
 
 def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> None:
@@ -85,5 +91,6 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
         raise ValueError(" Empty json path ")
     print(f"Number of valid json path {len(to_keep)}")
     save_json(name_json, to_keep)
+    return to_keep
 
 

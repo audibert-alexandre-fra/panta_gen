@@ -47,6 +47,7 @@ def test_no_shuffling_in_base_dataset():
             assert torch.all(dataset_1[i][key] == dataset_2[i][key])
 
 
+
 def exactract_sub_dataset():
     current_path = Path(__file__).resolve().parent.parent.parent
     path_to_paquet = current_path / "data_exemples" / "test.parquet"

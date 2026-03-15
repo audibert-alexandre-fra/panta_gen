@@ -2,6 +2,7 @@
 import json
 import math
 import random
+import tarfile
 from typing import Any
 from pathlib import Path
 from torch import Tensor
@@ -9,6 +10,7 @@ from mistral_common.audio import Audio
 import numpy as np
 import torch
 import soundfile as sf
+from torchvision import io
 
 
 def read_json(path: str) -> dict[str, Any]:
@@ -72,12 +74,20 @@ def resolve_path(path1: str | Path, path2: str | Path, **kwargs) -> Path:
     
     return resolved
 
+_TAR_CACHE = {}
+
+def get_tar(tar_path):
+    if tar_path not in _TAR_CACHE:
+        _TAR_CACHE[tar_path] = tarfile.open(tar_path, "r")
+    return _TAR_CACHE[tar_path]
+
 
 def audio_preprocess(
     audio_path: str,
     sample_rate_expected: int = 16_000,
     hop_length: int | None = None,
-    max_seconds: int = -1
+    max_seconds: int = -1,
+    tar_path: str | None = None,
 ) -> Tensor:
     """
     Load an audio file, resample if necessary, and return a normalized 1D PyTorch tensor (mono).
@@ -91,7 +101,15 @@ def audio_preprocess(
     Returns:
         Normalized audio waveform as a 1D PyTorch tensor
     """
-    waveform = Audio.from_file(audio_path, strict=False)
+    if tar_path is not None:
+        tar = get_tar(tar_path)
+        f = tar.extractfile(audio_path)
+        if f is None:
+            raise FileNotFoundError(f"{audio_path} not found in {tar_path}")
+        audio_bytes = f.read()
+        waveform = Audio.from_bytes(audio_bytes)
+    else:
+        waveform = Audio.from_file(audio_path, strict=False)
     
     if waveform.sampling_rate != sample_rate_expected:
         waveform.resample(sample_rate_expected)
@@ -143,11 +161,20 @@ def save_signal_to_wav(
 
 def audio_meta_data(
     audio_path: str,
+    tar_path: str | None = None,
 ) -> Tensor:
-    waveform = Audio.from_file(audio_path, strict=False)
+    if tar_path is not None:
+        tar = get_tar(tar_path)
+        f = tar.extractfile(audio_path)
+        if f is None:
+            raise FileNotFoundError(f"{audio_path} not found in {tar_path}")
+        audio_bytes = f.read()
+        waveform = Audio.from_bytes(audio_bytes)
+    else:
+        waveform = Audio.from_file(audio_path, strict=False)
     meta_data = {
         "sampling_rate": waveform.sampling_rate,
-        "duration": waveform.duration(),
+        "duration": waveform.duration,
     }
     return meta_data
 
