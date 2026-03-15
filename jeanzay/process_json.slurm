@@ -8,7 +8,8 @@
 #SBATCH --time=02:00:00
 #SBATCH --output=./logs_slurm/job_%j.out
 #SBATCH --error=./logs_slurm/job_%j.err
-#SBATCH --account=oou@a100          # compte GPU
+#SBATCH --account=oou@a100
+#SBATCH --constraint=a100
 
 module purge
 module load cpuarch/amd
