@@ -1,10 +1,18 @@
+import logging
 from pathlib import Path
 from panta_gen.data_processing.process_json import process_json
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 
-
+# ==========================
+logging.basicConfig(
+    level=logging.DEBUG,                        # Niveau le plus verbeux : DEBUG, INFO, WARNING, ERROR, CRITICAL
+    format="%(asctime)s | %(levelname)s | %(message)s",  # Format lisible avec timestamp
+    handlers=[
+        logging.StreamHandler()  # Envoie les logs vers stdout/stderr (donc dans .out ou .err)
+    ]
+)
 import os
 
 path = "/lustre/fsstor/projects/rech/oou/commun/pretraining_data/Panta_v0/SpeechData/aligned/manual_transc/mls_french/train/audio.tar"

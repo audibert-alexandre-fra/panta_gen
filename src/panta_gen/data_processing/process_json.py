@@ -67,7 +67,6 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
     data = read_json(json_path)
     to_keep = []
     for index, single_data in enumerate(data):
-        print(f'{index}: {len(data)}')
         if len(single_data.keys()) == 0:
             continue
         valide = True
