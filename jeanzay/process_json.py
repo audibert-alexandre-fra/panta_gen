@@ -4,7 +4,7 @@ from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 
-
+path_data = "mls_dataset"
 
 config = read_config(Path(__file__).resolve().parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
 processor = PantaProcessor(
@@ -13,7 +13,4 @@ processor = PantaProcessor(
     speech_model_str=config["model"]["audio_model"]["name"],
     compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
 )
-
-path_data = "text_to_speech_tar"
-name_dataset = "test_tar"
-process_json(json_path=Path(path_data).name + ".json", processor=processor, name_json=Path(name_dataset).name + "_processed")
+process_json(json_path=Path(path_data).name + ".json", processor=processor, name_json=Path(path_data).name + "_processed")
