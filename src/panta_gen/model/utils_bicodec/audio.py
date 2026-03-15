@@ -31,6 +31,8 @@ from typing import Tuple
 from numpy.lib.stride_tricks import sliding_window_view
 from mistral_common.audio import Audio
 
+from panta_gen.data_processing.utils import extract_file_from_tar
+
 def audio_volume_normalize(audio: np.ndarray, coeff: float = 0.2) -> np.ndarray:
     """
     Normalize the volume of an audio signal.
@@ -96,13 +98,12 @@ def load_audio(
     """
     if isinstance(adfile, list):
         tar_path, internal_path = adfile
-        with tarfile.open(tar_path, "r") as tar:
-            f = tar.extractfile(internal_path)
-            if f is None:
-                raise FileNotFoundError(f"{internal_path} not found in {tar_path}")
-            audio_bytes = f.read()
-            waveform = Audio.from_bytes(audio_bytes)
-            audio, sr = waveform.audio_array, waveform.sampling_rate
+        f = extract_file_from_tar(tar_path, internal_path)
+        if f is None:
+            raise FileNotFoundError(f"{internal_path} not found in {tar_path}")
+        audio_bytes = f.read()
+        waveform = Audio.from_bytes(audio_bytes)
+        audio, sr = waveform.audio_array, waveform.sampling_rate
     else:
         audio, sr = soundfile.read(adfile)
     if len(audio.shape) > 1:
