@@ -5,6 +5,12 @@ from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 
 
+import os
+
+path = "/lustre/fsstor/projects/rech/oou/commun/pretraining_data/Panta_v0/SpeechData/aligned/manual_transc/mls_french/train/audio.tar"
+
+print("PATH =", path)
+print("EXISTS =", os.path.exists(path))
 
 path_data = "mls_dataset"
 
