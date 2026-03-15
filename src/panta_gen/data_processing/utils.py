@@ -77,9 +77,27 @@ def resolve_path(path1: str | Path, path2: str | Path, **kwargs) -> Path:
 _TAR_CACHE = {}
 
 def get_tar(tar_path):
+    """
+    Retourne un tuple (tarfile_obj, members_index)
+    - tarfile_obj : l'objet TarFile ouvert
+    - members_index : dict {filename: TarInfo} pour lookup rapide
+    """
     if tar_path not in _TAR_CACHE:
-        _TAR_CACHE[tar_path] = tarfile.open(tar_path, "r")
+        tar = tarfile.open(tar_path, "r")
+        # créer un index des fichiers du tar
+        members_index = {m.name: m for m in tar.getmembers()}
+        _TAR_CACHE[tar_path] = (tar, members_index)
     return _TAR_CACHE[tar_path]
+
+def extract_file_from_tar(tar_path, filename):
+    """
+    Extrait rapidement un fichier depuis un tar grâce à l'index
+    """
+    tar, index = get_tar(tar_path)
+    tarinfo = index.get(filename)
+    if tarinfo is None:
+        raise FileNotFoundError(f"{filename} not found in {tar_path}")
+    return tar.extractfile(tarinfo)
 
 
 def audio_preprocess(
@@ -102,8 +120,7 @@ def audio_preprocess(
         Normalized audio waveform as a 1D PyTorch tensor
     """
     if tar_path is not None:
-        tar = get_tar(tar_path)
-        f = tar.extractfile(audio_path)
+        f = extract_file_from_tar(tar_path, audio_path)
         if f is None:
             raise FileNotFoundError(f"{audio_path} not found in {tar_path}")
         audio_bytes = f.read()
@@ -164,8 +181,7 @@ def audio_meta_data(
     tar_path: str | None = None,
 ) -> Tensor:
     if tar_path is not None:
-        tar = get_tar(tar_path)
-        f = tar.extractfile(audio_path)
+        f = extract_file_from_tar(tar_path, audio_path)
         if f is None:
             raise FileNotFoundError(f"{audio_path} not found in {tar_path}")
         audio_bytes = f.read()
