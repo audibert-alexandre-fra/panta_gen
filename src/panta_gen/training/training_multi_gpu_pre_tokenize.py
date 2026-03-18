@@ -169,12 +169,17 @@ def trainer_dpp(config: dict) -> None:
             if steps >= config["training"]["nb_steps"]:
                 break
             # Evaluate model
-            if steps % config["training"]["steps_evaluate_model"] == 0 and is_main_process:
-                dict_metric_eval = eval_steps(model=model.module, dataloader_val=dataloader_val, device=local_device, config=config, add_suffix="eval")
-                dict_metric_train = eval_steps(model=model.module, dataloader_val=dataloader_eval_train, device=local_device, config=config, add_suffix="train")
-                learning_rate = display_learning_rate(dict_optimizers=optimizers)
-                dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
-                mlflow.log_metrics(dict_metric, step=steps)
+            if steps % config["training"]["steps_evaluate_model"] == 0:
+                if is_main_process:
+                    dict_metric_eval = eval_steps(model=model.module, dataloader_val=dataloader_val, device=local_device, config=config, add_suffix="eval")
+                dist.barrier()
+                if is_main_process:
+                    dict_metric_train = eval_steps(model=model.module, dataloader_val=dataloader_eval_train, device=local_device, config=config, add_suffix="train")
+                    learning_rate = display_learning_rate(dict_optimizers=optimizers)
+                    dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
+                    mlflow.log_metrics(dict_metric, step=steps)
+                    mlflow.tracking.fluent._active_run()._log_end() 
+                dist.barrier()
             if steps % config["training"]["steps_save_model"] == 0 and steps != 0 and is_main_process:
                 model.module.save_model_safetensors(name_to_save=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps)))
                 save_optimizers_and_steps(optimizers=optimizers,
@@ -203,5 +208,5 @@ def trainer_dpp(config: dict) -> None:
 if __name__ == '__main__':
     ###### Setup the Data ######
     current_path = Path(__file__).resolve().parent
-    config = read_config(current_path.parent / "config" / "config_test_multi_gpu.yaml")
+    config = read_config(current_path.parent / "config" / "jean_zay_first_training.yaml")
     trainer_dpp(config=config)

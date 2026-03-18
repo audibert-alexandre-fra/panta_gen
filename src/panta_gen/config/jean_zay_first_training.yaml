@@ -1,0 +1,70 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-3B-Base-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2048
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+
+
+training:
+  seed: 50
+  batch_size: 8
+  gradient_accumulation_steps: 2
+  batch_size_val: 4
+  model_text: "mistralai/Ministral-3-3B-Base-2512"
+  audio_encoder:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  experiment_name: "first_training"
+  run_name: "first_training"
+  training_type: "adapter_decoder"
+  learning_rate: 0.0005
+  learning_rate_adapter: 0.0005
+  learning_rate_decoder: 0.00005
+  nb_steps: 1000000
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 1000
+  gradient_clip: 1.0
+  min_learning_rate: 0.000001
+  init_model:
+    from_scratch: True
+    name: null
+  steps_evaluate_model: 5000
+  apply_upsampling: true
+  steps_save_model: 5000
+  log_training_steps: false
+  type_ddp: "jeanzay"
+  continue_training: false
+  sampling_speaker_token: 0.3
+
+datasets:
+  nb_samples_val: 30
+  datasets:
+    text2speech:
+      importance: 2
+      task: text2speech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2speech.parquet"
+    speech2text:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/speech2text.parquet"
+    text2picto:
+      importance: 2
+      task: text2picto
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2picto.parquet"
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/picto2text.parquet"

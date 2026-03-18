@@ -1,3 +1,4 @@
+#!/bin/bash
 #SBATCH --job-name=Test-1GPU
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
