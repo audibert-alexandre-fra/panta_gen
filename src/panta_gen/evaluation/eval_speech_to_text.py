@@ -52,13 +52,15 @@ def eval_speech_to_text(
         all_ground_truth.extend(
             ground_truth["text"],
         )
+        print(f"Generated: {all_generated[-1]}, ground truth: {all_ground_truth[-1]}")
     return evaluate_text_generation(ground_true=all_ground_truth, generated=all_generated)
 
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "test_common_voice_2"
+    checkpoint_name = "first_training_step_70000"
     dataset_name = "test_processed.json"
+    max_nb_exemples = 100
 
 
     device = get_available_device()
@@ -100,12 +102,19 @@ if __name__ == '__main__':
         jsons_path=[str(json_path)],
         task=AvailableTasks.SPEECH2TEXT,
     )
+    sub_dataset = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=False)
+    print("nb elements", len(sub_dataset))
     collate = SpeechToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
-        dataset=dataset,
+        dataset=sub_dataset,
         batch_size=2,
         shuffle=True,
         collate_fn=collate,
     )
-    results = eval_speech_to_text(model=model, processor=processor, dataloader=dataloader, device=device)
+    results = eval_speech_to_text(
+        model=model,
+        processor=processor,
+        dataloader=dataloader,
+        device=device
+    )
     print(results)

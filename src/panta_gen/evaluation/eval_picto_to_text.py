@@ -1,28 +1,33 @@
 """ Evaluation for Picto to Text"""
 import os
 from pathlib import Path
+import shutil
+from networkx import display
 import numpy as np
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
+from panta_gen.evaluation.build_display_text_picto import create_pdf_picto_text_results
 from panta_gen.evaluation.eval_speech_to_text import build_model
 from panta_gen.evaluation.metrics import evaluate_text_generation
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
+from panta_gen.processor.image_processor import save_concatenated_image
 from panta_gen.read_config import read_config
 from panta_gen.training.utils import get_available_device
 import logging
 from tqdm import tqdm
 
-
+NB_VISUALISATION = 20
 def eval_picto_to_text(
         model: nn.Module,
         processor: PantaProcessor,
         dataloader,
-        device="cpu"
+        device="cpu",
+        display: bool=True
     ) -> dict[str, float]:
     """ Function to eval Picto2Text Model
 
@@ -39,6 +44,7 @@ def eval_picto_to_text(
     model.eval()
     all_generated = []
     all_ground_truth = []
+    all_picto_path = []
     for index, (data, ground_truth) in tqdm(enumerate(dataloader)):
         data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
         output = model.generate(
@@ -56,6 +62,28 @@ def eval_picto_to_text(
         all_ground_truth.extend(
             ground_truth["text"],
         )
+        all_picto_path.extend(ground_truth["pictos_path"])
+    
+    if display:
+        current_path = Path(__file__).resolve().parent
+        fodler_ground_true = "pred_pict_for_text"
+        if os.path.exists(fodler_ground_true):
+            shutil.rmtree(fodler_ground_true)
+        os.makedirs(fodler_ground_true, exist_ok=True)
+        logging.info(f" ground true {all_ground_truth[0]}")
+        logging.info(f" generated {all_generated[0]}")
+        output_json = []
+        for index, (text_groud_true, text_pred, pictos) in enumerate(zip(all_ground_truth, all_generated, all_picto_path)):
+            single_output = {}
+            score =  evaluate_text_generation(ground_true=[text_groud_true], generated=[text_pred])
+            path_to_save_true = current_path / fodler_ground_true / f"{index}.png"
+            save_concatenated_image(path_list=pictos, path_to_save=path_to_save_true, path_to_picto=processor.image_processor.path_to_picto)
+            single_output["text_groud_true"] = text_groud_true
+            single_output["score"] = score
+            single_output["picto_path"] = path_to_save_true
+            single_output["text_pred"] = text_pred
+            output_json.append(single_output)
+        create_pdf_picto_text_results(data=[single_output for index, single_output in enumerate(output_json) if index < NB_VISUALISATION])
     logging.info(f"Generated {len(all_generated)} samples")
     logging.info(f" ground true {all_ground_truth[0]}")
     logging.info(f" generated {all_generated[0]}")
@@ -66,8 +94,9 @@ def eval_picto_to_text(
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "test_common_voice_2"
-    name_dataset = "test_processed.json"
+    checkpoint_name = "first_training_step_70000"
+    dataset_name = "llmpicto-commonvoice-v2.json"
+    max_nb_exemples = 100
 
     device = get_available_device() # Get the device if we want to use gpu
     checkpoint_path = (
@@ -103,7 +132,7 @@ if __name__ == '__main__':
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
         / "datasets"
-        / f"{name_dataset}"
+        / f"{dataset_name}"
     ) # Path to the dataset
 
     dataset = PantaDataset(
@@ -111,9 +140,11 @@ if __name__ == '__main__':
         task=AvailableTasks.PICTO2TEXT,
     ) # Task is pcto to text
     collate = PictoToaAllInfer(processor) # Collate is Picto to all because only picto as input
+    print("warning sub sample only !")
+    sub = dataset.split_dataset(max_nb_exemples)
     dataloader = torch.utils.data.DataLoader(
-        dataset=dataset,
-        batch_size=2,
+        dataset=sub,
+        batch_size=4,
         shuffle=False,
         collate_fn=collate,
     )

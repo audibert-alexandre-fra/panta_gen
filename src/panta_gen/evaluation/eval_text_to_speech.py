@@ -31,7 +31,6 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
     all_text = []
     all_path_audio_ground_truth = []
     for (data, ground_truth) in dataloader:
-        print(ground_truth)
         data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
         global_tokens, semantic_tokens = processor.encode_audio(ground_truth["speech"])
         output = model.generate(
@@ -40,14 +39,12 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
             output_picto=False,
             output_speech=True,
             global_tokens=torch.stack(global_tokens).to(device),
-            max_length_audio=500
+            max_length_audio=2000
         )
         all_global_tokens.extend(output["audio"]["global_tokens"])
         all_semantic_tokens.extend(output["audio"]["audio"])
         all_text.extend(ground_truth["text"])
         all_path_audio_ground_truth.extend(ground_truth["speech"])
-
-    print(all_text)
     all_text_dict = {f"{i}.wav": text for i, text in enumerate(all_text)}
     processor.decode_audio(
         global_tokens=all_global_tokens,
@@ -73,7 +70,10 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "test_speech_only_step_80000"
+    checkpoint_name = "first_training_step_70000"
+    dataset_name = "test_processed.json"
+    max_nb_exemples = 100
+
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent
@@ -114,7 +114,7 @@ if __name__ == '__main__':
         jsons_path=[str(json_path)],
         task=AvailableTasks.TEXT2SPEECH,
     )
-    dataset_simple = dataset.split_dataset(nb_samples_val=20)
+    dataset_simple = dataset.split_dataset(nb_samples_val=max_nb_exemples)
     collate = TextToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset_simple,

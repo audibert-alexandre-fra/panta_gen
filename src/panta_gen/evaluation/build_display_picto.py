@@ -29,6 +29,7 @@ def make_image_keep_ratio(path, max_width=12*cm, max_height=8*cm):
 
 
 def create_pdf_vertical_images(data, output_pdf="rapport.pdf", examples_per_page=3):
+    print(data, "===========")
     doc = SimpleDocTemplate(output_pdf)
     elements = []
 

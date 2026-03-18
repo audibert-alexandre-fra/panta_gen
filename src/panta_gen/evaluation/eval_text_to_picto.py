@@ -35,6 +35,7 @@ def preprocess(list_picto = list[list[str | int]]) -> list[list[str]]:
          for pictos in list_picto 
     ]
 
+NB_VISUALISATION = 20
 
 def eval_text_to_picto(
         model: nn.Module,
@@ -102,7 +103,7 @@ def eval_text_to_picto(
             single_output["pred"] = path_to_save_pred
             single_output["ground_true"] = path_to_save_true
             output_json.append(single_output)
-        create_pdf_vertical_images(output_json)
+        create_pdf_vertical_images([single_output for index, single_output in enumerate(output_json) if index < NB_VISUALISATION])
     logging.info(f"Generated {len(all_generated)} samples")
     print(all_ground_truth)
     print("=====")
@@ -113,7 +114,10 @@ def eval_text_to_picto(
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "test_common_voice_2"
+    checkpoint_name = "first_training_step_70000"
+    dataset_name = "llmpicto-commonvoice-v2.json"
+    max_nb_exemples = 100
+
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent
@@ -148,7 +152,7 @@ if __name__ == '__main__':
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
         / "datasets"
-        / "test_processed.json"
+        / dataset_name
     )
     dataset = PantaDataset(
         jsons_path=[str(json_path)],
@@ -156,12 +160,12 @@ if __name__ == '__main__':
     )
     collate = TextToAllInfer(processor)
     print("warning sub sample only !")
-    sub = dataset.split_dataset(50)
+    sub = dataset.split_dataset(max_nb_exemples)
     dataloader = torch.utils.data.DataLoader(
-        dataset=dataset,
-        batch_size=2,
+        dataset=sub,
+        batch_size=4,
         shuffle=True,
         collate_fn=collate,
     )
-    results = eval_text_to_picto(model=model, processor=processor, dataloader=dataloader, device=device)
+    results = eval_text_to_picto(model=model, processor=processor, dataloader=dataloader, device=device, display=True)
     print(results)
