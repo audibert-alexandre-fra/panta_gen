@@ -46,25 +46,25 @@ training:
   sampling_speaker_token: 0.3
 
 datasets:
-  nb_samples_val: 100
+  nb_samples_val: 30
   datasets:
     text2speech:
       importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/jean-zay2/jean_zay/jeanzay/text2speech.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2speech.parquet"
     speech2text:
       importance: 1
       task: speech2text
       paths:
-        - "/home/getalp/audibeal/jean-zay2/jean_zay/jeanzay/speech2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/speech2text.parquet"
     text2picto:
       importance: 2
       task: text2picto
       paths:
-        - "/home/getalp/audibeal/jean-zay2/jean_zay/jeanzay/text2picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2picto.parquet"
     picto2text:
       importance: 1
       task: picto2text
       paths:
-        - "/home/getalp/audibeal/jean-zay2/jean_zay/jeanzay/picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/picto2text.parquet"

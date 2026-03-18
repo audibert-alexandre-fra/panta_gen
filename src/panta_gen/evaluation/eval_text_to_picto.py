@@ -114,6 +114,8 @@ def eval_text_to_picto(
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
     checkpoint_name = "test_common_voice_2"
+    name_dataset = "test_processed.json"
+    
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent
