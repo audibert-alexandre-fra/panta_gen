@@ -27,7 +27,7 @@ training:
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00005
-  nb_steps: 1000000
+  nb_steps: 70001
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
@@ -37,9 +37,9 @@ training:
   init_model:
     from_scratch: True
     name: null
-  steps_evaluate_model: 5000
+  steps_evaluate_model: 10000
   apply_upsampling: true
-  steps_save_model: 5000
+  steps_save_model: 10000
   log_training_steps: false
   type_ddp: "jeanzay"
   continue_training: false

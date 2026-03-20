@@ -178,7 +178,6 @@ def trainer_dpp(config: dict) -> None:
                     learning_rate = display_learning_rate(dict_optimizers=optimizers)
                     dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
                     mlflow.log_metrics(dict_metric, step=steps)
-                    mlflow.tracking.fluent._active_run()._log_end() 
                 dist.barrier()
             if steps % config["training"]["steps_save_model"] == 0 and steps != 0 and is_main_process:
                 model.module.save_model_safetensors(name_to_save=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps)))
