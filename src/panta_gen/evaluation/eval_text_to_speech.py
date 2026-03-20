@@ -33,18 +33,23 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
     for (data, ground_truth) in dataloader:
         data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
         global_tokens, semantic_tokens = processor.encode_audio(ground_truth["speech"])
+        global_tokens = torch.stack(global_tokens)
+        global_tokens = torch.tensor([2387, 3125, 1666, 3633,  481,   81, 3117, 1687, 3509, 1151, 3651, 3910,
+         817, 3396, 3260,  465, 2239, 2993, 3956, 2622, 1444,  188, 3837, 3142,
+        1860,  789, 3760,  538,  730,  460,  437, 3685], dtype=torch.int32).repeat(2, 1)
         output = model.generate(
             **data,
             processor=processor,
             output_picto=False,
             output_speech=True,
-            global_tokens=torch.stack(global_tokens).to(device),
-            max_length_audio=2000
+            global_tokens=global_tokens.to(device),#torch.stack(global_tokens).to(device),
+            max_length_audio=1_000
         )
-        all_global_tokens.extend(output["audio"]["global_tokens"])
+        all_global_tokens.extend(global_tokens)
         all_semantic_tokens.extend(output["audio"]["audio"])
         all_text.extend(ground_truth["text"])
         all_path_audio_ground_truth.extend(ground_truth["speech"])
+    print(all_text)
     all_text_dict = {f"{i}.wav": text for i, text in enumerate(all_text)}
     processor.decode_audio(
         global_tokens=all_global_tokens,
@@ -71,8 +76,8 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
     checkpoint_name = "first_training_step_70000"
-    dataset_name = "test_processed.json"
-    max_nb_exemples = 100
+    dataset_name = "train_test_short.json"
+    max_nb_exemples = 4
 
     device = get_available_device()
     checkpoint_path = (
@@ -108,7 +113,7 @@ if __name__ == '__main__':
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
         / "datasets"
-        / "test_processed.json"
+        / dataset_name
     )
     dataset = PantaDataset(
         jsons_path=[str(json_path)],
@@ -118,7 +123,7 @@ if __name__ == '__main__':
     collate = TextToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset_simple,
-        batch_size=4,
+        batch_size=2,
         shuffle=False,
         collate_fn=collate,
     )
