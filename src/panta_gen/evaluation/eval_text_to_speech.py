@@ -49,7 +49,6 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
         all_semantic_tokens.extend(output["audio"]["audio"])
         all_text.extend(ground_truth["text"])
         all_path_audio_ground_truth.extend(ground_truth["speech"])
-    print(all_text)
     all_text_dict = {f"{i}.wav": text for i, text in enumerate(all_text)}
     processor.decode_audio(
         global_tokens=all_global_tokens,
@@ -75,7 +74,7 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "first_training_step_70000"
+    checkpoint_name = "first_training_step_50000"
     dataset_name = "train_test_short.json"
     max_nb_exemples = 4
 

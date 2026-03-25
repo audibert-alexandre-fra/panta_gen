@@ -587,24 +587,25 @@ class PantaMultiModal(PreTrainedModel):
                 output_hidden_states=True,
                 max_new_tokens=max_length_text,
                 eos_token_id=processor.eos_token_id_text,
+                num_beams=3  
             )
             sequences = text_output.sequences
             # get the number of padded tokens
             last_token = sequences[:, -1:].clone()
-            with torch.no_grad():
-                last_hidden_states = self.text_model(
-                    input_ids=last_token,
-                    past_key_values=text_output.past_key_values,
-                    use_cache=True,
-                    output_hidden_states=True,
-                    return_dict=True,
-                    cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
-                ).hidden_states
-            last_hidden_concat = torch.stack(last_hidden_states)
-            hidden_states_generated_text = text_output.hidden_states
-            first_concat = [torch.stack(c) for c in hidden_states_generated_text]
-            hidden_without_last = torch.cat(first_concat, dim=-2)
-            hidden_states_text = torch.cat([hidden_without_last, last_hidden_concat], dim=-2)
+            # with torch.no_grad():
+            #     last_hidden_states = self.text_model(
+            #         input_ids=last_token,
+            #         past_key_values=text_output.past_key_values[::],
+            #         use_cache=True,
+            #         output_hidden_states=True,
+            #         return_dict=True,
+            #         cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
+            #     ).hidden_states
+            # last_hidden_concat = torch.stack(last_hidden_states)
+            # hidden_states_generated_text = text_output.hidden_states
+            # first_concat = [torch.stack(c) for c in hidden_states_generated_text]
+            # hidden_without_last = torch.cat(first_concat, dim=-2)
+            # hidden_states_text = torch.cat([hidden_without_last, last_hidden_concat], dim=-2)
         else:
             hidden_states_text = self.text_model(
                 input_ids=input_ids,

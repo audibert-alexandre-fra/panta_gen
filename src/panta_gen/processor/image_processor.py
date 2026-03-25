@@ -74,12 +74,6 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
     return filename
 
 
-import pathlib
-import zipfile
-
-import pathlib
-import zipfile
-
 def preprocess_path(images, path_to_picto, zip_obj=None):
     """Load images from folder or zip, assuming the name exists in the zip."""
         # Cas zip
@@ -119,7 +113,6 @@ SPECIAL_TOKENS_AUDIO = [
     SpecialTokenAudio(id=2, label="text", description=" Token Text"),
     SpecialTokenAudio(id=3, label="eos", description="end of sentence"),
 ]
-
 
 
 class ImagePreprocessorPanta(PixtralImageProcessor):

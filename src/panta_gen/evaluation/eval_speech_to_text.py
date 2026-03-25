@@ -52,6 +52,7 @@ def eval_speech_to_text(
         all_ground_truth.extend(
             ground_truth["text"],
         )
+        print(ground_truth["speech"])
         print(f"Generated: {all_generated[-1]}, ground truth: {all_ground_truth[-1]}")
     return evaluate_text_generation(ground_true=all_ground_truth, generated=all_generated)
 
