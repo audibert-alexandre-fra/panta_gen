@@ -1,6 +1,7 @@
 import json
 from logging import config
 from pathlib import Path
+from pickle import FALSE
 import tempfile
 
 import torch
@@ -111,7 +112,7 @@ def test_inference_picto(model):
     )
     for (data, ground_truth) in dataloader:
         global_tokens = torch.ones((2, 32)) * 100
-        output = model.generate(**data, processor=processor, global_tokens=global_tokens)
+        output = model.generate(**data, processor=processor, global_tokens=global_tokens, output_picto=False, output_speech=False)
         print("============ PICTO INPUT ============")
         print(output)
         break
@@ -152,7 +153,7 @@ def test_inference_audio(model):
     model.type(torch.float32)
     for (data, ground_truth) in dataloader:
         global_tokens = torch.ones((2, 32)) * 100
-        output = model.generate(**data, processor=processor, global_tokens=global_tokens)
+        output = model.generate(**data, processor=processor, global_tokens=global_tokens, output_picto=False, output_speech=False)
         print("============ AUDIO INPUT ============")
         print(output)
         break

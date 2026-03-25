@@ -110,7 +110,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         # Pre-tokenize
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[ "[IMG]"* len(single_input["pictos_path"]) + single_input["text"] + eos for single_input in batch],
+            text=[ "[IMG]"* len(single_input["pictos_path"])*processor.nb_tokens_per_picto + single_input["text"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
             padding=True

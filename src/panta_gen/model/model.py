@@ -40,7 +40,8 @@ def build_config_model(config: dict, processor) -> dict:
         vocab_size_audio=processor.vocab_size_audio,
         vocab_size_picto=processor.vocab_size_picto,
         pad_token_id_audio=processor.pad_token_id_audio,
-        pad_token_id_picto=processor.pad_token_id_picto
+        pad_token_id_picto=processor.pad_token_id_picto,
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
     )
     return config_model
 
@@ -99,7 +100,8 @@ def build_config(
         text_token_id_picto: int=12,
         pad_token_id_audio: int=0,
         pad_token_id_picto: int=0,
-        pad_token_id: int = 11
+        pad_token_id: int = 11,
+        nb_tokens_per_picto: int = 4
         ) -> Ministral3Config:
     """ Build config file for our modèle
 
@@ -152,6 +154,7 @@ def build_config(
     setattr(config, "pad_token_id_audio", pad_token_id_audio)
     setattr(config, "pad_token_id_picto", pad_token_id_picto)
     setattr(config, "pad_token_id", pad_token_id)
+    setattr(config, "nb_tokens_per_picto", nb_tokens_per_picto)
     return config
 
 @dataclass
@@ -602,10 +605,11 @@ class PantaMultiModal(PreTrainedModel):
             #         cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
             #     ).hidden_states
             # last_hidden_concat = torch.stack(last_hidden_states)
-            # hidden_states_generated_text = text_output.hidden_states
-            # first_concat = [torch.stack(c) for c in hidden_states_generated_text]
-            # hidden_without_last = torch.cat(first_concat, dim=-2)
+            hidden_states_generated_text = text_output.hidden_states
+            first_concat = [torch.stack(c) for c in hidden_states_generated_text]
+            hidden_without_last = torch.cat(first_concat, dim=-2)
             # hidden_states_text = torch.cat([hidden_without_last, last_hidden_concat], dim=-2)
+            hidden_states_text = hidden_without_last
         else:
             hidden_states_text = self.text_model(
                 input_ids=input_ids,

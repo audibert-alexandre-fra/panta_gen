@@ -21,6 +21,8 @@ class PantaProcessor(ProcessorMixin):
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-3B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
             compress_audio_ration: int = 2, #TODO changer le nom
+            nb_tokens_per_picto: int = 4
+
         ) -> None:
         """ Constructor for panta processor
 
@@ -54,6 +56,7 @@ class PantaProcessor(ProcessorMixin):
                 raise ValueError(f"Unknown speech model {speech_model_str}")
         # Call constructor
         self.compress_audio_ration = compress_audio_ration
+        self.nb_tokens_per_picto = nb_tokens_per_picto
         super().__init__(tokenizer=tokenizer, image_processor=image_processor, feature_extractor=feature_extractor, audio_tokenizer=audio_tokenizer)
     
     def decode_picto(self,

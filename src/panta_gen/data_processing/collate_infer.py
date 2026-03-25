@@ -64,7 +64,10 @@ class PictoToaAllInfer:
         # In Mistral Model we need to add special token. Remove it if not needed
         # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
         batch_enc = self.processor(
-            text=[ "[IMG]"* len(single_input["pictos_path"]) + self.processor.tokenizer.bos_token for single_input in batch],
+            text=[
+                "[IMG]"* len(single_input["pictos_path"])*self.processor.nb_tokens_per_picto + self.processor.tokenizer.bos_token
+                for single_input in batch
+            ],
             images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
             return_tensors="pt",
             truncation=True,

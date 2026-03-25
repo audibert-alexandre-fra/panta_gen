@@ -13,17 +13,18 @@ from typing import Optional
 class AttentionPoolSimple(nn.Module):
     """ Able to pool all image tokens with simple attention layer, to 
     have global image features."""
-    def __init__(self, hidden_dim: int) -> None:
+    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int) -> None:
         """ Intialize the attention pooling module"""
         super().__init__()
         # Vector of attention for pooling
-        self.attn: nn.Linear = nn.Linear(hidden_dim, 1, bias=False)
+        self.hidden = hidden_dim
+        self.attn: nn.Linear = nn.Linear(hidden_dim, nb_tokens_per_picto, bias=False)
 
     def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D)
-        scores = self.attn(x)          # (B, num_tokens, 1)
-        weights = torch.softmax(scores, dim=1)  # softmax sur les tokens
-        pooled = (weights * x).sum(dim=1)       # weighted sum sur dim tokens
-        return pooled
+        scores = self.attn(x)          # (B, num_tokens, 4)
+        weights = torch.softmax(scores, dim=1).transpose(1, 2)  # softmax sur les tokens (B, num_tokens, 4)
+        pooled = (weights @ x)
+        return pooled.reshape(-1, self.hidden)
 
                            
 class WhisperTimeDownsamplerGLU(nn.Module):
@@ -129,7 +130,11 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         # Explicite tied
         #self.lm_head.weight = self.language_model.embed_tokens.weight
         # Pooling layer for image features
-        self.pooling_image: AttentionPoolSimple =  AttentionPoolSimple(config.text_config.hidden_size)
+        self.pooling_image: AttentionPoolSimple =  AttentionPoolSimple(
+            hidden_dim=config.text_config.hidden_size,
+            nb_tokens_per_picto=config.nb_tokens_per_picto
+        )
+        self.nb_tokens_per_picto = config.nb_tokens_per_picto
         # Post init to initialize weights of new modules
         self.post_init()
         # Initilise the audio encoder and its associated adapter

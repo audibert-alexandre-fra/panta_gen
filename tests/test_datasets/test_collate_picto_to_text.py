@@ -105,11 +105,12 @@ def test_manual():
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     ground_trues = [
-        '<s>[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG]Bonjour, comment allez-vous?</s>',
-        '<pad><pad><pad><s>[IMG][IMG][IMG][IMG][IMG][IMG]Ceci est un exemple de texte.</s>'
-    ]
+        '<s>[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG]Bonjour, comment allez-vous?</s>',
+        '<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG]Ceci est un exemple de texte.</s>'
+                    ]
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))
+        print(outputs)
         assert outputs == ground_trues
 
 
@@ -134,14 +135,21 @@ def test_labels():
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,  48227,  47010,   1044,   7739, 102026,  21938,   1063,
-              2],
+           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,   -100,   -100,   -100,  48227,  47010,   1044,   7739,
+         102026,  21938,   1063,      2],
         [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   1067,  22830,   1709,   1457,  18624,   1311,  40790,   1046,
-              2]])
+           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+           -100,   -100,   -100,   -100,   1067,  22830,   1709,   1457,  18624,
+           1311,  40790,   1046,      2]])
     for batch in dataloader:
+        print(batch["labels"])
         assert torch.all(torch.eq(batch["labels"], labels))
 
 
 if __name__ == "__main__":
-    test_length()
+    test_manual()
