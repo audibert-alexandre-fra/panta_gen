@@ -651,43 +651,40 @@ class PantaMultiModal(PreTrainedModel):
             )
             output_dict["picto"] = picto_output.sequences
         if output_speech:
-            if global_tokens is None:
-                warnings.warn("Output speech is set to True but no global tokens are provided, the speech generation is impossible")
-            else:
-                hidden_state_text_audio_from_decoding = hidden_states_text[self.config.nb_start_layer_audio_decoder -1]
-                position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
-                nb_tokens = (position_not_pad_tokens).sum(dim=1)
-                nb_tokens_max = torch.max(nb_tokens)
-                attention_mask_text = (torch.arange(nb_tokens_max, device=sequences.device).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
-                hidden_state_text = torch.zeros(
-                    (sequences.shape[0],
-                    nb_tokens_max,
-                    hidden_state_text_audio_from_decoding.shape[-1]),
-                ).to(sequences.device)
-                hidden_state_text[attention_mask_text.bool()] = hidden_state_text_audio_from_decoding[position_not_pad_tokens.bool()]
-                inputs_ids = processor.audio_tokenizer.preprocess_audio_infer(
-                    attention_mask_text=attention_mask_text,
-                    global_tokens=global_tokens
-                ).to(device=sequences.device).long()
-                attention_mask = (inputs_ids != processor.audio_tokenizer.special_token.PAD).long()
-                audio_output = self.decoder_audio.generate(
-                    input_ids=inputs_ids,
-                    attention_mask=attention_mask,
-                    hidden_states_text=hidden_state_text,
-                    attention_mask_text=attention_mask_text,
-                    use_cache=True,    
-                    return_dict_in_generate=True,
-                    output_scores=True,
-                    output_attentions=True,
-                    output_hidden_states=True,
-                    max_new_tokens=max_length_audio,
-                    eos_token_id=processor.eos_token_id_audio,
-                    pad_token_id=processor.pad_token_id_audio,
-                    do_sample=True,
-                    temperature=0.7,
-                    top_k=50,
-                )
-                output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
+            hidden_state_text_audio_from_decoding = hidden_states_text[self.config.nb_start_layer_audio_decoder -1]
+            position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
+            nb_tokens = (position_not_pad_tokens).sum(dim=1)
+            nb_tokens_max = torch.max(nb_tokens)
+            attention_mask_text = (torch.arange(nb_tokens_max, device=sequences.device).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
+            hidden_state_text = torch.zeros(
+                (sequences.shape[0],
+                nb_tokens_max,
+                hidden_state_text_audio_from_decoding.shape[-1]),
+            ).to(sequences.device)
+            hidden_state_text[attention_mask_text.bool()] = hidden_state_text_audio_from_decoding[position_not_pad_tokens.bool()]
+            inputs_ids = processor.audio_tokenizer.preprocess_audio_infer(
+                attention_mask_text=attention_mask_text,
+                global_tokens=global_tokens
+            ).to(device=sequences.device).long()
+            attention_mask = (inputs_ids != processor.audio_tokenizer.special_token.PAD).long()
+            audio_output = self.decoder_audio.generate(
+                input_ids=inputs_ids,
+                attention_mask=attention_mask,
+                hidden_states_text=hidden_state_text,
+                attention_mask_text=attention_mask_text,
+                use_cache=True,    
+                return_dict_in_generate=True,
+                output_scores=True,
+                output_attentions=True,
+                output_hidden_states=True,
+                max_new_tokens=max_length_audio,
+                eos_token_id=processor.eos_token_id_audio,
+                pad_token_id=processor.pad_token_id_audio,
+                do_sample=True,
+                temperature=0.7,
+                top_k=20,
+            )
+            output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         return output_dict
         
 
