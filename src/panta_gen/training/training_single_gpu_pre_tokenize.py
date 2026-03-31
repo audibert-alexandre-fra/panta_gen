@@ -27,14 +27,15 @@ logging.basicConfig(
 def trainer(config: dict) -> None:
     # Set seed
     set_seed(config["training"]["seed"])
-    current_path = Path(".").resolve().parent
+    current_path = Path(__file__).resolve().parent.parent
     device = get_available_device()
     display_string_log(f" Device use: {device}")
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
     )
     display_string_log("Create dataset")
     dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)
@@ -93,7 +94,7 @@ def trainer(config: dict) -> None:
                 for optimizer in optimizers[task]:
                     optimizer.zero_grad() # set the gradient optimizer to zeros
                 batch = {k: v.to(device) for k, v in batch.items()}
-                for sub_batch in build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.config):
+                for sub_batch in build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.config, nb_tokens_per_picto=processor.nb_tokens_per_picto):
                     if bfloat16_training:
                         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
                             output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
@@ -138,6 +139,6 @@ def trainer(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_training_pre_tokenize.yaml"))
+    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_picto2text.yaml"))
     display_gpu_info()
     trainer(config=config)

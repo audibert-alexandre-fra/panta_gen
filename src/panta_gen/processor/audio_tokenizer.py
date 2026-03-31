@@ -232,7 +232,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         )
         return inputs_ids
 
-    def preprocess_audio_infer(self, attention_mask_text: Tensor, global_tokens: Tensor) -> Tensor:
+    def preprocess_audio_infer(self, attention_mask_text: Tensor, global_tokens: Tensor | None) -> Tensor:
         batch_size = attention_mask_text.size(0) # Get the batch size
         size_text = attention_mask_text.sum(-1) # Text the number of real text token for each sample in the batch
         sequences = []
@@ -243,21 +243,31 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                 self.special_token.TEXT,
                 dtype=torch.long,
             ) # Conditionning with text tokens
-            speaker_tokens = global_tokens[i].squeeze() # Conditionning with the speaker tokens 
+            if global_tokens is not None:
+                speaker_tokens = global_tokens[i].squeeze() # Conditionning with the speaker tokens 
             # Build template
-            seq = torch.cat(
-                [
-                    torch.tensor([self.special_token.BOS_TEXT]),
-                    text_tokens,
-                    torch.tensor([self.special_token.EOS_TEXT]),
+                seq = torch.cat(
+                    [
+                        torch.tensor([self.special_token.BOS_TEXT]),
+                        text_tokens,
+                        torch.tensor([self.special_token.EOS_TEXT]),
 
-                    torch.tensor([self.special_token.BOS_AC]),
-                    speaker_tokens.detach().cpu(),
-                    torch.tensor([self.special_token.EOS_AC]),
+                        torch.tensor([self.special_token.BOS_AC]),
+                        speaker_tokens.detach().cpu(),
+                        torch.tensor([self.special_token.EOS_AC]),
 
-                    torch.tensor([self.special_token.BOS_SEM]),
-                ]
-            )
+                        torch.tensor([self.special_token.BOS_SEM]),
+                    ]
+                )
+            else:
+                seq = torch.cat(
+                    [
+                        torch.tensor([self.special_token.BOS_TEXT]),
+                        text_tokens,
+                        torch.tensor([self.special_token.EOS_TEXT]),
+                        torch.tensor([self.special_token.BOS_SEM]),
+                    ]
+                )
             sequences.append(seq)
         ### Padding left
         inputs_ids = pad_sequence(

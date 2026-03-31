@@ -204,6 +204,8 @@ def test_text_labels_masking(dataloader):
         dataloader_tar
     ],
 )
+
+
 def test_only_acoustic_tokens_are_learned(dataloader):
     dataloader = dataloader()
     config = read_config(

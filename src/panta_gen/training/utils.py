@@ -259,7 +259,7 @@ class CosineSchedulerWithInternalState(CosineLRScheduler):
 
 
 
-def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: AvailableTasks, config) -> PantaDataset:
+def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: AvailableTasks, config, nb_tokens_per_picto: int) -> PantaDataset:
     if not (Modalities.PICTO in task.value.inputs):
         return [
             {k: v[index_accumulation * sub_batch_size:(index_accumulation + 1) * sub_batch_size]
@@ -280,7 +280,7 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
             # Nombre de pictos dans ce sous-batch
             nb_picto = (
                 batch["input_ids"][start:end] == id_img
-            ).sum().item()
+            ).sum().item() // nb_tokens_per_picto
 
             sub_batch = {}
 

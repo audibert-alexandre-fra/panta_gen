@@ -34,18 +34,19 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
         data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
         global_tokens, semantic_tokens = processor.encode_audio(ground_truth["speech"])
         global_tokens = torch.stack(global_tokens)
-        global_tokens = torch.tensor([2387, 3125, 1666, 3633,  481,   81, 3117, 1687, 3509, 1151, 3651, 3910,
-         817, 3396, 3260,  465, 2239, 2993, 3956, 2622, 1444,  188, 3837, 3142,
-        1860,  789, 3760,  538,  730,  460,  437, 3685], dtype=torch.int32).repeat(2, 1)
+        # global_tokens = torch.tensor([2387, 3125, 1666, 3633,  481,   81, 3117, 1687, 3509, 1151, 3651, 3910,
+        #  817, 3396, 3260,  465, 2239, 2993, 3956, 2622, 1444,  188, 3837, 3142,
+        # 1860,  789, 3760,  538,  730,  460,  437, 3685], dtype=torch.int32).repeat(2, 1).to(device)
         output = model.generate(
             **data,
             processor=processor,
             output_picto=False,
             output_speech=True,
-            global_tokens=global_tokens.to(device),#torch.stack(global_tokens).to(device),
+            global_tokens=None,#global_tokens.to(device),#torch.stack(global_tokens).to(device),
             max_length_audio=1_000
         )
         all_global_tokens.extend(global_tokens)
+        print(output)
         all_semantic_tokens.extend(output["audio"]["audio"])
         all_text.extend(ground_truth["text"])
         all_path_audio_ground_truth.extend(ground_truth["speech"])
@@ -63,7 +64,7 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
     for i, audio_path in enumerate(all_path_audio_ground_truth):
         audio_array = audio_preprocess(audio_path, sample_rate_expected=processor.audio_tokenizer.sampling_rate)
         sf.write(repository+f"/{i}.wav", audio_array, samplerate=processor.audio_tokenizer.sampling_rate)
-    
+    print(all_text_dict)
     return eval_audio_generation(
         ground_true_folder_path=repository,
         generated_true_folder_path="audio",
@@ -74,7 +75,7 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "first_training_step_50000"
+    checkpoint_name = "speech_only_step_10000"
     dataset_name = "train_test_short.json"
     max_nb_exemples = 4
 

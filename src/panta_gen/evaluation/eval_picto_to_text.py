@@ -94,7 +94,7 @@ def eval_picto_to_text(
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "first_training_step_70000"
+    checkpoint_name = "picto2tex_one_rep_step_25000"
     dataset_name = "llmpicto-commonvoice-v2.json"
     max_nb_exemples = 100
 
@@ -120,7 +120,8 @@ if __name__ == '__main__':
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
     ) # Panta processor
 
     model = build_model(

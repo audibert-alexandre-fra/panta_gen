@@ -196,7 +196,7 @@
   "multimodal_projector_bias": false,
   "nb_start_layer_audio_decoder": -6,
   "nb_start_layer_picto_decoder": -4,
-  "nb_tokens_per_picto": 4,
+  "nb_tokens_per_picto": 1,
   "pad_token_id": 11,
   "pad_token_id_audio": 1,
   "pad_token_id_picto": 1,
