@@ -183,12 +183,13 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
 
         self.min_index_to_predict = self.semantic_offset # We note predict accoustic and special tokens
 
-    def process_input(self, attention_mask_text: Tensor, audio_paths: list[str]) -> dict[InputModel, Tensor]:
+    def process_input(self, attention_mask_text: Tensor, audio_paths: list[str], global_tokens_conditioning: Tensor | None = None) -> dict[InputModel, Tensor]:
         """ Method used to process the input
 
         Args:
             attention_mask_text (Tensor): Important to know the number of real text token to add
             audio_paths (list[str]): paths to the audios
+            global_tokens_conditioning (Tensor | None): Global tokens for conditioning
 
         Returns:
             dict[str, Tensor]: Dictionnary containing good inputs for the model
@@ -204,7 +205,10 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
                 self.special_token.TEXT,
                 dtype=torch.long,
             ) # Conditionning with text tokens
-            speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens 
+            if global_tokens_conditioning is None:
+                speaker_tokens = global_tokens[i].squeeze() + self.speaker_offset # Conditionning with the speaker tokens
+            else:
+                speaker_tokens = global_tokens_conditioning.squeeze() + self.speaker_offset # Conditionning with the speaker tokens
             semantic_tokens_current = semantic_tokens[i] + self.semantic_offset # Semantic tokens with offset
             # Build template
             seq = torch.cat(

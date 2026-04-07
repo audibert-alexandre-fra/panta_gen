@@ -16,10 +16,9 @@ datasets:
   datasets:
     picto2text:
       importance: 2
-      task: picto2text
+      task: text2speech
       paths:
-      - "picto-arasaac-random_processed.json"
-      - "llmpicto-commonvoice-v2_processed.json" 
+        - test_tar_processed.json
 
     
 

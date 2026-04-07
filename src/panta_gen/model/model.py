@@ -590,7 +590,6 @@ class PantaMultiModal(PreTrainedModel):
                 output_hidden_states=True,
                 max_new_tokens=max_length_text,
                 eos_token_id=processor.eos_token_id_text,
-                num_beams=3  
             )
             sequences = text_output.sequences
             # get the number of padded tokens
@@ -682,7 +681,7 @@ class PantaMultiModal(PreTrainedModel):
                 pad_token_id=processor.pad_token_id_audio,
                 do_sample=True,
                 temperature=0.7,
-                top_k=20,
+                top_k=50,
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         return output_dict

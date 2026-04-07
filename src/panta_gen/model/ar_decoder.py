@@ -32,6 +32,7 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
             self.model.layers[index_model].load_state_dict(
                 pretrained_model.language_model.layers[index_model_ref].state_dict()
             )
+
     def get_placeholder_mask_text(
         self, input_ids: torch.LongTensor, inputs_embeds: torch.FloatTensor, text_features: torch.FloatTensor
     ) -> torch.BoolTensor:

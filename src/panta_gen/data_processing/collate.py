@@ -193,3 +193,56 @@ class TextToSpeechCollate(PantaCollate):
         batch_enc["task"] = batch[0]["task"]
         return batch_enc
 
+
+
+class TextToSpeechCollateFT(PantaCollate):
+    def __init__(self, processor: PantaProcessor, audio_token: torch.Tensor) -> None:
+        super().__init__()
+        self.processor: PantaProcessor = processor
+        self.audio_token: torch.Tensor = audio_token
+
+
+    @override
+    def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
+        """ 
+        """
+        # For text as input we only need to add the eos which is missing in base mistral tokenizer
+        eos = self.processor.tokenizer.eos_token
+        batch_enc = self.processor(
+            text=[single_input["text"] + eos for single_input in batch],
+            return_tensors="pt",
+            truncation=True,
+            padding=True
+        )
+        
+        # We use our audio tokenizer to process the speech input for our decoder
+        tokens = self.processor.audio_tokenizer.process_input(
+            attention_mask_text=batch_enc["attention_mask"],
+            audio_paths=[single_input["speech_path"] for single_input in batch],
+            global_tokens_conditioning=self.audio_token
+        )
+        # Truncate to the maximum length
+        tokens = tokens[:, :self.processor.model_max_length]
+        # In our model everything is left padding (or at least should be) the only token for attention is pad
+        batch_enc["attention_mask_audio"] = (tokens != self.processor.pad_token_id_audio).long()
+        batch_enc["input_ids_speech"] = tokens
+        
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = {}
+        labels["labels"] = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        labels["labels"][
+            (labels["labels"] == self.processor.tokenizer.pad_token_id) |
+            (labels["labels"] == self.processor.tokenizer.bos_token_id)
+        ] = -100
+    
+        #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
+        # and tokens for accoustic representation
+        labels_speech = torch.clone(tokens)
+        labels_speech[
+            (labels_speech < self.processor.audio_tokenizer.min_index_to_predict) &
+            (labels_speech != self.processor.audio_tokenizer.special_token.EOS_SEM)
+        ] = -100
+        labels["labels_speech"] = labels_speech
+        batch_enc.update(labels)
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc

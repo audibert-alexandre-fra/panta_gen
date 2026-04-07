@@ -3,6 +3,7 @@ import os
 from typing import get_args
 import warnings
 import numpy as np
+from panta_gen.data_processing.collate import TextToSpeechCollateFT
 import torch
 import random
 from timm.scheduler.cosine_lr import CosineLRScheduler
@@ -37,8 +38,6 @@ def get_available_device() -> None:
 def display_string_log(string: str) -> str:
     """ Useless function to make the general display more readable"""
     return logging.info(f"==== {string} ====")
-
-
 
 
 def build_dataloader(
@@ -77,7 +76,7 @@ def build_dataloader(
         sampler=sampler_train,
         batch_size=config["training"]["batch_size"],
         collate_fn=collate_fn, # Use panta collate here,
-        num_workers=4,
+        num_workers=0,
     )
     sampler_val = GlobalTaskDistributedSampler(
         datasets=dataset_val,
@@ -92,7 +91,7 @@ def build_dataloader(
         sampler=sampler_val,
         batch_size=config["training"]["batch_size_val"],
         collate_fn=collate_fn,
-        num_workers=4
+        num_workers=0
     )
     return dataloader_train, dataloader_val, sampler_train
 
@@ -341,3 +340,63 @@ def display_learning_rate(dict_optimizers: dict[str, list[torch.optim.Optimizer]
         for index, optimizer in enumerate(dict_optimizers[task]):
             output_dict[task.value.name + "_"+ "lr"+ "_" + str(index)] = optimizer.param_groups[0]["lr"]
     return output_dict
+
+
+
+
+def build_dataloader_ft_speech(
+        dataset_training: UnifiedPantaDataset,
+        dataset_val: UnifiedPantaDataset,
+        processor: PantaProcessor,
+        config: dict,
+        rank: int,
+        world_size: int,
+        audio_token: torch.Tensor
+    ) -> tuple[DataLoader, DataLoader]:
+    """
+    Docstring for build_dataloader
+    
+    :param dataset_training: Description
+    :type dataset_training: UnifiedPantaDataset
+    :param dataset_val: Description
+    :type dataset_val: UnifiedPantaDataset
+    :param processor: Description
+    :type processor: PantaProcessor
+    :param config: Description
+    :type config: dict
+    :return: Description
+    :return: torch.tensor
+    :rtype: tuple[DataLoader, DataLoader]
+    """
+    collate_fn = TextToSpeechCollateFT(processor=processor, audio_token=audio_token)
+    sampler_train = GlobalTaskDistributedSampler(
+        datasets=dataset_training, # Dataset Training
+        batch_size=config["training"]["batch_size"], 
+        rank=rank,
+        world_size=world_size,
+        shuffle=True, # Shuffle should be true here
+        apply_upsampling=config["training"]["apply_upsampling"] # if false, the sampling ratio is proportional to the dataset size
+    )
+    dataloader_train = torch.utils.data.DataLoader(
+        dataset_training,
+        sampler=sampler_train,
+        batch_size=config["training"]["batch_size"],
+        collate_fn=collate_fn, # Use panta collate here,
+        num_workers=0,
+    )
+    sampler_val = GlobalTaskDistributedSampler(
+        datasets=dataset_val,
+        batch_size=config["training"]["batch_size_val"],
+        rank=0, # rank should be 0 any way we will doing small evaluation
+        world_size=1, # to process all the data
+        shuffle=False,  # No shuffle to have consistent evaluation
+        apply_upsampling=False # Should be false here
+    )
+    dataloader_val = torch.utils.data.DataLoader(
+        dataset_val,
+        sampler=sampler_val,
+        batch_size=config["training"]["batch_size_val"],
+        collate_fn=collate_fn,
+        num_workers=0
+    )
+    return dataloader_train, dataloader_val, sampler_train

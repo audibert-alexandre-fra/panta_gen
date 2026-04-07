@@ -14,6 +14,6 @@ processor = PantaProcessor(
     compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
 )
 
-path_data = "text_to_speech_tar"
+path_data = "all_data_audio_processed"
 name_dataset = "test_tar"
 process_json(json_path=Path(path_data).name + ".json", processor=processor, name_json=Path(name_dataset).name + "_processed")

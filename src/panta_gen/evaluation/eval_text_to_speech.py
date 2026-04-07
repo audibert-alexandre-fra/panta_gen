@@ -34,15 +34,16 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
         data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
         global_tokens, semantic_tokens = processor.encode_audio(ground_truth["speech"])
         global_tokens = torch.stack(global_tokens)
-        # global_tokens = torch.tensor([2387, 3125, 1666, 3633,  481,   81, 3117, 1687, 3509, 1151, 3651, 3910,
-        #  817, 3396, 3260,  465, 2239, 2993, 3956, 2622, 1444,  188, 3837, 3142,
-        # 1860,  789, 3760,  538,  730,  460,  437, 3685], dtype=torch.int32).repeat(2, 1).to(device)
+        # global_tokens = torch.tensor([3891, 3653, 1194, 2951,  724, 3216, 2121, 1353, 2173, 2666, 1101, 3138,
+        #  950, 3397, 3261, 1466, 2311,  250,  204, 3137, 2717, 1997,  226,  871,
+        # 1374, 1831, 3570, 1686, 3916, 1676, 3808, 3454], dtype=torch.int32).repeat(2, 1).to(device)
+        
         output = model.generate(
             **data,
             processor=processor,
             output_picto=False,
             output_speech=True,
-            global_tokens=None,#global_tokens.to(device),#torch.stack(global_tokens).to(device),
+            global_tokens=global_tokens.to(device),#global_tokens.to(device),#torch.stack(global_tokens).to(device),
             max_length_audio=1_000
         )
         all_global_tokens.extend(global_tokens)
@@ -75,8 +76,8 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "speech_only_step_10000"
-    dataset_name = "train_test_short.json"
+    checkpoint_name = "best_checkpoints"
+    dataset_name = "all_data_audio_processed.json"
     max_nb_exemples = 4
 
     device = get_available_device()
@@ -119,7 +120,7 @@ if __name__ == '__main__':
         jsons_path=[str(json_path)],
         task=AvailableTasks.TEXT2SPEECH,
     )
-    dataset_simple = dataset.split_dataset(nb_samples_val=max_nb_exemples)
+    dataset_simple = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=True)
     collate = TextToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset_simple,

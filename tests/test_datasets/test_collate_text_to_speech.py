@@ -238,4 +238,4 @@ def test_only_acoustic_tokens_are_learned(dataloader):
 
 if __name__ == "__main__":
     #dataloader = test_collate_text_to_speech()
-    test_collate_text_to_speech_structure()
+    test_collate_text_to_speech_structure(dataloader=dataloader_standard)

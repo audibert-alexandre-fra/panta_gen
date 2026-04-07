@@ -276,7 +276,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 input_ids, inputs_embeds=inputs_embeds, image_features=image_features
             )
             # Replace the image token embeddings by the image features
-            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, image_features)
+            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, image_features.to(inputs_embeds.dtype))
 
         # Replace the audio token embeddings by the audio features
         if input_features is not None:

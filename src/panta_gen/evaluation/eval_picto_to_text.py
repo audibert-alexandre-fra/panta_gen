@@ -94,7 +94,7 @@ def eval_picto_to_text(
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "picto2tex_one_rep_step_25000"
+    checkpoint_name = "picto2tex_one_rep_step_40000"
     dataset_name = "llmpicto-commonvoice-v2.json"
     max_nb_exemples = 100
 
