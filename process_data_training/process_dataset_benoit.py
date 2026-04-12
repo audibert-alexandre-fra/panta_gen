@@ -8,7 +8,9 @@ from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
 
+
 #logging.basicConfig(level=logging.DEBUG)
+THRESHOLD_SCORE = 0.6
 
 config = read_config(Path(__file__).resolve().parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
 processor = PantaProcessor(
@@ -27,7 +29,7 @@ def process_picto(picto):
     else:
         raise ValueError(f"Unknown picto type: {type(picto)}")
 
-name_dataset = "benoitfavre/llmpicto-commonvoice-v2"
+name_dataset = "benoitfavre/cosmo-1M-fr-picto_nllb"
 dataset = load_dataset(name_dataset)
 train_dataset = dataset["train"]
 
@@ -38,8 +40,10 @@ for index, sample in enumerate(train_dataset):
         single_dict = {}
         single_dict["text"] = sample["text"]
         single_dict["pictos_path"] = [process_picto(picto)for picto in sample['pictos'] if picto != ""]
-        all_outputs.append(single_dict)
-        all_picto.extend(single_dict["pictos_path"])
+        score = sample.get("score", None)
+        if score is not None and score > THRESHOLD_SCORE:
+            all_outputs.append(single_dict)
+            all_picto.extend(single_dict["pictos_path"])
     except Exception as e:
         print(e)
 print(len(set(all_picto)))

@@ -63,12 +63,12 @@ def dataloader():
     return dataloader
 
 
-
-
-def test_forward_picto_to_text(dataloader, model):
+def test_forward_text_to_picto(dataloader, model):
     for batch in dataloader:
         model(**batch)
 
 
 if __name__ == "__main__":
-    test_forward_picto_to_text(dataloader=dataloader())
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
+    test_forward_text_to_picto(model=model, dataloader=dataloader())

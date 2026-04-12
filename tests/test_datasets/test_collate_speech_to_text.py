@@ -147,4 +147,4 @@ def test_manual(dataloader):
 
 
 if __name__ == "__main__":
-    test_collate_speech_to_text_simple(dataloader_tar)
+    test_collate_text_is_the_same(dataloader_standard)

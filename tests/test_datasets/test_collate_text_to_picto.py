@@ -110,8 +110,8 @@ def test_manual():
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
-    ground_trues = [['text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'bos', '10133.png', '10135.png', '10138.png', '10139.png', '10140.png', '10141.png', '10142.png', '10143.png', '10144.png', '10145.png', 'eos'],
-                    ['pad', 'pad', 'pad', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'bos', '10133.png', '10135.png', '10138.png', '10139.png', '10140.png', '10141.png', 'eos']]
+    ground_trues = [['text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'bos', '10133.png', '10135.png', '10138.png', '10139.png', '10140.png', '10141.png', '10142.png', '10143.png', '10144.png', '10145.png', 'eos'],
+                    ['pad', 'pad', 'pad', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'bos', '10133.png', '10135.png', '10138.png', '10139.png', '10140.png', '10141.png', 'eos']]
     for batch in dataloader:
         for ground_true, processed in zip(ground_trues, processor.decode_picto(batch["input_ids_picto"], remove_special_token=False)):
             assert processed == ground_true, f"The picto is not the same process {processed} ground_true {ground_true}"
@@ -165,9 +165,9 @@ def test_labels():
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
-    labels_picto = torch.tensor([[-100, -100, -100, -100, -100, -100, -100, -100, -100, -100, 3620, 3621,
+    labels_picto = torch.tensor([[ -100, -100, -100, -100, -100, -100, -100, -100, -100, 3620, 3621,
          3623, 3624, 3625, 3626, 3627, 3628, 3629, 3630,    3],
-        [-100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100,
+        [ -100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100,
          -100, -100, 3620, 3621, 3623, 3624, 3625, 3626,    3]])
     labels = torch.tensor([[  -100,   -100,  48227,  47010,   1044,   7739, 102026,  21938,   1063,
               2],
@@ -175,7 +175,7 @@ def test_labels():
               2]])
 
     for batch in dataloader:
-        print(batch["labels_picto"], batch["labels"] )
+        print(batch["labels_picto"], labels_picto )
         assert torch.all(torch.eq(batch["labels_picto"], labels_picto))
         assert torch.all(torch.eq(batch["labels"], labels))
 

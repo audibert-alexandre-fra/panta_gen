@@ -23,7 +23,7 @@ def test_process_audios(audios):
 def test_process_audios_with_mask(audios):
     tokenizer = BiCodecPantaTokenizer(device="cpu")
     attention_mask_text = torch.ones((2, 5), dtype=torch.int64)
-    inputs_ids = tokenizer.process_input(attention_mask_text=attention_mask_text, audio_paths=audios)
+    inputs_ids = tokenizer.process_input(nb_text_token=attention_mask_text.sum(dim=1), audio_paths=audios)
     return inputs_ids
 
 def test_decode_audio(audios):

@@ -1,0 +1,47 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-3B-Instruct-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2048
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+
+
+training:
+  seed: 50
+  batch_size: 32
+  gradient_accumulation_steps: 8
+  batch_size_val: 2
+  model_text: "mistralai/Ministral-3-3B-Instruct-2512"
+  audio_encoder:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  experiment_name: "test_speech_only"
+  run_name: "test_speech_only"
+  training_type: "adapter_decoder"
+  learning_rate: 0.0005
+  learning_rate_adapter: 0.0005
+  learning_rate_decoder: 0.00005
+  nb_steps: 50000
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 1000
+  gradient_clip: 1.0
+  min_learning_rate: 0.0000001
+  init_model:
+    from_scratch: false
+    path: null
+  steps_evaluate_model: 2000
+  apply_upsampling: true
+  steps_save_model: 2000
+  log_training_steps: false
+
+
+  

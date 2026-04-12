@@ -161,5 +161,5 @@ def test_inference_audio(model):
 if __name__ == "__main__":
     path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
-    test_inference_audio(model)
+    test_inference_text_only(model)
 

@@ -33,12 +33,6 @@ class TextToPictoCollate(PantaCollate):
             truncation=True,
             padding=True
         )
-        # Encode picto and add special tokens text to have in picto decoding [TEXT][TEXT][PICTO_ID]
-        picto_output_encoding = processor.encode_picto(
-            images=[single_input["pictos_path"] for single_input in batch],
-            add_special_text_token=batch_enc['attention_mask'].sum(dim=1).tolist()
-        )
-        batch_enc.update(picto_output_encoding)
 
         # Add labels and labes pictos
         labels = {}
@@ -47,6 +41,12 @@ class TextToPictoCollate(PantaCollate):
             (labels["labels"] == processor.tokenizer.pad_token_id) |
             (labels["labels"] == processor.tokenizer.bos_token_id)
         ] = -100
+        # Encode picto and add special tokens text to have in picto decoding [TEXT][TEXT][PICTO_ID]
+        picto_output_encoding = processor.encode_picto(
+            images=[single_input["pictos_path"] for single_input in batch],
+            add_special_text_token=(labels["labels"] != -100).sum(dim=1).tolist()
+        )
+        batch_enc.update(picto_output_encoding)
         labels_pictos = torch.clone(batch_enc["input_ids_picto"])
         labels_pictos[
             (labels_pictos == processor.image_processor.pad_token_id) |
@@ -80,6 +80,7 @@ class PictoToTextCollate(PantaCollate):
             images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
             return_tensors="pt",
             truncation=True,
+            max_length=processor.model_max_length,
             padding=True
         )
         labels = torch.clone(batch_enc["input_ids"])
@@ -123,7 +124,8 @@ class SpeechToTextCollate(PantaCollate):
                   for single_input, attention_mask_audio in zip(batch, audio_process['attention_mask'])],
             return_tensors="pt",
             truncation=True,
-            padding=True
+            padding=True,
+            max_length=processor.model_max_length,
         )
         # Compute labels. In this case BOS / PAD / AUDIO special token should be ignored for the training of the model
         labels = torch.clone(batch_enc["input_ids"])
@@ -161,10 +163,17 @@ class TextToSpeechCollate(PantaCollate):
             truncation=True,
             padding=True
         )
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = {}
+        labels["labels"] = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        labels["labels"][
+            (labels["labels"] == processor.tokenizer.pad_token_id) |
+            (labels["labels"] == processor.tokenizer.bos_token_id)
+        ] = -100
         
         # We use our audio tokenizer to process the speech input for our decoder
         tokens = processor.audio_tokenizer.process_input(
-            attention_mask_text=batch_enc["attention_mask"],
+            nb_text_token=(labels["labels"] != -100).sum(dim=1), # Text the number of real text token for each sample in the batch
             audio_paths=[single_input["speech_path"] for single_input in batch]
         )
         # Truncate to the maximum length
@@ -173,13 +182,6 @@ class TextToSpeechCollate(PantaCollate):
         batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
         batch_enc["input_ids_speech"] = tokens
         
-        # Compute labels for text we only need to remove pad and bos tokens.
-        labels = {}
-        labels["labels"] = torch.clone(batch_enc["input_ids"]) # Nothing to change here
-        labels["labels"][
-            (labels["labels"] == processor.tokenizer.pad_token_id) |
-            (labels["labels"] == processor.tokenizer.bos_token_id)
-        ] = -100
     
         #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
         # and tokens for accoustic representation
@@ -244,5 +246,253 @@ class TextToSpeechCollateFT(PantaCollate):
         ] = -100
         labels["labels_speech"] = labels_speech
         batch_enc.update(labels)
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc
+
+
+class PictoToTextInstructCollate(PantaCollate):
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ The collate take picto and merge it with text for the input of the model.
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        # In Mistral Model we need to add special token. Remove it if not needed
+        # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
+        batch_enc = processor(
+            text=[
+                processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text":"Peux tu me traduire cette suite de pictogramme ?"},
+                                 {"type": "pictos", "pictos_path": single_input["pictos_path"]}
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": single_input["text"]},
+                             ]
+                            }
+                        ]
+
+                    )[0]
+                for single_input in batch
+            ],
+            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            return_tensors="pt",
+            truncation=True,
+            max_length=processor.model_max_length,
+            padding=True
+        )
+        labels = torch.clone(batch_enc["input_ids"])
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+        batch_enc["labels"] = labels
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc
+
+
+class SpeechToTextInstructCollate(PantaCollate):
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ The collate take picto and merge it with text for the input of the model.
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        # In Mistral Model we need to add special token. Remove it if not needed
+        # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
+        all_text = []
+        all_audio_features = []
+        for single_input in batch:
+            text, audio_feature =processor.apply_chat_template(
+                    inputs = [
+                        {"role": "user", 
+                            "content": [
+                                {"type": "text", "text":"Peux tu me transcrire cet audio ?"},
+                                {"type": "audio", "speech_path": single_input["speech_path"]}
+                        ]
+                        },
+                        {"role": "assistant", 
+                            "content": [
+                                {"type": "text", "text": single_input["text"]},
+                            ]
+                        }
+                    ]
+                )
+            all_text.append(text)
+            all_audio_features.append(audio_feature)
+        # merge input input features for the audio and mask
+        dict_audio_features = {}
+        dict_audio_features['input_features'] = torch.cat([audio_feature[0]['input_features'] for audio_feature in all_audio_features], dim=0)
+        dict_audio_features['attention_mask_audio_encoder'] = torch.cat([audio_feature[0]['attention_mask'] for audio_feature in all_audio_features], dim=0)
+        batch_enc = processor(
+            text=all_text,
+            return_tensors="pt",
+            truncation=True,
+            max_length=processor.model_max_length,
+            padding=True
+        )
+        labels = torch.clone(batch_enc["input_ids"])
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+        batch_enc["labels"] = labels
+        batch_enc["task"] = batch[0]["task"]
+        batch_enc.update(dict_audio_features)
+        return batch_enc
+
+
+
+class TextToSpeechInstructCollate(PantaCollate):
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ Take text as input and output speech
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Output should contain, text input, text mask for the llm and / audio input / audio mask for the audio decoder. Label for text and audio.
+        """
+        # For text as input we only need to add the eos which is missing in base mistral tokenizer
+        batch_enc = processor(
+            text=[
+                processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": f"Peux tu copier cette phrase" + single_input["text"]},
+
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": single_input["text"]},
+                             ]
+                            }
+                        ]
+
+                    )[0]
+                for single_input in batch
+            ],
+            max_length=processor.model_max_length,
+            return_tensors="pt",
+            truncation=True,
+            padding=True
+        )
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+
+        # We use our audio tokenizer to process the speech input for our decoder need to build te
+        tokens = processor.audio_tokenizer.process_input(
+            nb_text_token=(labels != -100).int().sum(dim=1),
+            audio_paths=[single_input["speech_path"] for single_input in batch]
+        )
+        # Truncate to the maximum length
+        tokens = tokens[:, :processor.model_max_length]
+        # In our model everything is left padding (or at least should be) the only token for attention is pad
+        batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
+        batch_enc["input_ids_speech"] = tokens
+        
+        #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
+        # and tokens for accoustic representation
+        labels_speech = torch.clone(tokens)
+        labels_speech[
+            (labels_speech < processor.audio_tokenizer.min_index_to_predict) &
+            (labels_speech != processor.audio_tokenizer.special_token.EOS_SEM)
+        ] = -100
+        batch_enc["labels_speech"] = labels_speech
+        batch_enc["labels"] = labels
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc
+
+
+
+class TextToPictoInstructCollate(PantaCollate):
+    """ Collate for text as input and picto as output
+    """
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ Build Batch for the model
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples to be merged
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        # In Mistral Model we need to add special token. Remove it if not needed
+        batch_enc = processor(
+            text=[
+                processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": f"Peux tu copier cette phrase" + single_input["text"]},
+
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": single_input["text"]},
+                             ]
+                            }
+                        ]
+
+                    )[0]
+                for single_input in batch
+            ],
+            max_length=processor.model_max_length,
+            return_tensors="pt",
+            truncation=True,
+            padding=True
+        )
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+        # Encode picto and add special tokens text to have in picto decoding [TEXT][TEXT][PICTO_ID]
+        picto_output_encoding = processor.encode_picto(
+            images=[single_input["pictos_path"] for single_input in batch],
+            add_special_text_token=(labels != -100).int().sum(dim=1).tolist()
+        )
+        batch_enc.update(picto_output_encoding)
+
+        # Add labels and labes pictos
+        labels_pictos = torch.clone(batch_enc["input_ids_picto"])
+        labels_pictos[
+            (labels_pictos == processor.image_processor.pad_token_id) |
+            (labels_pictos == processor.image_processor.text_token_id) |
+            (labels_pictos == processor.image_processor.bos_token_id)
+        ] = -100
+        # Ignore padding and text tokens
+        batch_enc["labels_picto"] = labels_pictos
+        batch_enc["labels"] = labels
         batch_enc["task"] = batch[0]["task"]
         return batch_enc

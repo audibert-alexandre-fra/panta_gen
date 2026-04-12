@@ -1,15 +1,16 @@
 """ Folder processing json path"""
 import logging
 import os
+from torch import ne
 from tqdm import tqdm
 
-from panta_gen.data_processing.utils import audio_meta_data, read_json, save_json
+from panta_gen.data_processing.utils import audio_meta_data, nettoyer_texte, read_json, save_json
 from panta_gen.processor.base_processor import PantaProcessor
 
 
-NB_MIN_WORDS = 3
-NB_MIN_PICTO = 2
-MIN_DURATION_SPEECH = 5
+NB_MIN_WORDS = 2
+NB_MIN_PICTO = 1
+MIN_DURATION_SPEECH = 3
 
 
 def process_text(text: str) -> bool:
@@ -23,8 +24,14 @@ def process_text(text: str) -> bool:
     return True
 
 
-def process_picto(picto: list[str], processor: PantaProcessor) -> bool:
+def process_picto(picto: list[str], processor: PantaProcessor, text: str | None) -> bool:
     """Process picto and check if it is valid"""
+    if text is not None:
+        if len(nettoyer_texte(text)) > len(picto) * 2.5:
+            print(len(picto), len(nettoyer_texte(text)))
+            print(nettoyer_texte(text))
+            print(f"Text is too long compared to picto, text: {text}, picto: {picto}")
+            return False
     if isinstance(picto, list):
         if len(picto) == 0:
             logging.debug(f"Empty picto {picto}")
@@ -80,7 +87,7 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
                     valide = False
                     continue
             elif key == "pictos_path":
-                if not process_picto(single_data[key], processor=processor):
+                if not process_picto(single_data[key], processor=processor, text=single_data.get("text", None)):
                     valide = False
                     continue
             else:

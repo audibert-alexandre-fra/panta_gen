@@ -68,6 +68,8 @@ def test_compare_initiale_backbone_model(model):
     )
 
     model_reference.eval()
+    model_reference.to(dtype=torch.float32)
+    model.to(dtype=torch.float32)
     # build a sentence
     with torch.no_grad():
         outputs_reference = model_reference(
@@ -75,7 +77,7 @@ def test_compare_initiale_backbone_model(model):
             attention_mask=attention_mask,
             output_hidden_states=True,
         )
-    assert torch.allclose(outputs.hidden_states[0][:, :3, :3].flatten(), outputs_reference.hidden_states[0][:, :3, :3].flatten(), atol=1e-6), "The initial hidden states are not the same as the reference model"
+    assert torch.allclose(outputs.hidden_states[0][:, :3, :3].flatten().to(dtype=torch.float32), outputs_reference.hidden_states[0][:, :3, :3].flatten().to(dtype=torch.float32), atol=1e-6), "The initial hidden states are not the same as the reference model"
 
 
 
@@ -99,4 +101,6 @@ def last_two_layers_should_be_the_same(model):
 
 
 if __name__ == "__main__":
-    test_save_load_model()
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
+    test_compare_initiale_backbone_model(model)

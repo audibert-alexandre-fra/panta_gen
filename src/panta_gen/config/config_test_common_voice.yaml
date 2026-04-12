@@ -15,7 +15,7 @@ model:
 
 training:
   seed: 50
-  batch_size: 64
+  batch_size: 32
   gradient_accumulation_steps: 8
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
@@ -27,8 +27,8 @@ training:
   training_type: "adapter_decoder"
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
-  learning_rate_decoder: 0.00002
-  nb_steps: 20000
+  learning_rate_decoder: 0.00005
+  nb_steps: 50000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
@@ -44,7 +44,7 @@ training:
   log_training_steps: false
 
 datasets:
-  nb_samples_val: 100
+  nb_samples_val: 30
   datasets:
     text2speech:
       importance: 2

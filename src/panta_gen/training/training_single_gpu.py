@@ -34,7 +34,8 @@ def trainer(config: dict) -> None:
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
     )
     display_string_log("Create dataset")
     dataset_training, dataset_val = build_dataset(config_datasets=config["datasets"], current_path=current_path)
@@ -45,14 +46,16 @@ def trainer(config: dict) -> None:
         processor=processor,
         config=config,
         rank=0,
-        world_size=1
+        world_size=1,
+        instruct=config["training"]["instruct_tuning"]
     )
     display_string_log(f"Modality info {dataset_training.modality_ratio()}")
     display_string_log(f"Build config Model")
     config_model = build_config_model(config=config, processor=processor)
     display_string_log("Build Model")
-    path_to_load = str(current_path/ "model" / "test_panta_multimodal")
+    path_to_load = str(current_path/ "model" / config["training"]["training_load_init"])
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
+    display_string_log(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}")
     if not config["training"]["init_model"]["from_scratch"]:
         display_string_log(f"Load model with pre-trained weigths from original model")
         model.init_from_pretrained(
@@ -61,15 +64,18 @@ def trainer(config: dict) -> None:
         )
     else:
         display_string_log("Initialize model from scratch")
+    display_string_log(f"Model dtype after building {model.dtype}")
     if config["training"]["init_model"]["path"] is not None:
         display_string_log(f"Load model with pre-trained weigths from {config['training']['init_model']['path']}")
         model.load_model(name=config["training"]["init_model"]["path"])
     else:
         display_string_log("Not use our previous checkpoints")
+    display_string_log(f"Model dtype after loading {model.dtype}")
     display_string_log(" Logging model info")
     model.log_nb_param_model()
     bfloat16_training = torch.cuda.is_bf16_supported()
     model.to(device=device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
+    display_string_log(f"Model is on {device} and with dtype {model.dtype}")
     display_string_log(f"Build optimizers and schedulers")
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.manage_grad(training_type=config["training"]["training_type"])
@@ -132,6 +138,6 @@ def trainer(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_test_common_voice.yaml"))
+    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_picto_instruct.yaml"))
     display_gpu_info()
     trainer(config=config)

@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any, Callable, Literal, NamedTuple, TypeAlias
 from torch.utils.data import Dataset
 from panta_gen.data_processing.base_collate import PantaCollate
-from panta_gen.data_processing.collate import PictoToTextCollate, TextToPictoCollate, SpeechToTextCollate, TextToSpeechCollate
+from panta_gen.data_processing.collate import PictoToTextCollate, PictoToTextInstructCollate, SpeechToTextInstructCollate, TextToPictoCollate, SpeechToTextCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate
 
 
 # Base types for inputs modalities in the json
@@ -51,14 +51,15 @@ class Tasks:
     inputs: tuple[Modalities, ...]
     outputs: tuple[Modalities, ...]
     collate: PantaCollate = field(default=lambda *args, **kwargs: None)
+    collate_instruct: PantaCollate = field(default=lambda *args, **kwargs: None)
 
 
 class AvailableTasks(Enum):
     """Available task definitions."""
-    TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate)
-    SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT,), collate=SpeechToTextCollate)
-    TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,), collate=TextToPictoCollate)
-    PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate)
+    TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate, collate_instruct=TextToSpeechInstructCollate)
+    SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT,), collate=SpeechToTextCollate, collate_instruct=SpeechToTextInstructCollate)
+    TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT,), outputs=(Modalities.PICTO,), collate=TextToPictoCollate, collate_instruct=TextToPictoInstructCollate)
+    PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO,), outputs=(Modalities.TEXT,), collate=PictoToTextCollate, collate_instruct=PictoToTextInstructCollate)
 
 
 # Global dictionnary to map TaskName with AvailableTasks

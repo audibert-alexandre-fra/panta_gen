@@ -183,23 +183,22 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
 
         self.min_index_to_predict = self.semantic_offset # We note predict accoustic and special tokens
 
-    def process_input(self, attention_mask_text: Tensor, audio_paths: list[str], global_tokens_conditioning: Tensor | None = None) -> dict[InputModel, Tensor]:
+    def process_input(self, nb_text_token: Tensor, audio_paths: list[str], global_tokens_conditioning: Tensor | None = None) -> dict[InputModel, Tensor]:
         """ Method used to process the input
 
         Args:
-            attention_mask_text (Tensor): Important to know the number of real text token to add
+            nb_text_token (Tensor): Important to know the number of real text token to add
             audio_paths (list[str]): paths to the audios
             global_tokens_conditioning (Tensor | None): Global tokens for conditioning
 
         Returns:
             dict[str, Tensor]: Dictionnary containing good inputs for the model
         """
-        batch_size = len(attention_mask_text) # Get the batch size
-        size_text = attention_mask_text.sum(-1) # Text the number of real text token for each sample in the batch
+        size_text = nb_text_token # Text the number of real text token for each sample in the batch
         global_tokens, semantic_tokens, attention_mask = self.encode(audio_paths) # Encode the audios
         sequences = []
         # Build all sequence for the batch
-        for i in range(batch_size):
+        for i in range(len(nb_text_token)):
             text_tokens = torch.full(
                 (size_text[i],),
                 self.special_token.TEXT,
@@ -236,12 +235,11 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         )
         return inputs_ids
 
-    def preprocess_audio_infer(self, attention_mask_text: Tensor, global_tokens: Tensor | None) -> Tensor:
-        batch_size = attention_mask_text.size(0) # Get the batch size
-        size_text = attention_mask_text.sum(-1) # Text the number of real text token for each sample in the batch
+    def preprocess_audio_infer(self, nb_text_token: Tensor, global_tokens: Tensor | None) -> Tensor:
+        size_text = nb_text_token
         sequences = []
         # Build all sequence for the batch
-        for i in range(batch_size):
+        for i in range(len(nb_text_token)):
             text_tokens = torch.full(
                 (size_text[i],),
                 self.special_token.TEXT,

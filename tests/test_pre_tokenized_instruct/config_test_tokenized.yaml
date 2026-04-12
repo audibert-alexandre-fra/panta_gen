@@ -1,0 +1,40 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-3B-Instruct-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2048
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+
+
+datasets:
+  datasets:
+    text2speech:
+      importance: 1
+      task: text2speech
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    speech2text:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    text2speech:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+      
+
+  

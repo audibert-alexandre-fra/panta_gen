@@ -64,7 +64,6 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         input_ids: LongTensor | None = None,
         attention_mask: LongTensor | None = None,
         hidden_states_text: FloatTensor | None = None,
-        attention_mask_text: LongTensor | None = None,
         labels: LongTensor | None = None,
         output_attentions : bool | None = None,
         output_hidden_states: bool | None = None,
@@ -84,14 +83,12 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         # Get the input embeddings layer
         inputs_embeds = self.get_input_embeddings()(input_ids)
         if hidden_states_text is not None:
-            #hidden_states_text = hidden_states_text[self.nb_start_layer - 1] # min 1
-            hidden_states_text_extracted = hidden_states_text[attention_mask_text.bool()]
             inputs_embeds = inputs_embeds.to(
-                dtype=hidden_states_text_extracted.dtype,
-                device=hidden_states_text_extracted.device
+                dtype=hidden_states_text.dtype,
+                device=hidden_states_text.device
             )
-            special_text_mask = self.get_placeholder_mask_text(input_ids, inputs_embeds, hidden_states_text_extracted)
-            inputs_embeds = inputs_embeds.masked_scatter(special_text_mask, hidden_states_text_extracted)
+            special_text_mask = self.get_placeholder_mask_text(input_ids, inputs_embeds, hidden_states_text)
+            inputs_embeds = inputs_embeds.masked_scatter(special_text_mask, hidden_states_text)
 
         # Forward pass through the model
         outputs = self.model(
@@ -129,7 +126,6 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         past_key_values=None,
         inputs_embeds=None,
         hidden_states_text=None,
-        attention_mask_text=None,
         attention_mask=None,
         cache_position=None,
         logits_to_keep=None,
@@ -150,5 +146,4 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         if cache_position[0] == 0:
             # If we're in cached decoding stage, hidden states text should be None if it is not the first step
             model_inputs["hidden_states_text"] = hidden_states_text
-            model_inputs["attention_mask_text"] = attention_mask_text
         return model_inputs

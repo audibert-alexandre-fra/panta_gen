@@ -8,7 +8,7 @@ import torch
 import random
 from timm.scheduler.cosine_lr import CosineLRScheduler
 from panta_gen.data_processing import sampler
-from panta_gen.data_processing.base_collate import GroupedPantaCollate
+from panta_gen.data_processing.base_collate import GroupedPantaCollate, GroupedPantaCollateInstruct
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
 from panta_gen.data_processing.collate_tokenize import CollateTrainingTokenize
 from panta_gen.data_processing.dataset import PantaDataset, ParquetPantaDataset, UnifiedPantaDataset
@@ -46,7 +46,8 @@ def build_dataloader(
         processor: PantaProcessor,
         config: dict,
         rank: int,
-        world_size: int
+        world_size: int,
+        instruct: bool,
     ) -> tuple[DataLoader, DataLoader]:
     """
     Docstring for build_dataloader
@@ -62,7 +63,10 @@ def build_dataloader(
     :return: Description
     :rtype: tuple[DataLoader, DataLoader]
     """
-    collate_fn = GroupedPantaCollate(processor)
+    if not instruct:
+        collate_fn = GroupedPantaCollate(processor)
+    else:
+        collate_fn = GroupedPantaCollateInstruct(processor)
     sampler_train = GlobalTaskDistributedSampler(
         datasets=dataset_training, # Dataset Training
         batch_size=config["training"]["batch_size"], 
@@ -94,7 +98,6 @@ def build_dataloader(
         num_workers=0
     )
     return dataloader_train, dataloader_val, sampler_train
-
 
 def build_dataloader_pre_tokenize(
         dataset_training: UnifiedPantaDataset,
@@ -259,6 +262,7 @@ class CosineSchedulerWithInternalState(CosineLRScheduler):
 
 
 def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: AvailableTasks, config, nb_tokens_per_picto: int) -> PantaDataset:
+
     if not (Modalities.PICTO in task.value.inputs):
         return [
             {k: v[index_accumulation * sub_batch_size:(index_accumulation + 1) * sub_batch_size]

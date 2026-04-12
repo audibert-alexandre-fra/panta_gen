@@ -194,3 +194,30 @@ def audio_meta_data(
     }
     return meta_data
 
+
+
+import nltk
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
+import string
+
+# à exécuter une seule fois
+nltk.download('punkt')
+nltk.download('stopwords')
+
+def nettoyer_texte(texte, langue="french"):
+    # Tokenisation
+    tokens = word_tokenize(texte, language=langue)
+    
+    # Stop words
+    stop_words = set(stopwords.words(langue))
+    
+    # Nettoyage
+    mots_propres = [
+        mot.lower()
+        for mot in tokens
+        if mot.lower() not in stop_words
+        and mot not in string.punctuation
+    ]
+    
+    return mots_propres

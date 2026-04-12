@@ -149,7 +149,7 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
             for single_input in batch
         ]
         # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
-        audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=16000)
+        audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=sampling_rate)
         # In Mistral Model we need to add special token. Remove it if not needed
         # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
         eos = processor.tokenizer.eos_token

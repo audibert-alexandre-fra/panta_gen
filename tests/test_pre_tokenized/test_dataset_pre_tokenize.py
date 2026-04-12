@@ -241,4 +241,4 @@ def test_build_tar_no_tar():
         print(batch)
 
 if __name__ == '__main__':
-    test_build_tar_no_tar()
+    test_build_compare_pre_tokenize_tar(AvailableTasks.TEXT2SPEECH)

@@ -6,6 +6,7 @@ from logging import config
 import math
 from pathlib import Path
 from typing import Any, Iterator, Literal, TypeAlias
+from regex import F
 from torch import nn
 import torch
 from transformers import AutoConfig, Ministral3Config, Mistral3Config, Mistral3ForConditionalGeneration, MistralConfig, PixtralVisionConfig, PreTrainedModel, WhisperConfig
@@ -122,10 +123,12 @@ def build_config(
         Any: MistralConfig
     """
     # Horrible things: Load the model to catch the config.
+    
     model = Mistral3ForConditionalGeneration.from_pretrained(
         name_text_model,
         device_map="auto",
     )
+    print(model.dtype, "======")
     config = model.config
     del model
     # Add config picto decoder
@@ -157,6 +160,7 @@ def build_config(
     setattr(config, "nb_tokens_per_picto", nb_tokens_per_picto)
     return config
 
+
 @dataclass
 class PantaMultiModalOutput:
     nb_tasks: int
@@ -178,7 +182,7 @@ class PantaMultiModalOutput:
         return sum(value for value in self.to_dict().values()) / len(self.to_dict())
     
     def compute_loss(self, task: AvailableTasks, training_type: Training_type) -> float:
-        if training_type == "adapter_decoder":
+        if training_type == "adapter_decoder" or training_type == "encoder_decoder":
             if task == AvailableTasks.PICTO2TEXT or task == AvailableTasks.SPEECH2TEXT:
                 return self.compute_avg_loss()
             elif task == AvailableTasks.TEXT2SPEECH:
@@ -368,7 +372,7 @@ class PantaMultiModal(PreTrainedModel):
         elif training_type == "encoder_decoder":
             # Audio encoder input
             optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
-                self.get_parameter_audio_encoder(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_audio_encoder(), lr=learning_rate_adapter, weight_decay=weight_decay
             )
             scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
                 optimizer_encoder_audio, 
@@ -379,7 +383,7 @@ class PantaMultiModal(PreTrainedModel):
 
             # Vision encoder input
             optimizer_encoder_vision = optimizer_constructor(name_optimizer)(
-                self.get_parameter_vision_encoder(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_vision_encoder(), lr=learning_rate_adapter, weight_decay=weight_decay
             )
             scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
                 optimizer_encoder_vision, 
@@ -388,9 +392,9 @@ class PantaMultiModal(PreTrainedModel):
                 warmup_t=nb_warmup_steps
             )
 
-            # Decoder Audio Outputs
+            # DECODER AUDIO output
             optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                self.get_parameter_decoder_audio(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_decoder_audio(), lr=learning_rate_decoder, weight_decay=weight_decay
             )
             scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_audio, 
@@ -399,9 +403,9 @@ class PantaMultiModal(PreTrainedModel):
                 warmup_t=nb_warmup_steps
             )
 
-            # Decoder Picto Outputs
+            # DECODER PICTO output
             optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                self.get_parameter_decoder_vision(), lr=lr, weight_decay=weight_decay
+                self.get_parameter_decoder_vision(), lr=learning_rate_decoder, weight_decay=weight_decay
             )
             scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                 optimizers_decoders_vision, 
@@ -494,22 +498,30 @@ class PantaMultiModal(PreTrainedModel):
             )
         output_multimodal: PantaMultiModalOutput = PantaMultiModalOutput(nb_tasks=1, text_loss=text_output.loss)
         if input_ids_speech is not None:
+            # Extract the hidden space of the text model for audio decoder
+            # Exctract layer:
+            hidden_text_for_audio_decoder = text_output.hidden_states[self.config.nb_start_layer_audio_decoder - 1]
+            # If we have labels for text, we want to extract only generated tokens which have labels different from -100
+            if labels is not None:
+                hidden_text_for_audio_decoder = hidden_text_for_audio_decoder[labels != -100]
             output_speech: Mistral3CausalLMOutputWithPast = self.decoder_audio(
                 input_ids=input_ids_speech,
                 attention_mask=attention_mask_audio,
-                hidden_states_text=text_output.hidden_states[self.config.nb_start_layer_audio_decoder - 1],
-                attention_mask_text=attention_mask,
+                hidden_states_text=hidden_text_for_audio_decoder,
                 labels=labels_speech,
                 **kwargs
             )
             output_multimodal.audio_loss = output_speech.loss
             output_multimodal.nb_tasks += 1
         if input_ids_picto is not None:
+            hidden_text_for_picto_decoder = text_output.hidden_states[self.config.nb_start_layer_picto_decoder - 1]
+            # If we have labels for text, we want to extract only generated tokens which have labels different from -100
+            if labels is not None:
+                hidden_text_for_picto_decoder = hidden_text_for_picto_decoder[labels != -100]
             output_picto: Mistral3CausalLMOutputWithPast  = self.decoder_picto(
                 input_ids=input_ids_picto,
                 attention_mask=attention_mask_picto,
-                hidden_states_text=text_output.hidden_states[self.config.nb_start_layer_picto_decoder - 1],
-                attention_mask_text=attention_mask,
+                hidden_states_text=hidden_text_for_picto_decoder,
                 labels=labels_picto,
                 **kwargs
             )
@@ -553,6 +565,26 @@ class PantaMultiModal(PreTrainedModel):
             self.text_model.pooling_image.requires_grad_(True)
             # Picto decoder 1
             self.decoder_picto.requires_grad_(True)
+
+        elif training_type == 'encoder_decoder':
+            # Text 1
+            self.text_model.language_model.requires_grad_(False)
+
+            # Audio encoder 2
+            self.text_model.audio_adapter.requires_grad_(False)
+            self.text_model.audio_encoder.requires_grad_(True)
+
+            # Audio decoder 1
+            self.decoder_audio.requires_grad_(True)
+
+            # Picto encoder 2
+            self.text_model.vision_tower.requires_grad_(True)
+            self.text_model.multi_modal_projector.requires_grad_(False)
+            self.text_model.pooling_image.requires_grad_(False)
+
+            # Picto decoder 1
+            self.decoder_picto.requires_grad_(True)
+
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
         
@@ -615,30 +647,29 @@ class PantaMultiModal(PreTrainedModel):
                 attention_mask=attention_mask,
             ).hidden_states
             sequences = input_ids
+            labels = torch.clone(input_ids)
+            labels[
+                (labels == processor.tokenizer.pad_token_id) |
+                (labels == processor.tokenizer.bos_token_id)
+            ] = -100
         output_dict["text"] = sequences
         if output_picto:
-            hidden_state_text_picto_from_decoding = hidden_states_text[self.config.nb_start_layer_picto_decoder -1]
-            position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
-            nb_tokens = (position_not_pad_tokens).sum(dim=1)
-            nb_tokens_max = torch.max(nb_tokens)
-            # build audio and picto mask_tokens
+            position_text_to_extract = (labels != -100) # Position to extract hidden.
+            hidden_state_text_picto_from_decoding = hidden_states_text[self.config.nb_start_layer_picto_decoder -1]  # Extract hidden pos
+            hidden_state_text_extracted = hidden_state_text_picto_from_decoding[position_text_to_extract] # Extract only relevant token
+            # Build attention mask
+            nb_tokens = (position_text_to_extract).sum(dim=1) # Number of tokens to generate for each sample in the batch
+            nb_tokens_max = torch.max(nb_tokens) # OK
             attention_mask_text = (torch.arange(nb_tokens_max, device=sequences.device).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
-            # hidden states init aléa
-            hidden_state_text = torch.ones(
-                (sequences.shape[0],
-                nb_tokens_max,
-                hidden_state_text_picto_from_decoding.shape[-1]),
-            ).to(sequences.device) * processor.pad_token_id_picto
-            hidden_state_text[attention_mask_text.bool()] = hidden_state_text_picto_from_decoding[position_not_pad_tokens.bool()]
             input_ids = (attention_mask_text * self.config.text_token_id_picto)
+            input_ids[input_ids != self.config.text_token_id_picto] = processor.pad_token_id_picto
             token_bos = torch.tensor([processor.image_processor.bos_token_id], device=sequences.device).repeat(sequences.shape[0]).reshape(-1, 1)
             input_ids = torch.cat((input_ids, token_bos), dim=1)
             attention_mask = torch.cat((attention_mask_text, torch.ones_like(token_bos, device=sequences.device)), dim=1)
             picto_output = self.decoder_picto.generate(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
-                hidden_states_text=hidden_state_text,
-                attention_mask_text=attention_mask_text,
+                hidden_states_text=hidden_state_text_extracted,
                 use_cache=True,    
                 return_dict_in_generate=True,
                 output_scores=True,
@@ -646,31 +677,30 @@ class PantaMultiModal(PreTrainedModel):
                 output_hidden_states=True,
                 max_new_tokens=max_length_picto,
                 eos_token_id=processor.eos_token_id_picto,
-                pad_token_id=processor.pad_token_id_picto
+                pad_token_id=processor.pad_token_id_picto,
             )
             output_dict["picto"] = picto_output.sequences
         if output_speech:
+            position_text_to_extract = (labels != -100) 
             hidden_state_text_audio_from_decoding = hidden_states_text[self.config.nb_start_layer_audio_decoder -1]
-            position_not_pad_tokens = (sequences != self.config.pad_token_id).int().long().to(sequences.device)
-            nb_tokens = (position_not_pad_tokens).sum(dim=1)
-            nb_tokens_max = torch.max(nb_tokens)
+            hidden_state_text_extracted = hidden_state_text_audio_from_decoding[position_text_to_extract]
+
+            # Build attention mask
+            nb_tokens = (position_text_to_extract).sum(dim=1) # Number of tokens to generate for each sample in the batch
+            nb_tokens_max = torch.max(nb_tokens) # OK
             attention_mask_text = (torch.arange(nb_tokens_max, device=sequences.device).unsqueeze(0) >= (nb_tokens_max - nb_tokens).unsqueeze(1)).long().to(sequences.device)
-            hidden_state_text = torch.zeros(
-                (sequences.shape[0],
-                nb_tokens_max,
-                hidden_state_text_audio_from_decoding.shape[-1]),
-            ).to(sequences.device)
-            hidden_state_text[attention_mask_text.bool()] = hidden_state_text_audio_from_decoding[position_not_pad_tokens.bool()]
+            
+            # Build audio input with our custom function
             inputs_ids = processor.audio_tokenizer.preprocess_audio_infer(
-                attention_mask_text=attention_mask_text,
+                nb_text_token=position_text_to_extract.sum(dim=1),
                 global_tokens=global_tokens
             ).to(device=sequences.device).long()
+            # Should be good
             attention_mask = (inputs_ids != processor.audio_tokenizer.special_token.PAD).long()
             audio_output = self.decoder_audio.generate(
                 input_ids=inputs_ids,
                 attention_mask=attention_mask,
-                hidden_states_text=hidden_state_text,
-                attention_mask_text=attention_mask_text,
+                hidden_states_text=hidden_state_text_extracted,
                 use_cache=True,    
                 return_dict_in_generate=True,
                 output_scores=True,

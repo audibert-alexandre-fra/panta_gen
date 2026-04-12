@@ -40,6 +40,7 @@ def test_compare_initiale_backbone_audio(dataloader, model):
     name_model = "openai/whisper-large-v3"
     audio_projector_ref = AutoModelForSpeechSeq2Seq.from_pretrained(name_model)
     audio_projector_ref = audio_projector_ref.model.encoder
+    audio_projector_ref.to(dtype=torch.float32)
     audio_projector_ref.eval()
 
     config = read_config(
@@ -65,4 +66,6 @@ def test_compare_initiale_backbone_audio(dataloader, model):
 
 
 if __name__ == "__main__":
-    test_compare_initiale_backbone_audio(dataloader=dataloader())
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
+    test_compare_initiale_backbone_audio(dataloader=dataloader(), model=model)

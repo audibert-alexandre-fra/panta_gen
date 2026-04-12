@@ -1,4 +1,5 @@
 """ Base class for Panata Processor"""
+import math
 import os
 from pathlib import Path
 from typing import Literal
@@ -8,6 +9,7 @@ from transformers import AutoProcessor, WhisperFeatureExtractor
 from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
+from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
 from torch import nn
 from transformers import DacModel
@@ -18,7 +20,7 @@ class PantaProcessor(ProcessorMixin):
             self,
             audio_tokenizer: DacModel = None,
             model_max_length: int = 2048,
-            text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512"]="mistralai/Ministral-3-3B-Base-2512",
+            text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512", "mistralai/Ministral-3-3B-Instruct-2512"]="mistralai/Ministral-3-3B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
             compress_audio_ration: int = 2, #TODO changer le nom
             nb_tokens_per_picto: int = 4
@@ -190,3 +192,53 @@ class PantaProcessor(ProcessorMixin):
     def remove_accoutic_token_from_sequence(self, sequence: list[int]) -> list[int]:
         """ Remove the acoustic token from the sequence """
         return self.audio_tokenizer.remove_ac_section(sequence)
+
+    def apply_chat_template(self, inputs: list[dict]) -> str:
+        """ Apply chat template to the inputs
+        
+        Args:
+            inputs (list[dict]): List of dict with keys "role" and "content"
+
+        Returns:
+            str: Formatted string with chat template
+        """
+        formatted_inputs = ""
+        audio_outputs = []
+        
+        for input in inputs:
+            role = input["role"]
+            content = input["content"]
+            single_audio_output = {}
+            ### Sanity check ###
+            audio_count = sum(1 for cp in content if cp["type"] == "audio")
+            pictos_count = sum(1 for cp in content if cp["type"] == "pictos")
+            if audio_count > 1:
+                raise ValueError("Only one audio per message is supported")
+            if pictos_count > 1:
+                raise ValueError("Only one pictos list per message is supported")
+            if role not in ["user", "assistant"]:
+                raise ValueError(f"Unknown role {role}")
+            ###
+            if role == "user":
+                formatted_inputs += "[INST]"
+            for content_part in content:
+                if content_part["type"] == "text":
+                    formatted_inputs += content_part["text"]
+                elif content_part["type"] == "pictos":
+                    formatted_inputs += "[IMG]" * len(content_part["pictos_path"]) * self.nb_tokens_per_picto + "[IMG_END]"
+                elif content_part["type"] == "audio":
+                    if isinstance(content_part["speech_path"], list)  and len(content_part["speech_path"]) == 2:
+                        audio = audio_preprocess(audio_path=content_part["speech_path"][1], tar_path=content_part["speech_path"][0], sample_rate_expected=self.feature_extractor.sampling_rate)
+                    else:
+                        audio = audio_preprocess(audio_path=content_part["speech_path"], sample_rate_expected=self.feature_extractor.sampling_rate)
+                    single_audio_output = self.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=self.feature_extractor.sampling_rate)
+                    formatted_inputs += "[AUDIO]" * math.floor(single_audio_output["attention_mask"].sum().item() / self.compress_audio_ration)
+                else:
+                    raise ValueError(f"Unknown content type {content_part['type']}")
+            if role == "user":
+                formatted_inputs += "[/INST]"
+            else:
+                formatted_inputs += self.tokenizer.eos_token
+            if single_audio_output:
+                audio_outputs.append(single_audio_output)
+        return formatted_inputs, audio_outputs

@@ -8,6 +8,7 @@ import torch
 from panta_gen.data_processing.base_collate import GroupedPantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks, dict_task_name_available_task
 from panta_gen.data_processing.collate_tokenize import CollateForPreTokenize, CollatePreTokenizeFunction, CollateTrainingTokenize
+from panta_gen.data_processing.collate_tokenize_instruct import CollatePreTokenizeInstruct
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
@@ -19,7 +20,7 @@ from tqdm import tqdm
 import argparse
 
 
-def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str], processor: PantaProcessor, device) -> None:
+def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str], processor: PantaProcessor, device, instruct: bool=False) -> None:
     """ Pre tokenize a datasets
 
     Args:
@@ -45,7 +46,10 @@ def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str],
     dataset_panta = UnifiedPantaDataset(datasets=[dataset])
 
     # Build our processor
-    collate_fn = CollateForPreTokenize(processor)
+    if instruct:
+        collate_fn = CollatePreTokenizeInstruct(processor=processor)
+    else:
+        collate_fn = CollateForPreTokenize(processor=processor)
 
     # Build our sampler, we can use the same sampler than before
     sampler = GlobalTaskDistributedSampler(
@@ -66,6 +70,7 @@ def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str],
     records_chunk = []
     for i, batch in tqdm(enumerate(dataloader)):
         # Compute task in parquet format
+        print(batch)
         task = batch.pop('task') # remove the task
         assert task is not None, "Task should not be None"
         record = {key: value.squeeze().tolist() if isinstance(value, torch.Tensor) else value for key, value in batch.items()}
@@ -77,7 +82,7 @@ def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str],
         pq.write_table(table, f"{dataset_name}.parquet")
 
 
-def process_all_dataset(config: dict) -> None:
+def process_all_dataset(config: dict, instruct: bool=False) -> None:
     """
     Process all datasets in a config file
     """
@@ -97,7 +102,15 @@ def process_all_dataset(config: dict) -> None:
         dataset_info = config["datasets"]['datasets'][dataset_name]
         task = dict_task_name_available_task[dataset_info["task"]]
         # Pre-tokenize
-        pre_tokenize(task=task, dataset_name=dataset_name, jsons_path=list(set(dataset_info["paths"])), processor=processor, device=device) # list set to remvoe duplicates
+        pre_tokenize(task=task,
+                     dataset_name=dataset_name,
+                     jsons_path=list(set(dataset_info["paths"])),
+                     processor=processor,
+                     device=device,
+                     instruct=instruct
+        ) # list set to remvoe duplicates
+
+
 
 
 if __name__ == '__main__':

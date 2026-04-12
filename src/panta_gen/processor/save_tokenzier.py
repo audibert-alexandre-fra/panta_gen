@@ -5,7 +5,7 @@ from panta_gen.read_config import read_config
 from transformers.tokenization_mistral_common import MistralCommonBackend
 
 current_path = Path(__file__).resolve().parent
-config = read_config(current_path.parent / "config" / "config.yaml")
+config = read_config(current_path.parent / "config_instruct" / "config.yaml")
 
 tokenizer = MistralCommonBackend.from_pretrained(
     config["training"]["model_text"],
