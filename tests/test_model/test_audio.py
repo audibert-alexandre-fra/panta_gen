@@ -13,7 +13,7 @@ from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 
-@pytest.fixture
+#@pytest.fixture
 def dataloader():
     """Fixture to load the Picto_To_Text_Dataset."""
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
@@ -62,6 +62,7 @@ def test_compare_initiale_backbone_audio(dataloader, model):
     for batch in dataloader:
         output_ref = audio_projector(batch["input_features"], attention_mask=batch["attention_mask_audio_encoder"])
         output = audio_projector_ref(batch["input_features"], attention_mask=batch["attention_mask_audio_encoder"])
+        print(torch.max(torch.abs(output.last_hidden_state - output_ref.last_hidden_state)))
         assert torch.allclose(output.last_hidden_state[:, :3, :3].flatten(), output_ref.last_hidden_state[:, :3, :3].flatten(), atol=1e-5)
 
 

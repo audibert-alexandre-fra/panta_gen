@@ -89,7 +89,7 @@ def test_remove_token_speaker():
             if isinstance(data_parquet[key], torch.Tensor) and key in  ['input_ids', 'attention_mask', 'labels']:
                 assert torch.all(data_parquet[key] == data_remove[key])
             elif isinstance(data_parquet[key], torch.Tensor):
-                len_text = data_parquet['attention_mask'].shape[1]
+                len_text = data_parquet['attention_mask'].shape[1] - 1 # Because of bos is not take into account
                 print(data_parquet['attention_mask'].shape, data_parquet[key].shape)
                 if not(torch.all(data_parquet[key][:, len_text + 36:] == data_remove[key][:, len_text + 2:])):
                     print(f'Parquet data: {data_parquet[key][:, len_text + 36:]}')

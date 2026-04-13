@@ -31,7 +31,7 @@ def trainer(config: dict) -> None:
     device = get_available_device()
     display_string_log(f" Device use: {device}")
     processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device=device),
+        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
@@ -56,15 +56,6 @@ def trainer(config: dict) -> None:
     path_to_load = str(current_path/ "model" / config["training"]["training_load_init"])
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     display_string_log(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}")
-    if not config["training"]["init_model"]["from_scratch"]:
-        display_string_log(f"Load model with pre-trained weigths from original model")
-        model.init_from_pretrained(
-            name_text_model=config["model"]["text_model"]["name"],
-            name_audio_model=config["model"]["audio_model"]["name"]
-        )
-    else:
-        display_string_log("Initialize model from scratch")
-    display_string_log(f"Model dtype after building {model.dtype}")
     if config["training"]["init_model"]["path"] is not None:
         display_string_log(f"Load model with pre-trained weigths from {config['training']['init_model']['path']}")
         model.load_model(name=config["training"]["init_model"]["path"])
@@ -81,6 +72,7 @@ def trainer(config: dict) -> None:
     model.manage_grad(training_type=config["training"]["training_type"])
     display_string_log(" The training will be in fp16" if bfloat16_training else " The training will be in fp32")
     display_string_log(f"==== Training ====")
+    model.log_nb_trainable_param_model()
     # Gradient accumulation: To avoid error, accumulate gradients will be done inside the batch, i.e the batch will be decomposed into sub batchs
     # implicite constraintes: batch size should be multiple of gradient_accumulation_steps
     assert config["training"]["batch_size"] % config["training"]["gradient_accumulation_steps"] == 0
@@ -119,7 +111,6 @@ def trainer(config: dict) -> None:
                     for k, v in dict_output.items():
                         if k != "nb_tasks":
                             dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
-                    print(f"Step {steps}: {dict_log}")
                     mlflow.log_metrics(dict_log, step=steps)
                 # Stop Training
                 if steps >= config["training"]["nb_steps"]:

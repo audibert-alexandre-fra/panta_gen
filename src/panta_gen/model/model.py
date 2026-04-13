@@ -548,6 +548,21 @@ class PantaMultiModal(PreTrainedModel):
         logging.info(f"Number of parameters llm: {param_llm:.2f}M")
         logging.info(f"Number of parameters audio decoder: {param_audio_decoder:.2f}M")
         logging.info(f"Number of parameters picto decoder: {param_picto_decoder:.2f}M")
+
+    def log_nb_trainable_param_model(self):
+        param_audio_encoder = sum(p.numel() for p in self.text_model.audio_encoder.parameters() if p.requires_grad) / 1e6 + \
+                            sum(p.numel() for p in self.text_model.audio_adapter.parameters() if p.requires_grad) / 1e6
+        param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters() if p.requires_grad) / 1e6
+        param_llm = sum(p.numel() for p in self.text_model.language_model.parameters() if p.requires_grad) / 1e6
+        param_audio_decoder = sum(p.numel() for p in self.decoder_audio.parameters() if p.requires_grad) / 1e6
+        param_picto_decoder = sum(p.numel() for p in self.decoder_picto.parameters() if p.requires_grad) / 1e6
+        all_param = param_audio_encoder + param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
+        logging.info(f"Number of trainable parameters: {all_param:.2f}M")
+        logging.info(f"Number of trainable parameters audio encoder: {param_audio_encoder:.2f}M")
+        logging.info(f"Number of trainable parameters picto encoder: {param_picto_encoder:.2f}M")
+        logging.info(f"Number of trainable parameters llm: {param_llm:.2f}M")
+        logging.info(f"Number of trainable parameters audio decoder: {param_audio_decoder:.2f}M")
+        logging.info(f"Number of trainable parameters picto decoder: {param_picto_decoder:.2f}M")
     
 
     def manage_grad(self, training_type: Training_type):

@@ -80,7 +80,7 @@ def build_dataloader(
         sampler=sampler_train,
         batch_size=config["training"]["batch_size"],
         collate_fn=collate_fn, # Use panta collate here,
-        num_workers=0,
+        num_workers=4,
     )
     sampler_val = GlobalTaskDistributedSampler(
         datasets=dataset_val,

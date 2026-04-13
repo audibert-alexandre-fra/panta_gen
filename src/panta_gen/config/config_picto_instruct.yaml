@@ -15,7 +15,7 @@ model:
 
 training:
   seed: 50
-  batch_size: 32
+  batch_size: 16
   gradient_accumulation_steps: 4
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Instruct-2512"
@@ -55,7 +55,7 @@ datasets:
       paths:
         - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/cosmo-1M-fr-picto_nllb_processed.json"
     text2picto:
-      importance: 1
+      importance: 2
       task: text2picto
       paths:
         - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/cosmo-1M-fr-picto_nllb_processed.json"

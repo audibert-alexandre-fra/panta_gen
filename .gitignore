@@ -23,6 +23,7 @@ dev/*
 *definition.csv
 src/panta_gen/training/mlruns/*
 src/panta_gen/model/test_panta_multimodal
+src/panta_gen/model/instruct
 *.wav
 *.parquet
 src/panta_gen/processor/mistralai/*
