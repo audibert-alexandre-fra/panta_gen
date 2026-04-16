@@ -7,6 +7,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from typing_extensions import override
 
+from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 
@@ -270,7 +271,7 @@ class PictoToTextInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text":"Peux tu me traduire cette suite de pictogramme ?"},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
@@ -322,7 +323,7 @@ class SpeechToTextInstructCollate(PantaCollate):
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text":"Peux tu me transcrire cet audio ?"},
+                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },
@@ -378,7 +379,7 @@ class TextToSpeechInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": f"Peux tu copier cette phrase" + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
 
                             ]
                             },
@@ -451,7 +452,7 @@ class TextToPictoInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": f"Peux tu copier cette phrase" + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
 
                             ]
                             },

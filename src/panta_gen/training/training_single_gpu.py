@@ -53,7 +53,7 @@ def trainer(config: dict) -> None:
     display_string_log(f"Build config Model")
     config_model = build_config_model(config=config, processor=processor)
     display_string_log("Build Model")
-    path_to_load = str(current_path/ "model" / config["training"]["training_load_init"])
+    path_to_load = str(current_path/ "pre_trained_weights" / config["training"]["training_load_init"])
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     display_string_log(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}")
     if config["training"]["init_model"]["path"] is not None:

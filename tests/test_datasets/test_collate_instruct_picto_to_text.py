@@ -83,11 +83,12 @@ def test_manual():
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     ground_trues = [
-    '<s>[INST]Peux tu me traduire cette suite de pictogramme ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>',
-    '<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Peux tu me traduire cette suite de pictogramme ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>'
-    ]
+        '<s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>',
+        '<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>'
+        ]
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))
+        print(outputs)
         assert outputs == ground_trues
 
 
@@ -117,16 +118,16 @@ def test_labels():
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,  48227,  47010,   1044,   7739, 102026,  21938,
-           1063,      2],
+           -100,   -100,   -100,   -100,   -100,  48227,  47010,   1044,   7739,
+         102026,  21938,   1063,      2],
         [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   1067,  22830,   1709,   1457,  18624,   1311,  40790,
-           1046,      2]])
+           -100,   -100,   -100,   -100,   1067,  22830,   1709,   1457,  18624,
+           1311,  40790,   1046,      2]])
     for batch in dataloader:
         output = []
         for label, input_id in zip(batch["labels"], batch["input_ids"]):
@@ -139,4 +140,4 @@ def test_labels():
 
 
 if __name__ == "__main__":
-    test_labels()
+    test_manual()

@@ -7,11 +7,12 @@ import numpy as np
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer
+from panta_gen.data_processing.collate_infer import PictoToaAllInfer, PictoToaAllInferInstruct, SpeechToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.build_display_text_picto import create_pdf_picto_text_results
 from panta_gen.evaluation.eval_speech_to_text import build_model
 from panta_gen.evaluation.metrics import evaluate_text_generation
+from panta_gen.evaluation.utils import build_model_instruct
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
@@ -93,10 +94,11 @@ def eval_picto_to_text(
 
 
 if __name__ == '__main__':
-    name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "picto2tex_one_rep_step_40000"
-    dataset_name = "llmpicto-commonvoice-v2.json"
-    max_nb_exemples = 100
+    name_config = "config_picto_instruct.yaml"
+    checkpoint_name = "picto_instruct"
+    dataset_name = "childes-fra-picto_nllb_processed.json"
+    max_nb_exemples = 20
+    instruct = True
 
     device = get_available_device() # Get the device if we want to use gpu
     checkpoint_path = (
@@ -124,15 +126,20 @@ if __name__ == '__main__':
         nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
     ) # Panta processor
 
-    model = build_model(
-        checkpoints_path=checkpoint_path,
-        processor=processor,
-        config=config
-    ).to(device) # Build model with the according device
+    if instruct:
+        model = build_model_instruct(
+            checkpoints_path=checkpoint_path,
+        )
+    else:
+        model = build_model(
+            checkpoints_path=checkpoint_path,
+            processor=processor,
+            config=config
+        )
 
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
-        / "datasets"
+        / "process_data_training"
         / f"{dataset_name}"
     ) # Path to the dataset
 
@@ -140,7 +147,10 @@ if __name__ == '__main__':
         jsons_path=[str(json_path)],
         task=AvailableTasks.PICTO2TEXT,
     ) # Task is pcto to text
-    collate = PictoToaAllInfer(processor) # Collate is Picto to all because only picto as input
+    if instruct:
+        collate = PictoToaAllInferInstruct(processor)
+    else:
+        collate = PictoToaAllInfer(processor) # Collate is Picto to all because only picto as input
     print("warning sub sample only !")
     sub = dataset.split_dataset(max_nb_exemples)
     dataloader = torch.utils.data.DataLoader(

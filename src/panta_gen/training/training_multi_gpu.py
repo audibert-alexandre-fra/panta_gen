@@ -58,7 +58,7 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Modality info {dataset_training.modality_ratio()}", rank=rank)
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
     display_string_log_multi_gpu("Build Model", rank=rank)
-    path_to_load = str(current_path.parent / "model" / "test_panta_multimodal")
+    path_to_load = str(current_path.parent / "pre_trained_weights" / "test_panta_multimodal")
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     if not config["training"]["init_model"]["from_scratch"]:
         display_string_log_multi_gpu(f"Load model with pre-trained weigths from original model", rank=rank)

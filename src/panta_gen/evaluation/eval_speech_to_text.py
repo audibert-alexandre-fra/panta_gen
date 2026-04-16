@@ -3,10 +3,10 @@ from pathlib import Path
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import SpeechToAllInfer
+from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferInstruct
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.metrics import evaluate_text_generation
-from panta_gen.evaluation.utils import build_model
+from panta_gen.evaluation.utils import build_model, build_model_instruct
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
@@ -14,6 +14,7 @@ from panta_gen.read_config import read_config
 from panta_gen.training.utils import get_available_device
 import logging
 from tqdm import tqdm
+
 
 def eval_speech_to_text(
         model: nn.Module,
@@ -59,10 +60,10 @@ def eval_speech_to_text(
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "first_training_step_70000"
+    checkpoint_name = "speech_instuct_step_20000"
     dataset_name = "test_processed.json"
-    max_nb_exemples = 100
-
+    max_nb_exemples = 20
+    instruct = True
 
     device = get_available_device()
     checkpoint_path = (
@@ -93,7 +94,17 @@ if __name__ == '__main__':
         config=config
     )
 
-    model.to(device)
+    if instruct:
+        model = build_model_instruct(
+            checkpoints_path=checkpoint_path,
+        )
+    else:
+        model = build_model(
+            checkpoints_path=checkpoint_path,
+            processor=processor,
+            config=config
+        )
+
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
         / "datasets"
@@ -105,7 +116,10 @@ if __name__ == '__main__':
     )
     sub_dataset = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=False)
     print("nb elements", len(sub_dataset))
-    collate = SpeechToAllInfer(processor)
+    if instruct:
+        collate = SpeechToAllInferInstruct(processor)
+    else:
+        collate = SpeechToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset=sub_dataset,
         batch_size=2,

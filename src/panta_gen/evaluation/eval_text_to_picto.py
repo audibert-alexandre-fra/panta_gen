@@ -4,11 +4,12 @@ import shutil
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import TextToAllInfer
+from panta_gen.data_processing.collate_infer import Text2PictoInstruct, TextToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.build_display_picto import create_pdf_vertical_images
 from panta_gen.evaluation.eval_speech_to_text import build_model
 from panta_gen.evaluation.metrics import evaluate_picto_generation
+from panta_gen.evaluation.utils import build_model_instruct
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.processor.image_processor import save_concatenated_image
@@ -113,11 +114,12 @@ def eval_text_to_picto(
 
 
 if __name__ == '__main__':
-    name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "first_training_step_70000"
-    dataset_name = "llmpicto-commonvoice-v2.json"
-    max_nb_exemples = 100
-
+    name_config = "config_picto_instruct.yaml"
+    checkpoint_name = "picto_instruct"
+    dataset_name = "childes-fra-picto_nllb_processed.json"
+    max_nb_exemples = 20
+    instruct = True
+    
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent
@@ -139,26 +141,35 @@ if __name__ == '__main__':
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
     )
 
-    model = build_model(
-        checkpoints_path=checkpoint_path,
-        processor=processor,
-        config=config
-    )
+    if instruct:
+        model = build_model_instruct(
+            checkpoints_path=checkpoint_path,
+        )
+    else:
+        model = build_model(
+            checkpoints_path=checkpoint_path,
+            processor=processor,
+            config=config
+        )
 
     model.to(device)
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
-        / "datasets"
+        / "process_data_training"
         / dataset_name
     )
     dataset = PantaDataset(
         jsons_path=[str(json_path)],
         task=AvailableTasks.TEXT2PICTO,
     )
-    collate = TextToAllInfer(processor)
+    if instruct:
+        collate = Text2PictoInstruct(processor)
+    else:
+        collate = TextToAllInfer(processor)
     print("warning sub sample only !")
     sub = dataset.split_dataset(max_nb_exemples)
     dataloader = torch.utils.data.DataLoader(

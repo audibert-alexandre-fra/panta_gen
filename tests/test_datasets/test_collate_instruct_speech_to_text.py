@@ -139,7 +139,7 @@ def test_manual(dataloader):
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"]
     )
-    ground_trues =['<pad><pad><s>[INST]Peux tu me transcrire cet audio ?[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Les données sont importantes.</s>', '<s>[INST]Peux tu me transcrire cet audio ?[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Bonjour, comment allez-vous?</s>']
+    ground_trues =['<pad><pad><s>[INST]Peux-tu transcrire cet enregistrement ?[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Les données sont importantes.</s>', '<s>[INST]Peux-tu transcrire cet enregistrement ?[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Bonjour, comment allez-vous?</s>']
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))
         print(outputs)

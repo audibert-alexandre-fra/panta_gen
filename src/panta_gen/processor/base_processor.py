@@ -37,7 +37,7 @@ class PantaProcessor(ProcessorMixin):
         self.model_max_length = model_max_length
         # Load tokenizer
         tokenizer = MistralCommonBackend.from_pretrained(
-            str(current_path / text_model_name),
+            str(current_path.parent / "pre_trained_weights" / text_model_name),
             model_max_length=model_max_length,
             local_files_only=True
         )
@@ -53,7 +53,7 @@ class PantaProcessor(ProcessorMixin):
             case "PantagrueLLM/speech-large-14K":
                 feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
             case "openai/whisper-large-v3":
-                feature_extractor = WhisperFeatureExtractor.from_pretrained(str(current_path /speech_model_str), local_files_only=True)
+                feature_extractor = WhisperFeatureExtractor.from_pretrained(str(current_path.parent / "pre_trained_weights" / speech_model_str), local_files_only=True)
             case _:
                 raise ValueError(f"Unknown speech model {speech_model_str}")
         # Call constructor

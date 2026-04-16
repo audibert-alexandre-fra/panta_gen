@@ -609,6 +609,7 @@ class PantaMultiModal(PreTrainedModel):
         processor,
         input_ids: torch.Tensor,
         generate_text: bool,
+        labels: torch.Tensor | None = None,
         attention_mask: torch.Tensor | None=None,
         pixel_values: torch.Tensor | None = None,
         image_sizes: torch.Tensor | None = None,
@@ -662,11 +663,12 @@ class PantaMultiModal(PreTrainedModel):
                 attention_mask=attention_mask,
             ).hidden_states
             sequences = input_ids
-            labels = torch.clone(input_ids)
-            labels[
-                (labels == processor.tokenizer.pad_token_id) |
-                (labels == processor.tokenizer.bos_token_id)
-            ] = -100
+            if labels is  None:
+                labels = torch.clone(input_ids)
+                labels[
+                    (labels == processor.tokenizer.pad_token_id) |
+                    (labels == processor.tokenizer.bos_token_id)
+                ] = -100
         output_dict["text"] = sequences
         if output_picto:
             position_text_to_extract = (labels != -100) # Position to extract hidden.

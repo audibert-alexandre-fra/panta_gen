@@ -1,5 +1,7 @@
 
 from pathlib import Path
+
+from numpy import dtype
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
 import pytest
@@ -13,7 +15,7 @@ from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 
-#@pytest.fixture
+@pytest.fixture
 def dataloader():
     """Fixture to load the Picto_To_Text_Dataset."""
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
@@ -40,20 +42,8 @@ def test_compare_initiale_backbone_audio(dataloader, model):
     name_model = "openai/whisper-large-v3"
     audio_projector_ref = AutoModelForSpeechSeq2Seq.from_pretrained(name_model)
     audio_projector_ref = audio_projector_ref.model.encoder
-    audio_projector_ref.to(dtype=torch.float32)
+    audio_projector_ref.to(dtype=torch.bfloat16).to(dtype=torch.float32)
     audio_projector_ref.eval()
-
-    config = read_config(
-        Path(__file__).resolve().parent.parent.parent
-        / "src"
-        / "panta_gen"
-        / "config"
-        / "config.yaml"
-    )
-    model.init_from_pretrained(
-        name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=name_model
-    )
     model.to(dtype=torch.float32)
     model.eval()
     audio_projector = model.text_model.audio_encoder

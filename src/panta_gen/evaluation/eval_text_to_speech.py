@@ -3,7 +3,7 @@ from pathlib import Path
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer, TextToAllInfer
+from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAllInfer, Text2PictoInstruct, Text2SpeechInstruct, TextToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.evaluation.metrics import eval_audio_generation, evaluate_picto_generation, evaluate_text_generation
@@ -76,9 +76,10 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "best_checkpoints"
+    checkpoint_name = "speech_instuct_step_60000"
     dataset_name = "all_data_audio_processed.json"
     max_nb_exemples = 4
+    instruct = True
 
     device = get_available_device()
     checkpoint_path = (
@@ -121,7 +122,10 @@ if __name__ == '__main__':
         task=AvailableTasks.TEXT2SPEECH,
     )
     dataset_simple = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=True)
-    collate = TextToAllInfer(processor)
+    if instruct:
+        collate = Text2SpeechInstruct(processor)
+    else:
+        collate = TextToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset_simple,
         batch_size=2,

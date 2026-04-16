@@ -95,12 +95,14 @@ def test_should_be_the_same(model):
     assert model.decoder_picto.lm_head.weight is model.decoder_picto.model.embed_tokens.weight
 
 
-def last_two_layers_should_be_the_same(model):
-    assert torch.all(model.decoder_audio.layers[-1].self_attn.k_proj.weight == model.text_model.language_model.layers[-2].self_attn.k_proj.weight)
-    assert torch.all(model.decoder_picto.layers[-1].self_attn.k_proj.weight == model.text_model.language_model.layers[-2].self_attn.k_proj.weight)
+def test_last_two_layers_should_be_the_same(model):
+    for i in range(1, 4):
+        assert torch.all(model.decoder_audio.model.layers[-i].self_attn.k_proj.weight == model.text_model.language_model.layers[-i].self_attn.k_proj.weight)
+        assert torch.all(model.decoder_picto.model.layers[-i].self_attn.k_proj.weight == model.text_model.language_model.layers[-i].self_attn.k_proj.weight)
 
 
 if __name__ == "__main__":
     path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
-    test_compare_initiale_backbone_model(model)
+    print(model)
+    test_last_two_layers_should_be_the_same(model)

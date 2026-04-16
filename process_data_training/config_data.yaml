@@ -1,6 +1,6 @@
 model:
   text_model:
-    name: "mistralai/Ministral-3-3B-Base-2512"
+    name: "mistralai/Ministral-3-3B-Instruct-2512"
   audio_model:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
@@ -14,11 +14,17 @@ model:
 
 datasets:
   datasets:
-    picto2text:
+    text2speech:
       importance: 2
       task: text2speech
       paths:
-        - test_tar_processed.json
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/all_data_audio_processed.json
+    speech2text:
+      importance: 2
+      task: speech2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/all_data_audio_processed.json
+
 
     
 

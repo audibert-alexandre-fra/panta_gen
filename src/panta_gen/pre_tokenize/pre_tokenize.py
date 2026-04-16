@@ -70,7 +70,6 @@ def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str],
     records_chunk = []
     for i, batch in tqdm(enumerate(dataloader)):
         # Compute task in parquet format
-        print(batch)
         task = batch.pop('task') # remove the task
         assert task is not None, "Task should not be None"
         record = {key: value.squeeze().tolist() if isinstance(value, torch.Tensor) else value for key, value in batch.items()}

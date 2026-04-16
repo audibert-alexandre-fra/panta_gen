@@ -1,7 +1,3 @@
-
-
-
-
 import math
 import random
 from typing import Any
@@ -18,6 +14,7 @@ from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
 import logging
+
 
 class CollateTrainingTokenize:
     """
@@ -48,8 +45,6 @@ class CollateTrainingTokenize:
             all_task.append(b["task"])
         assert all(x == all_task[0] for x in all_task), "Only one type of task"
         return self.collate(batch, self.processor)
-
-
 
 
 class CollateForPreTokenize:

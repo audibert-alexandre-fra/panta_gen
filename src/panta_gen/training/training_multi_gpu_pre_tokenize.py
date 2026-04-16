@@ -59,35 +59,16 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Modality info {dataset_training.modality_ratio()}", rank=rank)
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
     display_string_log_multi_gpu("Build Model", rank=rank)
-    path_to_load = str(current_path.parent / "model" / "test_panta_multimodal")
+    path_to_load = str(current_path.parent / "pre_trained_weights" / "test_panta_multimodal")
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
-    if not config["training"]["init_model"]["from_scratch"]:
-        display_string_log_multi_gpu(f"Load model with pre-trained weigths from original model", rank=rank)
-        model.init_from_pretrained(
-            name_text_model=config["model"]["text_model"]["name"],
-            name_audio_model=config["model"]["audio_model"]["name"]
-        )
-    else:
-        display_string_log_multi_gpu("Initialize model from scratch", rank=rank)
-
-    # Load model
-    if config["training"]["init_model"]["name"] is not None:
-        display_string_log_multi_gpu(f"Load model with pre-trained weigths from {config['training']['init_model']['name']}", rank=rank)
-        model.load_model_safetensors(name_to_load=str(folder_to_save / config["training"]["init_model"]["name"]))
-    else:
-        display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
+    display_string_log_multi_gpu(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
     model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
-
-
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     epochs = 0
     steps = 0
     epochs_training_steps = None
-    if is_main_process:
-        model.log_nb_param_model()
-    
     # Continue training
     if config['training']["continue_training"]:
         display_string_log_multi_gpu(f"Continue training from {config['training']['init_model']['name']}", rank=rank)
@@ -98,12 +79,14 @@ def trainer_dpp(config: dict) -> None:
             optimizers=optimizers,
             schedulers=schedulers
         )
-
     # Init sampler
     sampler_training.set_epoch(epochs, starting_steps=epochs_training_steps)
     # Wrapper DDP:
     # Remove useless grad
     model.manage_grad(training_type=config["training"]["training_type"])
+    if is_main_process:
+        model.log_nb_param_model()
+        model.log_nb_trainable_param_model()
     model = DDP(
         model,
         device_ids=[local_rank],
@@ -138,7 +121,7 @@ def trainer_dpp(config: dict) -> None:
             for optimizer in optimizers[task]:
                 optimizer.zero_grad() # set the gradient optimizer to zeros
             batch = {k: v.to(device=local_device) for k, v in batch.items()}
-            sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.module.config)
+            sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.module.config, nb_tokens_per_picto=processor.nb_tokens_per_picto)
             for i, sub_batch in enumerate(sub_batches):
                 is_last = (i == len(sub_batches) - 1)
                 # no_sync sur tous sauf le dernier
@@ -165,6 +148,7 @@ def trainer_dpp(config: dict) -> None:
                     if k != "nb_tasks":
                         dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
                 mlflow.log_metrics(dict_log, step=steps)
+                print(dict_log)
             # Stop Training
             if steps >= config["training"]["nb_steps"]:
                 break
@@ -207,5 +191,5 @@ def trainer_dpp(config: dict) -> None:
 if __name__ == '__main__':
     ###### Setup the Data ######
     current_path = Path(__file__).resolve().parent
-    config = read_config(current_path.parent / "config" / "jean_zay_first_training.yaml")
+    config = read_config(current_path.parent / "config" / "config_instruct_multi_gpu_pretokenized.yaml")
     trainer_dpp(config=config)

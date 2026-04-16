@@ -57,7 +57,7 @@ def trainer(config: dict) -> None:
     display_string_log(f"Build config Model")
     config_model = build_config_model(config=config, processor=processor)
     display_string_log("Build Model")
-    path_to_load = str(current_path/ "model" / "test_panta_multimodal")
+    path_to_load = str(current_path/ "pre_trained_weights" / "test_panta_multimodal")
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     if not config["training"]["init_model"]["from_scratch"]:
         display_string_log(f"Load model with pre-trained weigths from original model")

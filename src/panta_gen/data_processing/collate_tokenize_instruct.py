@@ -9,6 +9,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate import TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate
+from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
@@ -111,7 +112,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text":"Peux tu me traduire cette suite de pictogramme ?"},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
@@ -162,7 +163,7 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text":"Peux tu me transcrire cet audio ?"},
+                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },
