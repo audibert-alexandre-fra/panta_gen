@@ -137,6 +137,6 @@ def trainer(config: dict) -> None:
 
 if __name__ == '__main__':
     current_path = Path(__file__).resolve().parent
-    config = read_config(current_path.parent / "config" / "config_picto_instruct_pretokenized.yaml"))
+    config = read_config(current_path.parent / "config" / "config_picto_instruct_pretokenized.yaml")
     display_gpu_info()
     trainer(config=config)
