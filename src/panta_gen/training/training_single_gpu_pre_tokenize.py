@@ -136,6 +136,7 @@ def trainer(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_picto_instruct_pretokenized.yaml"))
+    current_path = Path(__file__).resolve().parent
+    config = read_config(current_path.parent / "config" / "config_picto_instruct_pretokenized.yaml"))
     display_gpu_info()
     trainer(config=config)
