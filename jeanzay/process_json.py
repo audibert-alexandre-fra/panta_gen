@@ -15,14 +15,10 @@ logging.basicConfig(
 )
 import os
 
-path = "/lustre/fsn1/projects/rech/oou/uid39ok/train"
-
-print("PATH =", path)
-print("EXISTS =", os.path.exists(path))
 
 path_data = "mls_dataset"
 
-config = read_config(Path(__file__).resolve().parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+config = read_config(Path("config_data.yaml"))
 processor = PantaProcessor(
     audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
     text_model_name=config["model"]["text_model"]["name"],

@@ -20,5 +20,4 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 mkdir -p ./logs_slurm
 
 # exécution Python (CPU uniquement, ne pas utiliser le GPU)
-uv run python -u build_mls.py
 uv run python -u process_json.py

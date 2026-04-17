@@ -1,6 +1,6 @@
 model:
   text_model:
-    name: "mistralai/Ministral-3-3B-Base-2512"
+    name: "mistralai/Ministral-3-3B-Instruct-2512"
   audio_model:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
@@ -10,19 +10,15 @@ model:
   nb_start_layer_audio_decoder: -6
   nb_start_layer_picto_decoder: -4
   dtype: "float32"
+  nb_tokens_per_picto: 4
 
 datasets:
   datasets:
     text2speech:
-      importance: 2
+      importance: 1
       task: text2speech
       paths:
-        - "mls_dataset_processed.json" 
-    speech2text:
-      importance: 2
-      task: speech2text
-      paths:
-      - "mls_dataset_processed.json"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/mls_dataset_processed.json" 
 
     
 
