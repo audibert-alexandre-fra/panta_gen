@@ -17,13 +17,13 @@ training:
   seed: 50
   batch_size: 32
   gradient_accumulation_steps: 4
-  batch_size_val: 2
+  batch_size_val: 8
   model_text: "mistralai/Ministral-3-3B-Instruct-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  experiment_name: "speech_instuct"
-  run_name: "speech_instuct"
+  experiment_name: "speech_instuct_single"
+  run_name: "speech_instuct_single"
   training_type: "adapter_decoder"
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
@@ -38,26 +38,20 @@ training:
   init_model:
     from_scratch: true
     path: null
-  steps_evaluate_model: 5000
+  steps_evaluate_model: 2000
   apply_upsampling: true
-  steps_save_model: 5000
+  steps_save_model: 2000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
   training_load_init: "instruct"
 
 datasets:
-  nb_samples_val: 20
+  nb_samples_val: 16
   datasets:
-    picto2text:
+    text2speech:
       importance: 1
-      task: speech2text
-      paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/speech2text.parquet"
-    text2picto:
-      importance: 2
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2speech.parquet"
-
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2speech.parquet"
   
