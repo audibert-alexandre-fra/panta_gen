@@ -36,7 +36,7 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
         global_tokens = torch.stack(global_tokens)
         # global_tokens = torch.tensor([3891, 3653, 1194, 2951,  724, 3216, 2121, 1353, 2173, 2666, 1101, 3138,
         #  950, 3397, 3261, 1466, 2311,  250,  204, 3137, 2717, 1997,  226,  871,
-        # 1374, 1831, 3570, 1686, 3916, 1676, 3808, 3454], dtype=torch.int32).repeat(2, 1).to(device)
+        # 1374, 1831, 3570, 1686, 3916, 1676, 3808, 3454], dtype=torch.int32).repeat(2, 1).to(device) + 5
         
         output = model.generate(
             **data,
@@ -76,8 +76,8 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 if __name__ == '__main__':
     name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "speech_instuct_step_60000"
-    dataset_name = "all_data_audio_processed.json"
+    checkpoint_name = "speech_instuct_single_step_28000"
+    dataset_name =  "llm_rag_test.jon"
     max_nb_exemples = 4
     instruct = True
 

@@ -101,6 +101,26 @@ def test_last_two_layers_should_be_the_same(model):
         assert torch.all(model.decoder_picto.model.layers[-i].self_attn.k_proj.weight == model.text_model.language_model.layers[-i].self_attn.k_proj.weight)
 
 
+def test_should_be_the_same(model_instruct):
+    assert model_instruct.text_model.lm_head.weight is model_instruct.text_model.language_model.embed_tokens.weight
+    assert model_instruct.decoder_audio.lm_head.weight is model_instruct.decoder_audio.model.embed_tokens.weight
+    assert model_instruct.decoder_picto.lm_head.weight is model_instruct.decoder_picto.model.embed_tokens.weight
+
+
+def test_last_two_layers_should_be_the_same(model_instruct):
+    for i in range(1, 4):
+        assert torch.all(model_instruct.decoder_audio.model.layers[-i].self_attn.k_proj.weight == model_instruct.text_model.language_model.layers[-i].self_attn.k_proj.weight)
+        assert torch.all(model_instruct.decoder_picto.model.layers[-i].self_attn.k_proj.weight == model_instruct.text_model.language_model.layers[-i].self_attn.k_proj.weight)
+
+
+def test_type(model):
+    assert model.dtype == torch.bfloat16
+
+def test_type(model_instruct):
+    assert model_instruct.dtype == torch.bfloat16
+
+
+
 if __name__ == "__main__":
     path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)

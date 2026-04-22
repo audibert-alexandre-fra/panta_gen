@@ -86,6 +86,6 @@ def last_two_layers_should_be_the_same(model_instruct):
 
 
 if __name__ == "__main__":
-    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/instruct"
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/pre_trained_weights/instruct"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
-    last_two_layers_should_be_the_same(model)
+    test_compare_initiale_backbone_model(model)

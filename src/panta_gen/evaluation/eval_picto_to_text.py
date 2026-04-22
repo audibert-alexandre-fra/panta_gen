@@ -95,8 +95,8 @@ def eval_picto_to_text(
 
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "picto_instruct"
-    dataset_name = "childes-fra-picto_nllb_processed.json"
+    checkpoint_name = "speech_instuct_single_step_32000"
+    dataset_name = "llm_rag_test.jon"
     max_nb_exemples = 20
     instruct = True
 

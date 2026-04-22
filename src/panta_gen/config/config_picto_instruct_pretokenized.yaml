@@ -28,7 +28,7 @@ training:
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00005
-  nb_steps: 70000
+  nb_steps: 120000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
@@ -40,18 +40,23 @@ training:
     path: null
   steps_evaluate_model: 2000
   apply_upsampling: true
-  steps_save_model: 2000
+  steps_save_model: 4000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
   training_load_init: "instruct"
 
 datasets:
-  nb_samples_val: 16
+  nb_samples_val: 32
   datasets:
-    text2speech:
-      importance: 1
-      task: text2speech
+    text2picto:
+      importance: 2
+      task: text2picto
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2speech.parquet"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto.parquet"
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text.parquet"
   

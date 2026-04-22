@@ -10,7 +10,7 @@ from panta_gen.processor.base_processor import PantaProcessor
 
 NB_MIN_WORDS = 2
 NB_MIN_PICTO = 1
-MIN_DURATION_SPEECH = 3
+MIN_DURATION_SPEECH = 2
 
 
 def process_text(text: str) -> bool:

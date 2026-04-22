@@ -29,7 +29,7 @@ def process_picto(picto):
     else:
         raise ValueError(f"Unknown picto type: {type(picto)}")
 
-name_dataset = "benoitfavre/cosmo-1M-fr-picto_nllb"
+name_dataset = "benoitfavre/llm_rag_picto_multisource_180k"
 dataset = load_dataset(name_dataset)
 train_dataset = dataset["train"]
 
@@ -40,7 +40,7 @@ for index, sample in enumerate(train_dataset):
         single_dict = {}
         single_dict["text"] = sample["text"]
         single_dict["pictos_path"] = [process_picto(picto)for picto in sample['pictos'] if picto != ""]
-        score = sample.get("score", None)
+        score = sample.get("score", 1)
         if score is not None and score > THRESHOLD_SCORE:
             all_outputs.append(single_dict)
             all_picto.extend(single_dict["pictos_path"])

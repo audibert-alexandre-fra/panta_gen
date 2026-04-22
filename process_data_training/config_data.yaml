@@ -14,16 +14,16 @@ model:
 
 datasets:
   datasets:
-    text2speech:
+    text2picto:
       importance: 2
-      task: text2speech
+      task: text2picto
       paths:
-        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/all_data_audio_processed.json
-    speech2text:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/llm_rag_picto_multisource_180k_processed.json
+    picto2text:
       importance: 2
-      task: speech2text
+      task: picto2text
       paths:
-        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/all_data_audio_processed.json
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/llm_rag_picto_multisource_180k_processed.json
 
 
     

@@ -1,6 +1,6 @@
 model:
   text_model:
-    name: "mistralai/Ministral-3-3B-Instruct-2512"
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_model:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
@@ -18,7 +18,7 @@ training:
   batch_size: 32
   gradient_accumulation_steps: 8
   batch_size_val: 2
-  model_text: "mistralai/Ministral-3-3B-Instruct-2512"
+  model_text: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4

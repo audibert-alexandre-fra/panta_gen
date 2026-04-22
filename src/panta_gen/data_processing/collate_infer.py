@@ -324,7 +324,7 @@ class Text2SpeechInstruct:
             dict[InputModel, Tensor]: Only text inputs
         """
         # Catch and of generate text
-        phrase = "Bonjour françois et benois, est ce que ça marche assez bien pour vous ?"
+        phrase = "J'ai demandé à la lune .Si tu voulais encore de moi. Elle m'a dit j'ai pas l'habitude. De m'occuper des cas comme ça"
         batch_enc = self.processor(
             text=[
                 self.processor.apply_chat_template(
