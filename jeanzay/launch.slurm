@@ -20,4 +20,4 @@ set -x -e
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export NCCL_ASYNC_ERROR_HANDLING=1
 
-srun uv run python -u ../src/panta_gen/training/training_multi_gpu_pre_tokenize.py
+srun uv run python -u ../src/panta_gen/training/training_multi_gpu_pre_tokenize.py config_instruct_multi_gpu_speech_to_text.yaml

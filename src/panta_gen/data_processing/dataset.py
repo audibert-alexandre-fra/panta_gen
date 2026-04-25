@@ -110,101 +110,133 @@ class PantaDataset(BasePantaDataset):
         return new_dataset
 
 
+import pyarrow.parquet as pq
+import torch
+from pathlib import Path
+from typing import Any
+from copy import deepcopy
+import random
+
+
 class ParquetPantaDataset(BasePantaDataset):
     """
-    PantaDataset which treat parquet files
+    PantaDataset which treat parquet files.
+    Uses lazy loading to avoid OOM: only a lightweight index is kept in RAM,
+    actual data is read from disk on demand in __getitem__.
     """
+
     def __init__(self,
                  parquet_path: list[str],
                  task: AvailableTasks,
-                 name: str | None=None,
-                 importance: int=1,
-                 process_data: bool=True,
+                 name: str | None = None,
+                 importance: int = 1,
+                 process_data: bool = True,
                  *args, **kwargs):
         super().__init__(*args, **kwargs)
         assert isinstance(task, AvailableTasks), "task should be of type AvailableTasks"
         self._task: AvailableTasks = task
-        if process_data:
-            self.dataset: list[dict] = self.init_dataset(parquet_path=parquet_path)
-        else:
-            self.dataset: list[dict] = parquet_path
-        self.name = name if name is not None else task.value.name + "_" + str(importance)
         self.importance = importance
         assert importance > 0, "Important of the datasets should be strictly positive."
-    
-    def __len__(self):
-        return len(self.dataset)
+        self.name = name if name is not None else task.value.name + "_" + str(importance)
 
-    def init_dataset(self, parquet_path: list[str]) -> list[dict[str, Any]]:
+        if process_data:
+            # Build a lightweight index instead of loading everything into RAM
+            self._index: list[tuple[str, int, int]] = self._build_index(parquet_path)
+        else:
+            # Used by split_dataset: parquet_path already contains a pre-built index
+            self._index: list[tuple[str, int, int]] = parquet_path
+
+    def __len__(self) -> int:
+        return len(self._index)
+
+    def _build_index(self, parquet_path: list[str]) -> list[tuple[str, int, int]]:
         """
-        Initialize the dataset from a list of Parquet files.
+        Build a lightweight index from a list of Parquet files.
+        Only file metadata is read — no actual data is loaded into RAM.
 
         Args:
             parquet_path: List of paths to the Parquet files containing the dataset.
 
         Returns:
-            List of dictionaries containing the dataset information.
+            List of tuples (file_path, row_group_idx, row_idx) for each sample.
         """
-        datasets = []
+        index = []
         for dataset_path in parquet_path:
             path = Path(dataset_path)
             if not path.exists():
                 raise ValueError(f"Path {dataset_path} doesn't exist")
+
             table = pq.ParquetFile(path)
             self.sanity_check(table)
+
             for i in range(table.num_row_groups):
-                rg = table.read_row_group(i).to_pydict()
-                num_rows = len(next(iter(rg.values())))
+                # Read only the row count from metadata, without decompressing columns
+                num_rows = table.metadata.row_group(i).num_rows
                 for j in range(num_rows):
-                    sample = {
-                        k: torch.tensor(v[j], dtype=torch.long) if "path" not in k else v[j]
-                        for k, v in rg.items()
-                        if k != "task"
-                    }
-                    datasets.append(sample)
-        return datasets
+                    index.append((str(path), i, j))
+
+        return index
+
+    def __getitem__(self, index: int) -> dict[str, Any]:
+        """Retrieve a sample from the dataset lazily (reads from disk on demand).
+
+        Args:
+            index: Index of the sample.
+
+        Returns:
+            Dictionary containing text and speech_paths or pictos_paths
+        """
+        file_path, rg_idx, row_idx = self._index[index]
+
+        # Read only the required row group from disk
+        rg = pq.ParquetFile(file_path).read_row_group(rg_idx).to_pydict()
+
+        sample = {
+            k: torch.tensor(v[row_idx], dtype=torch.long) if "path" not in k else v[row_idx]
+            for k, v in rg.items()
+            if k != "task"
+        }
+        return sample
 
     @property
     @override
     def tasks(self) -> AvailableTasks:
         """Return the task of the dataset."""
         return self._task
-    
-    def sanity_check(self, table):
+
+    def sanity_check(self, table: pq.ParquetFile) -> None:
         task_name = table.read_row_group(0).to_pydict()["task"][0]
-        assert task_name == self._task.value.name, f"Task sould be the same: parquet task {task_name}, giving task {self._task.value.name}"
+        assert task_name == self._task.value.name, (
+            f"Task should be the same: parquet task {task_name}, giving task {self._task.value.name}"
+        )
 
-    def __getitem__(self, index: int) -> dict[str, str]:
-        """Retrieve a sample from the dataset.
-        
-        Args:
-            index: Index of the sample.
-            
-        Returns:
-            Dictionary containing text and speech_paths or pictos_paths
-        """
-        return self.dataset[index]
-
-    def split_dataset(self, nb_samples_val: int=100, shuffle: bool=False) -> "PantaDataset":
-        """ Method to split the dataset into two parts, nb_samples_val defines the size of the scode part
+    def split_dataset(self, nb_samples_val: int = 100, shuffle: bool = False) -> "ParquetPantaDataset":
+        """Method to split the dataset into two parts, nb_samples_val defines the size of the second part.
+        Only the index is manipulated — no data is copied.
 
         Args:
-            nb_samples_val (int, optional): The size of the seconde part. Defaults to 100.
-            shuffle: bool, optional: If we want to shuffle the dataset, be carefull on the impact for multi_gpu. Defaults to False.
+            nb_samples_val (int, optional): The size of the second part. Defaults to 100.
+            shuffle (bool, optional): If we want to shuffle the dataset, be careful on the impact for multi_gpu. Defaults to False.
+
         Returns:
-            PantaDataset: Return the exactacted dataset. Warning the subsampling is done in place for the original pantadataset
+            ParquetPantaDataset: Return the extracted dataset. Warning the subsampling is done in place for the original pantadataset
         """
         if shuffle:
-            random.shuffle(self.dataset)
-        # Split the dataset
-        self.dataset, extracted_dataset = self.dataset[:-nb_samples_val], self.dataset[-nb_samples_val:]
-        new_dataset = ParquetPantaDataset(parquet_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
+            random.shuffle(self._index)
+
+        # Split the index in place
+        self._index, extracted_index = self._index[:-nb_samples_val], self._index[-nb_samples_val:]
+
+        # No need to process data for the new dataset as the index is already built
+        new_dataset = ParquetPantaDataset(parquet_path=extracted_index, task=self.tasks, process_data=False)
         return new_dataset
-    
-    def split_dataset_not_in_place(self, nb_samples_val: int=100) -> "PantaDataset":
-        """ Method to split the dataset for train evaluation """
-        extracted_dataset = deepcopy(self.dataset[:nb_samples_val])
-        new_dataset = ParquetPantaDataset(parquet_path=extracted_dataset, task=self.tasks, process_data=False) # No need to process the data for the new dataset
+
+    def split_dataset_not_in_place(self, nb_samples_val: int = 100) -> "ParquetPantaDataset":
+        """Method to split the dataset for train evaluation."""
+        extracted_index = deepcopy(self._index[:nb_samples_val])
+
+        # No need to process data for the new dataset as the index is already built
+        new_dataset = ParquetPantaDataset(parquet_path=extracted_index, task=self.tasks, process_data=False)
         return new_dataset
 
 

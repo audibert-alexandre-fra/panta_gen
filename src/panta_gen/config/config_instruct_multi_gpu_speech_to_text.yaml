@@ -22,8 +22,8 @@ training:
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  experiment_name: "speech_instuct"
-  run_name: "speech_instuct"
+  experiment_name: "speech_to_text_instuct"
+  run_name: "speech_to_text_instuct"
   training_type: "adapter_decoder"
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005

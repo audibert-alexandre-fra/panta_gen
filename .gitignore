@@ -36,3 +36,4 @@ jeanzay/*.parquet
 **/*.json
 **/*.parquet
 **/*.out
+**/*.tar

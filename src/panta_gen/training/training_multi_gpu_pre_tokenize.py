@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 from pathlib import Path
 
@@ -190,6 +191,12 @@ def trainer_dpp(config: dict) -> None:
 
 if __name__ == '__main__':
     ###### Setup the Data ######
+    parser = argparse.ArgumentParser(description="Name of config")
+    parser.add_argument(
+        "config_name",
+        type=str,
+    )
+    args = parser.parse_args()
     current_path = Path(__file__).resolve().parent
-    config = read_config(current_path.parent / "config" / "config_instruct_multi_gpu_speech_to_text.yaml")
+    config = read_config(current_path.parent / "config" / args.config_name)
     trainer_dpp(config=config)
