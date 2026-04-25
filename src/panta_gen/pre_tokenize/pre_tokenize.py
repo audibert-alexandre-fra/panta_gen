@@ -20,65 +20,72 @@ from tqdm import tqdm
 import argparse
 
 
-def pre_tokenize(task: AvailableTasks, dataset_name: str, jsons_path: list[str], processor: PantaProcessor, device, instruct: bool=False) -> None:
-    """ Pre tokenize a datasets
-
-    Args:
-        task (AvailableTasks): The type of task that we want to treat
-        dataset_name (str): The name of the dataset. It will be the name of dataset used for the sauvegarde
-        jsons_path (list[str]): list of jsons path
-        processor (PantaProcessor): The processor that we want to use
-
-    Raises:
-        ValueError: _description_
-    """
+def pre_tokenize(task, dataset_name, jsons_path, processor, device, instruct=False):
     if task not in AvailableTasks:
         raise ValueError("The task is not available")
 
-    # Build our Panta dataset, we will use the same function than before to process the data
     dataset = PantaDataset(
-                name=dataset_name,
-                jsons_path = jsons_path,
-                task=task,
-                importance=1,
-            )
-    # Build our Unified Panta dataset
+        name=dataset_name,
+        jsons_path=jsons_path,
+        task=task,
+        importance=1,
+    )
     dataset_panta = UnifiedPantaDataset(datasets=[dataset])
 
-    # Build our processor
     if instruct:
         collate_fn = CollatePreTokenizeInstruct(processor=processor)
     else:
         collate_fn = CollateForPreTokenize(processor=processor)
 
-    # Build our sampler, we can use the same sampler than before
     sampler = GlobalTaskDistributedSampler(
         datasets=dataset_panta,
-        batch_size=1, # Batch de 1, not optimized but we are sure that we have not useless padding
-        rank=0, # rank should be 0  code for single gpu
-        world_size=1, # code for single gpu
-        shuffle=False,  # No shuffle to have consistent evaluation
-        apply_upsampling=False # Should be false here, be cause we don't want to upsample at this time
+        batch_size=1,
+        rank=0,
+        world_size=1,
+        shuffle=False,
+        apply_upsampling=False
     )
     dataloader = torch.utils.data.DataLoader(
         dataset_panta,
         batch_size=1,
-        collate_fn=collate_fn, # Use panta collate here,
+        collate_fn=collate_fn,
         num_workers=2 if device == "cpu" else 0,
         sampler=sampler
     )
+
+    CHUNK_SIZE = 1000  # ← ajuste selon la taille de tes samples
     records_chunk = []
+    writer = None
+    output_path = f"{dataset_name}.parquet"
+
     for i, batch in tqdm(enumerate(dataloader)):
-        # Compute task in parquet format
-        task = batch.pop('task') # remove the task
-        assert task is not None, "Task should not be None"
-        record = {key: value.squeeze().tolist() if isinstance(value, torch.Tensor) else value for key, value in batch.items()}
-        record.update({"task": task.value.name})
+        task_val = batch.pop('task')
+        assert task_val is not None, "Task should not be None"
+
+        record = {
+            key: value.squeeze().tolist() if isinstance(value, torch.Tensor) else value
+            for key, value in batch.items()
+        }
+        record["task"] = task_val.value.name
         records_chunk.append(record)
-    # Save in parquet
-    if len(records_chunk) > 0:
+
+        # Flush par chunk
+        if len(records_chunk) >= CHUNK_SIZE:
+            table = pa.Table.from_pylist(records_chunk)
+            if writer is None:
+                writer = pq.ParquetWriter(output_path, table.schema)
+            writer.write_table(table)
+            records_chunk = []  # ← libère la mémoire
+
+    # Flush du reste
+    if records_chunk:
         table = pa.Table.from_pylist(records_chunk)
-        pq.write_table(table, f"{dataset_name}.parquet")
+        if writer is None:
+            writer = pq.ParquetWriter(output_path, table.schema)
+        writer.write_table(table)
+
+    if writer is not None:
+        writer.close()
 
 
 def process_all_dataset(config: dict, instruct: bool=False) -> None:

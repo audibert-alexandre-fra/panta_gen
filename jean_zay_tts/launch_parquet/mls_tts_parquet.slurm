@@ -1,0 +1,12 @@
+#!/bin/bash
+#SBATCH --job-name=mls_parquet_tts
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --gres=gpu:1
+#SBATCH --time=20:00:00
+#SBATCH --account=bbo@v100
+
+module purge
+uv run python -u build_dataset.py config_audiocite_tts.yaml
+

@@ -191,5 +191,5 @@ def trainer_dpp(config: dict) -> None:
 if __name__ == '__main__':
     ###### Setup the Data ######
     current_path = Path(__file__).resolve().parent
-    config = read_config(current_path.parent / "config" / "config_instruct_multi_gpu_pretokenized.yaml")
+    config = read_config(current_path.parent / "config" / "config_instruct_multi_gpu_speech_to_text.yaml")
     trainer_dpp(config=config)

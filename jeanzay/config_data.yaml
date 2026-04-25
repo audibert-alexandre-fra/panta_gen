@@ -14,11 +14,16 @@ model:
 
 datasets:
   datasets:
-    text2speech:
+    epac_stt:
       importance: 1
-      task: text2speech
+      task: speech2text
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/mls_dataset_processed.json" 
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/epac_stt_processed.json"
+    mls_stt:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/mls_stt_processed.json" 
 
     
 

@@ -33,3 +33,6 @@ arasaac.zip
 jeanzay/logs_slurm/
 jeanzay/*.json
 jeanzay/*.parquet
+**/*.json
+**/*.parquet
+**/*.out
