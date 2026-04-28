@@ -137,6 +137,7 @@ def trainer_dpp(config: dict) -> None:
                 is_last = (i == len(sub_batches) - 1)
                 # no_sync sur tous sauf le dernier
                 context = contextlib.nullcontext() if is_last else model.no_sync()
+                print(torch.cuda.memory_summary(), i)
                 with context:
                     if bfloat16_training:
                         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
