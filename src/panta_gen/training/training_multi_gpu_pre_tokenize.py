@@ -67,7 +67,7 @@ def trainer_dpp(config: dict) -> None:
     bfloat16_training = torch.cuda.is_bf16_supported()
     model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
     # Remove useless grad
-    model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks)
+    model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
     epochs = 0
