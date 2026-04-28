@@ -2,7 +2,7 @@
 import logging
 import torch
 from typing_extensions import override
-from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Cache, GenerationMixin, Ministral3Config, Mistral3PreTrainedModel, PixtralVisionModel
+from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
 from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
 from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
@@ -147,8 +147,24 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
     
     def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
         """ Initialise the model with the correct pre-trained weights """
-        pretrained_model = Mistral3Model.from_pretrained(name_text_model)
-        self.load_state_dict(pretrained_model.state_dict(), strict=False)
+        if "Instruct" not in name_text_model:
+            pretrained_model = Mistral3Model.from_pretrained(name_text_model)
+            self.load_state_dict(pretrained_model.state_dict(), strict=False)
+        else:
+            pretrained_model = Mistral3ForConditionalGeneration.from_pretrained(
+                name_text_model,
+                device_map="auto",
+                quantization_config=FineGrainedFP8Config(dequantize=True)
+            )
+            state_dict = pretrained_model.state_dict()
+            new_state_dict = {}
+            nb = len('model.')
+            for k, v in state_dict.items():
+                if k.startswith('model.'):
+                    new_state_dict[k[nb:]] = v
+                else:
+                    new_state_dict[k] = v
+            self.load_state_dict(new_state_dict, strict=False)
         pre_trained_audio_model = AutoModelForSpeechSeq2Seq.from_pretrained(name_audio_model).model.encoder # Keep only the encoder part
         self.audio_encoder.load_state_dict(pre_trained_audio_model.state_dict(), strict=False)
         #assert self.lm_head.weight is self.language_model.embed_tokens.weight # Check tied weights

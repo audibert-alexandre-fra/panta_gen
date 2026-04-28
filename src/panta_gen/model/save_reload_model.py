@@ -34,8 +34,8 @@ print(type(config_model))
 print("save config")
 config_model.save_pretrained(save_path)  # si c'est un objet PretrainedConfig
 print("reload")
-model = PantaMultiModal.from_pretrained(f"/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/model/{save_path}")
+model = PantaMultiModal.from_pretrained(f"/home/getalp/audibeal/panta_genaratif/panta_gen/src/model/{save_path}")
 print(model.dtype)
-config = PantaMultiModalConfig.from_pretrained(f"/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/model/{save_path}")
+config = PantaMultiModalConfig.from_pretrained(f"/home/getalp/audibeal/panta_genaratif/panta_gen/src/model/{save_path}")
 print(config)
 

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import torch
-from panta_gen.data_processing.base_collate import GroupedPantaCollate
+from panta_gen.data_processing.base_collate import GroupedPantaCollate, GroupedPantaCollateInstruct
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
@@ -53,7 +53,7 @@ def dataloader():
         compress_audio_ration=4, 
     )
 
-    collate_fn = GroupedPantaCollate(processor)
+    collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(
         dataset,
         sampler=sampler,
@@ -92,7 +92,7 @@ def dataloader_tar():
 def test_forward_text_to_speech(dataloader, model):
     model.to(dtype=torch.float32)
     for batch in dataloader:
-        model(**batch)
+        print(model(**batch))
 
 
 def test_forward_text_to_speech_tar(dataloader, model):
@@ -102,6 +102,6 @@ def test_forward_text_to_speech_tar(dataloader, model):
 
 
 if __name__ == "__main__":
-    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/pre_trained_weights/instruct"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
     test_forward_text_to_speech(model=model, dataloader=dataloader())

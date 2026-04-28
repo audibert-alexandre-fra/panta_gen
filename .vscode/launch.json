@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/dev/test_instruct.py",
+            "program": "${workspaceFolder}/tests/test_model_instruct_build/test_instruct_model.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }

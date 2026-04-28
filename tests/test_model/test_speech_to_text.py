@@ -88,7 +88,7 @@ def dataloader_tar():
 def test_forward_speech_to_text(dataloader, model):
     model.to(dtype=torch.float32)
     for batch in dataloader:
-        model(**batch)
+        print(model(**batch))
 
 def test_forward_speech_to_text_tar(dataloader_tar, model):
     model.to(dtype=torch.float32)

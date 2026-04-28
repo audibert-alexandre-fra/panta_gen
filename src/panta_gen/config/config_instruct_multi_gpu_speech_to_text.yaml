@@ -16,7 +16,7 @@ model:
 training:
   seed: 50
   batch_size: 32
-  gradient_accumulation_steps: 32
+  gradient_accumulation_steps: 4
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_encoder:
@@ -47,6 +47,7 @@ training:
   training_load_init: "instruct"
   type_ddp: "jeanzay"
   continue_training: false
+  single_task: true
 
 datasets:
   nb_samples_val: 16

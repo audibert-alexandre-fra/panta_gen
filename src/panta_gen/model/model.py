@@ -201,12 +201,12 @@ class PantaMultiModal(PreTrainedModel):
     """ Panta Multi Modal model, with text encoder, audio encoder, audio decoder and picto decoder"""
     _supports_sdpa = True
     all_tied_weights_keys = {
-        "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
+        # "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
         "decoder_audio.lm_head.weight": "decoder_audio.model.embed_tokens.weight",
         "decoder_picto.lm_head.weight": "decoder_picto.model.embed_tokens.weight",
     }
     _tied_weights_keys = {
-        "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
+        # "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
         "decoder_audio.lm_head.weight": "decoder_audio.model.embed_tokens.weight",
         "decoder_picto.lm_head.weight": "decoder_picto.model.embed_tokens.weight",
     }
@@ -230,7 +230,7 @@ class PantaMultiModal(PreTrainedModel):
 
     def tie_weights_hand(self) -> None:
         # text
-        self.text_model.lm_head.weight = self.text_model.language_model.embed_tokens.weight
+        #self.text_model.lm_head.weight = self.text_model.language_model.embed_tokens.weight
         # audio
         self.decoder_audio.lm_head.weight = self.decoder_audio.model.embed_tokens.weight
         # picto
@@ -246,6 +246,7 @@ class PantaMultiModal(PreTrainedModel):
         self.text_model.init_from_pretrained(name_text_model=name_text_model, name_audio_model=name_audio_model)
         self.decoder_audio.init_from_pretrained(name_text_model=name_text_model)
         self.decoder_picto.init_from_pretrained(name_text_model=name_text_model)
+        self.tie_weights_hand()
     
     def get_parameter_vision_adapter(self) -> Iterator[nn.parameter.Parameter]:
         """ Return parameters for audio adapter, which links the vision encoder and the text decoder"""
@@ -602,7 +603,18 @@ class PantaMultiModal(PreTrainedModel):
 
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
-        
+
+    def set_attn(self) -> None:
+        try:
+            import flash_attn
+            self.text_model.language_model.set_attn_implementation("flash_attention_2")
+            self.text_model.vision_tower.set_attn_implementation("flash_attention_2")
+            self.decoder_audio.set_attn_implementation("flash_attention_2")
+            self.decoder_picto.set_attn_implementation("flash_attention_2")
+            logging.info(" Flash attention is set ")
+        except:
+            logging.info(" Flash attention is NOT set ")
+                
     @override
     def generate(
         self,

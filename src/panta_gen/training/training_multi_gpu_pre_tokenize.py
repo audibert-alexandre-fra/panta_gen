@@ -67,6 +67,7 @@ def trainer_dpp(config: dict) -> None:
     bfloat16_training = torch.cuda.is_bf16_supported()
     model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
+    model.set_attn()
     epochs = 0
     steps = 0
     epochs_training_steps = None
@@ -88,15 +89,24 @@ def trainer_dpp(config: dict) -> None:
     if is_main_process:
         model.log_nb_param_model()
         model.log_nb_trainable_param_model()
-    model = DDP(
-        model,
-        device_ids=[local_rank],
-        output_device=local_rank,
-        find_unused_parameters=True,
-        skip_all_reduce_unused_params=True
-        
-    )
-
+    if not config["training"]["single_task"]:
+        display_string_log_multi_gpu(f" DDP multi task", rank=rank)
+        model = DDP(
+            model,
+            device_ids=[local_rank],
+            output_device=local_rank,
+            find_unused_parameters=True,
+            skip_all_reduce_unused_params=True
+        )
+    else:
+        display_string_log_multi_gpu(f" DDP single task", rank=rank)
+        model = DDP(
+            model,
+            device_ids=[local_rank],
+            output_device=local_rank,
+            skip_all_reduce_unused_params=True,
+            static_graph=True
+        )
     ### Training ###
     display_string_log_multi_gpu(" The training will be in fp16" if bfloat16_training else " The training will be in fp32", rank=rank)
     display_string_log_multi_gpu(f"==== Training ====", rank=rank)
