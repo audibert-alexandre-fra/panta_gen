@@ -252,33 +252,47 @@ class PantaMultiModal(PreTrainedModel):
         """ Return parameters for audio adapter, which links the vision encoder and the text decoder"""
         # It is composed of two part: 1) Multi-modal projector 2) Pooling image
         for param in self.text_model.pooling_image.parameters():
-            yield param
+            if param.requires_grad:
+                yield param
         for param in self.text_model.multi_modal_projector.parameters():
-            yield param
+            if param.requires_grad:
+                yield param
 
     def get_parameter_audio_adapter(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameter of the audio adapter which links audio encoder and text decoder"""
-        return self.text_model.audio_adapter.parameters()
+        for param in self.text_model.audio_adapter.parameters():
+            if param.requires_grad:
+                yield param
 
     def get_parameter_vision_encoder(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the vision encoder"""
-        return self.text_model.vision_tower.parameters()
+        for param in self.text_model.vision_tower.parameters():
+            if param.requires_grad:
+                yield param
 
     def get_parameter_audio_encoder(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the audio encoder"""
-        return self.text_model.audio_encoder.parameters()
+        for param in self.text_model.audio_encoder.parameters():
+            if param.requires_grad:
+                yield param            
 
     def get_parameter_llm(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the llm"""
-        return self.text_model.language_model.parameters()
+        for param in self.text_model.language_model.parameters():
+            if param.requires_grad:
+                yield param  
 
     def get_parameter_decoder_audio(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the audio decoder"""
-        return self.decoder_audio.parameters()
+        for param in self.decoder_audio.parameters():
+            if param.requires_grad:
+                yield param  
 
     def get_parameter_decoder_vision(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the picto decoder"""
-        return self.decoder_picto.parameters()
+        for param in self.decoder_picto.parameters():
+            if param.requires_grad:
+                yield param
 
     def _get_optimizers_schedulers(
             self,
@@ -317,59 +331,66 @@ class PantaMultiModal(PreTrainedModel):
         logging.debug(f" All hyperparamerts, lr={lr}, weight_decay={weight_decay}, name_optimizer={name_optimizer}, name_scheduler={name_scheduler}, nb_steps={nb_steps}, training_type={training_type}, min_learning_rate={min_learning_rate}, modality_info={modality_info}, nb_warmup_steps={nb_warmup_steps}")
         if training_type == "adapter_decoder":
             # AUDIO INPUT part
-            optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
-                self.get_parameter_audio_adapter(), lr=learning_rate_adapter, weight_decay=weight_decay
-            )
-            scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
-                optimizer_adapter_audio, 
-                t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
-                lr_min=min_learning_rate,
-                warmup_t=nb_warmup_steps
-            )
-            # VISION INPUT Part
-            optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
-                self.get_parameter_vision_adapter(), lr=learning_rate_adapter, weight_decay=weight_decay
-            )
-            scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
-                optimizer_adapter_vision, 
-                t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
-                lr_min=min_learning_rate,
-                warmup_t=nb_warmup_steps
-            )
-            # DECODER AUDIO output
-            optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                self.get_parameter_decoder_audio(), lr=learning_rate_decoder, weight_decay=weight_decay
-            )
-            scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
-                optimizers_decoders_audio, 
-                t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
-                lr_min=min_learning_rate,
-                warmup_t=nb_warmup_steps
-            )
+            optimizers_tasks = {}
+            schedulers_tasks = {}
+            params_audio_adapter = list(self.get_parameter_audio_adapter())
+            if params_audio_adapter:
+                optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
+                    params_audio_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
+                    optimizer_adapter_audio, 
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.SPEECH2TEXT] = [optimizer_adapter_audio]
+                schedulers_tasks[AvailableTasks.SPEECH2TEXT] = [scheduler_adapter_audio]
 
+            # VISION INPUT Part
+            params_vision_adapter = list(self.get_parameter_vision_adapter())
+            if params_vision_adapter:
+                optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
+                    params_vision_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
+                    optimizer_adapter_vision, 
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.PICTO2TEXT] = [optimizer_adapter_vision]
+                schedulers_tasks[AvailableTasks.PICTO2TEXT] = [scheduler_adapter_vision]
+
+            # DECODER AUDIO output
+            params_decoder_audio = list(self.get_parameter_decoder_audio())
+            if params_decoder_audio:
+                optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
+                    params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay
+                )
+                scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
+                    optimizers_decoders_audio, 
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.TEXT2SPEECH] = [optimizers_decoders_audio]
+                schedulers_tasks[AvailableTasks.TEXT2SPEECH] = [scheduler_decoders_audio]
+            
             # DECODER PICTO output
-            optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                self.get_parameter_decoder_vision(), lr=learning_rate_decoder, weight_decay=weight_decay
-            )
-            scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
-                optimizers_decoders_vision, 
-                t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
-                lr_min=min_learning_rate,
-                warmup_t=nb_warmup_steps
-            )
-            # Assign optimizers and schedulers
-            optimizers_tasks = {
-                AvailableTasks.PICTO2TEXT: [optimizer_adapter_vision],
-                AvailableTasks.TEXT2PICTO: [optimizers_decoders_vision],
-                AvailableTasks.TEXT2SPEECH: [optimizers_decoders_audio],
-                AvailableTasks.SPEECH2TEXT: [optimizer_adapter_audio],
-            }
-            schedulers_tasks = {
-                AvailableTasks.PICTO2TEXT: [scheduler_adapter_vision],
-                AvailableTasks.TEXT2PICTO: [scheduler_decoders_vision],
-                AvailableTasks.TEXT2SPEECH: [scheduler_decoders_audio],
-                AvailableTasks.SPEECH2TEXT: [scheduler_adapter_audio],
-            }
+            params_decoder_vision = list(self.get_parameter_decoder_vision())
+            if params_decoder_vision:
+                optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
+                    params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay
+                )
+                scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
+                    optimizers_decoders_vision, 
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
+                schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
         elif training_type == "encoder_decoder":
             # Audio encoder input
             optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
@@ -566,21 +587,34 @@ class PantaMultiModal(PreTrainedModel):
         logging.info(f"Number of trainable parameters picto decoder: {param_picto_decoder:.2f}M")
     
 
-    def manage_grad(self, training_type: Training_type):
+    def manage_grad(self, training_type: Training_type, tasks_list: list[AvailableTasks]):
         if training_type == 'adapter_decoder':
             # Text 1
             self.text_model.language_model.requires_grad_(False)
             # Audio encoder 2
-            self.text_model.audio_adapter.requires_grad_(True)
+            if AvailableTasks.SPEECH2TEXT in tasks_list:
+                self.text_model.audio_adapter.requires_grad_(True)
+            else:
+                self.text_model.audio_adapter.requires_grad_(False)
             self.text_model.audio_encoder.requires_grad_(False)
             # Audio decoder 1
-            self.decoder_audio.requires_grad_(True)
+            if AvailableTasks.TEXT2SPEECH in tasks_list:
+                self.decoder_audio.requires_grad_(True)
+            else:
+                self.decoder_audio.requires_grad_(False)
             # Picto encoder 3
+            if AvailableTasks.PICTO2TEXT in tasks_list:
+                self.text_model.multi_modal_projector.requires_grad_(True)
+                self.text_model.pooling_image.requires_grad_(True)
+            else:
+                self.text_model.multi_modal_projector.requires_grad_(False)
+                self.text_model.pooling_image.requires_grad_(False)       
             self.text_model.vision_tower.requires_grad_(False)
-            self.text_model.multi_modal_projector.requires_grad_(True)
-            self.text_model.pooling_image.requires_grad_(True)
             # Picto decoder 1
-            self.decoder_picto.requires_grad_(True)
+            if  AvailableTasks.TEXT2PICTO in tasks_list:
+                self.decoder_picto.requires_grad_(True)
+            else:
+                self.decoder_picto.requires_grad_(False)
 
         elif training_type == 'encoder_decoder':
             # Text 1

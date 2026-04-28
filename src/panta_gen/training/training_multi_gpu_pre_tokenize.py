@@ -66,6 +66,8 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
     model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
+    # Remove useless grad
+    model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks)
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
     epochs = 0
@@ -84,8 +86,6 @@ def trainer_dpp(config: dict) -> None:
     # Init sampler
     sampler_training.set_epoch(epochs, starting_steps=epochs_training_steps)
     # Wrapper DDP:
-    # Remove useless grad
-    model.manage_grad(training_type=config["training"]["training_type"])
     if is_main_process:
         model.log_nb_param_model()
         model.log_nb_trainable_param_model()
