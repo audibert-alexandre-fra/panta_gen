@@ -53,11 +53,11 @@ datasets:
       importance: 1
       task: picto2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/cosmo-1M-fr-picto_nllb_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/llm_rag_picto_multisource_180k_processed.json"
     text2picto:
       importance: 2
       task: text2picto
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/cosmo-1M-fr-picto_nllb_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/llm_rag_picto_multisource_180k_processed.json"
 
   

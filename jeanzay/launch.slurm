@@ -5,7 +5,7 @@
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=8
 #SBATCH --hint=nomultithread
-#SBATCH --time=20:00:00
+#SBATCH --time=18:00:00
 #SBATCH --output=./logs_slurm/sst_%j.out
 #SBATCH --error=./logs_slurm/sst_%j.err
 #SBATCH --account=oou@h100
