@@ -46,7 +46,7 @@ def save_optimizers_and_steps(
 
 
 def load_optimizers_and_steps(checkpoint_path: str, optimizers: dict[str, list[torch.optim.Optimizer]], schedulers: dict) -> tuple[dict[str, list[torch.optim.Optimizer]], int, int]:
-    checkpoint = torch.load(str(checkpoint_path))
+    checkpoint = torch.load(str(checkpoint_path), map_location="cpu")
     optimizers_checkpoint = checkpoint['optimizer_state_dict']
     optimizer_groups = {}
     for task, optimizer_list in optimizers.items():

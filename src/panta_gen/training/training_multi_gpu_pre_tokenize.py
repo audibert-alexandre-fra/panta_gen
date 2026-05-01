@@ -86,6 +86,11 @@ def trainer_dpp(config: dict) -> None:
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     display_string_log_multi_gpu(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
+    if config["training"]["init_model"]["name"] is not None:
+        display_string_log_multi_gpu(f"Load model with pre-trained weigths from {config['training']['init_model']['name']}", rank=rank)
+        model.load_model_safetensors(name_to_load=str(folder_to_save / config["training"]["init_model"]["name"]))
+    else:
+        display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
     model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
     # Remove useless grad
