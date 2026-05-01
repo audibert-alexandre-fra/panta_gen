@@ -309,12 +309,14 @@ def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.devic
         for batch in dataloader_val:
             task = batch.pop("task")
             batch = {k: v.to(device) for k, v in batch.items()}
-            output = model(**batch, training_type=config["training"]["training_type"], task=task)
-            dict_output = output.to_dict()
-            for k, v in dict_output.items():
-                if k != "nb_tasks":
-                    total_loss[task.value.name + "_" + k] += v.detach().cpu().float().item()
-                    count_task[task.value.name + "_" + k] += 1
+            with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+                output = model(**batch, training_type=config["training"]["training_type"], task=task)
+                dict_output = output.to_dict()
+                for k, v in dict_output.items():
+                    if k != "nb_tasks":
+                        total_loss[task.value.name + "_" + k] += v.detach().cpu().float().item()
+                        count_task[task.value.name + "_" + k] += 1
+            del output, dict_output, batch
         # Normalize loss
         for task in total_loss:
             total_loss[task] /= count_task[task]

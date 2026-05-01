@@ -16,8 +16,8 @@ model:
 training:
   seed: 50
   batch_size: 32
-  gradient_accumulation_steps: 8
-  batch_size_val: 2
+  gradient_accumulation_steps: 4
+  batch_size_val: 4
   model_text: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
@@ -50,7 +50,7 @@ training:
   single_task: true
 
 datasets:
-  nb_samples_val: 16
+  nb_samples_val: 32
   datasets:
     text2speech:
       importance: 1

@@ -26,6 +26,32 @@ logging.basicConfig(
     ]
 )
 
+
+import torch
+import logging
+
+def log_gpu_state(rank: int, step: str = "") -> None:
+    if not torch.cuda.is_available():
+        logging.info(f"[rank {rank}] No GPU available")
+        return
+    
+    allocated = torch.cuda.memory_allocated(rank) / 1e9
+    reserved  = torch.cuda.memory_reserved(rank) / 1e9
+    total     = torch.cuda.get_device_properties(rank).total_memory / 1e9
+    free      = total - reserved
+    peak      = torch.cuda.max_memory_allocated(rank) / 1e9
+    
+    logging.info(
+        f"[rank {rank}]{f' [{step}]' if step else ''} "
+        f"alloué: {allocated:.2f} GB | "
+        f"pic: {peak:.2f} GB | "
+        f"réservé: {reserved:.2f} GB | "
+        f"libre: {free:.2f} GB | "
+        f"total: {total:.2f} GB"
+    )
+    
+    torch.cuda.reset_peak_memory_stats(rank)
+
 folder_to_save = Path(__file__).resolve().parent/ "checkpoints"
 
 def trainer_dpp(config: dict) -> None:
@@ -140,6 +166,7 @@ def trainer_dpp(config: dict) -> None:
                 is_last = (i == len(sub_batches) - 1)
                 # no_sync sur tous sauf le dernier
                 context = contextlib.nullcontext() if is_last else model.no_sync()
+                log_gpu_state(rank=rank, step=" Before forward")
                 with context:
                     if bfloat16_training:
                         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
@@ -149,7 +176,9 @@ def trainer_dpp(config: dict) -> None:
                         output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
                     # Correct gradient scaling for accumulation
+                    log_gpu_state(rank=rank, step=" Before backward")
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
+                    log_gpu_state(rank=rank, step=" After backward")
             for optimizer in optimizers[task]:
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
@@ -193,6 +222,30 @@ def trainer_dpp(config: dict) -> None:
         mlflow.end_run()
     dist.barrier()
     dist.destroy_process_group()
+
+
+
+import torch
+import logging
+
+def log_gpu_state(step: str = "") -> None:
+    if not torch.cuda.is_available():
+        logging.info("No GPU available")
+        return
+    
+    for i in range(torch.cuda.device_count()):
+        allocated = torch.cuda.memory_allocated(i) / 1e9
+        reserved  = torch.cuda.memory_reserved(i) / 1e9
+        total     = torch.cuda.get_device_properties(i).total_memory / 1e9
+        free      = total - reserved
+        
+        logging.info(
+            f"[GPU {i}]{f' [{step}]' if step else ''} "
+            f"alloué: {allocated:.2f} GB | "
+            f"réservé: {reserved:.2f} GB | "
+            f"libre: {free:.2f} GB | "
+            f"total: {total:.2f} GB"
+        )
 
 
 if __name__ == '__main__':

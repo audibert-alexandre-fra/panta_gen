@@ -128,7 +128,6 @@ def build_config(
         name_text_model,
         device_map="auto",
     )
-    print(model.dtype, "======")
     config = model.config
     del model
     # Add config picto decoder
@@ -195,7 +194,6 @@ class PantaMultiModalOutput:
                 raise NotImplementedError(f" The current training {task} is not implemented")
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
-
 
 class PantaMultiModal(PreTrainedModel):
     """ Panta Multi Modal model, with text encoder, audio encoder, audio decoder and picto decoder"""
@@ -354,7 +352,7 @@ class PantaMultiModal(PreTrainedModel):
                     params_vision_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
                 )
                 scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
-                    optimizer_adapter_vision, 
+                    optimizer_adapter_vision,
                     t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
@@ -491,7 +489,7 @@ class PantaMultiModal(PreTrainedModel):
         vision_feature_layer: None | int | list[int] = None,
         **kwargs
     ) -> Any:
-        if (training_type == "encoder_decoder" or training_type == "decoder_adapter") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
+        if (training_type == "encoder_decoder" or training_type == "adapter_decoder") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
             with torch.no_grad():
                 text_output: Mistral3CausalLMOutputWithPast =  self.text_model(
                     training_type=training_type,

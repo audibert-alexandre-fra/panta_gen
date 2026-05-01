@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=First_Training_STT
+#SBATCH --job-name=First_Training_TTS
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:4
 #SBATCH --ntasks-per-node=4
@@ -13,11 +13,12 @@
 #SBATCH --constraint=h100
 
 module purge
-module load cpuarch/amd
+module load arch/a100
 
 set -x -e
 
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export NCCL_ASYNC_ERROR_HANDLING=1
+export PYTORCH_ALLOC_CONF=expandable_segments:True
 
-srun uv run python -u ../src/panta_gen/training/training_multi_gpu_pre_tokenize.py config_instruct_multi_gpu_text_to_speech.yaml
+srun uv run python -u ../src/panta_gen/training/training_multi_gpu_pre_tokenize.py  config_instruct_multi_gpu_text_to_speech.yaml

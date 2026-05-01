@@ -310,6 +310,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 input_ids, inputs_embeds=inputs_embeds, audio_features=audio_features_extracted
             )
             inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
+            inputs_embeds = inputs_embeds.to(self.language_model.dtype)
 
         outputs = self.language_model(
             attention_mask=attention_mask,

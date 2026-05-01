@@ -27,6 +27,28 @@ logging.basicConfig(
     ]
 )
 
+def log_gpu_state(rank: int, step: str = "") -> None:
+    if not torch.cuda.is_available():
+        logging.info(f"[rank {rank}] No GPU available")
+        return
+    
+    allocated = torch.cuda.memory_allocated(rank) / 1e9
+    reserved  = torch.cuda.memory_reserved(rank) / 1e9
+    total     = torch.cuda.get_device_properties(rank).total_memory / 1e9
+    free      = total - reserved
+    peak      = torch.cuda.max_memory_allocated(rank) / 1e9
+    
+    logging.info(
+        f"[rank {rank}]{f' [{step}]' if step else ''} "
+        f"alloué: {allocated:.2f} GB | "
+        f"pic: {peak:.2f} GB | "
+        f"réservé: {reserved:.2f} GB | "
+        f"libre: {free:.2f} GB | "
+        f"total: {total:.2f} GB"
+    )
+    
+    torch.cuda.reset_peak_memory_stats(rank)
+
 folder_to_save = Path(__file__).resolve().parent/ "checkpoints"
 
 def trainer_dpp(config: dict) -> None:
@@ -70,6 +92,9 @@ def trainer_dpp(config: dict) -> None:
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
+    model.text_model.language_model.gradient_checkpointing_enable()
+    model.decoder_audio.model.gradient_checkpointing_enable()
+    model.decoder_picto.model.gradient_checkpointing_enable()
     epochs = 0
     steps = 0
     epochs_training_steps = None
@@ -108,7 +133,7 @@ def trainer_dpp(config: dict) -> None:
             static_graph=True
         )
     ### Training ###
-    display_string_log_multi_gpu(" The training will be in fp16" if bfloat16_training else " The training will be in fp32", rank=rank)
+    display_string_log_multi_gpu(" The training will be in bf16" if bfloat16_training else " The training will be in fp32", rank=rank)
     display_string_log_multi_gpu(f"==== Training ====", rank=rank)
     # Gradient accumulation: To avoid error, accumulate gradients will be done inside the batch, i.e the batch will be decomposed into sub batchs
     # implicite constraintes: batch size should be multiple of gradient_accumulation_steps
@@ -137,7 +162,6 @@ def trainer_dpp(config: dict) -> None:
                 is_last = (i == len(sub_batches) - 1)
                 # no_sync sur tous sauf le dernier
                 context = contextlib.nullcontext() if is_last else model.no_sync()
-                print(torch.cuda.memory_summary(), i)
                 with context:
                     if bfloat16_training:
                         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
@@ -148,6 +172,8 @@ def trainer_dpp(config: dict) -> None:
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
                     # Correct gradient scaling for accumulation
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
+                    del output
+                    del loss
             for optimizer in optimizers[task]:
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)

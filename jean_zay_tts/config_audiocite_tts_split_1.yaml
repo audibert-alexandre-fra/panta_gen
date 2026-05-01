@@ -14,7 +14,7 @@ model:
 
 datasets:
   datasets:
-    audiocite_tts:
+    audiocite_tts_split_1:
       importance: 1
       task: text2speech
       paths:
