@@ -16,7 +16,7 @@ model:
 training:
   seed: 50
   batch_size: 32
-  gradient_accumulation_steps: 8
+  gradient_accumulation_steps: 16
   batch_size_val: 4
   model_text: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_encoder:
@@ -37,7 +37,7 @@ training:
   min_learning_rate: 0.0000001
   init_model:
     from_scratch: true
-    name: "text_to_speech_instuct_step_8000"
+    name: "text_to_speech_instuct_step_14000"
   steps_evaluate_model: 2000
   apply_upsampling: true
   steps_save_model: 2000
