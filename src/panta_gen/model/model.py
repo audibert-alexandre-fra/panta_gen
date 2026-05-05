@@ -389,70 +389,70 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
                 schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
-            elif training_type == "encoder_decoder":
-                print("encccoooder")
-                optimizers_tasks = {}
-                schedulers_tasks = {}
+        elif training_type == "encoder_decoder":
+            print("encccoooder")
+            optimizers_tasks = {}
+            schedulers_tasks = {}
 
-                # Audio encoder input
-                params_audio_encoder = list(self.get_parameter_audio_encoder())
-                if params_audio_encoder:
-                    optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
-                        params_audio_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
-                    )
-                    scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
-                        optimizer_encoder_audio, 
-                        t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
-                        lr_min=min_learning_rate,
-                        warmup_t=nb_warmup_steps
-                    )
-                    optimizers_tasks[AvailableTasks.SPEECH2TEXT] = [optimizer_encoder_audio]
-                    schedulers_tasks[AvailableTasks.SPEECH2TEXT] = [scheduler_encoder_audio]
+            # Audio encoder input
+            params_audio_encoder = list(self.get_parameter_audio_encoder())
+            if params_audio_encoder:
+                optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
+                    params_audio_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
+                    optimizer_encoder_audio, 
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.SPEECH2TEXT] = [optimizer_encoder_audio]
+                schedulers_tasks[AvailableTasks.SPEECH2TEXT] = [scheduler_encoder_audio]
 
-                # Vision encoder input
-                params_vision_encoder = list(self.get_parameter_vision_encoder())
-                if params_vision_encoder:
-                    optimizer_encoder_vision = optimizer_constructor(name_optimizer)(
-                        params_vision_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
-                    )
-                    scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
-                        optimizer_encoder_vision, 
-                        t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
-                        lr_min=min_learning_rate,
-                        warmup_t=nb_warmup_steps
-                    )
-                    optimizers_tasks[AvailableTasks.PICTO2TEXT] = [optimizer_encoder_vision]
-                    schedulers_tasks[AvailableTasks.PICTO2TEXT] = [scheduler_encoder_vision]
+            # Vision encoder input
+            params_vision_encoder = list(self.get_parameter_vision_encoder())
+            if params_vision_encoder:
+                optimizer_encoder_vision = optimizer_constructor(name_optimizer)(
+                    params_vision_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
+                    optimizer_encoder_vision, 
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.PICTO2TEXT] = [optimizer_encoder_vision]
+                schedulers_tasks[AvailableTasks.PICTO2TEXT] = [scheduler_encoder_vision]
 
-                # Decoder audio output
-                params_decoder_audio = list(self.get_parameter_decoder_audio())
-                if params_decoder_audio:
-                    optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                        params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay
-                    )
-                    scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
-                        optimizers_decoders_audio, 
-                        t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
-                        lr_min=min_learning_rate,
-                        warmup_t=nb_warmup_steps
-                    )
-                    optimizers_tasks[AvailableTasks.TEXT2SPEECH] = [optimizers_decoders_audio]
-                    schedulers_tasks[AvailableTasks.TEXT2SPEECH] = [scheduler_decoders_audio]
+            # Decoder audio output
+            params_decoder_audio = list(self.get_parameter_decoder_audio())
+            if params_decoder_audio:
+                optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
+                    params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay
+                )
+                scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
+                    optimizers_decoders_audio, 
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.TEXT2SPEECH] = [optimizers_decoders_audio]
+                schedulers_tasks[AvailableTasks.TEXT2SPEECH] = [scheduler_decoders_audio]
 
-                # Decoder picto output
-                params_decoder_vision = list(self.get_parameter_decoder_vision())
-                if params_decoder_vision:
-                    optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                        params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay
-                    )
-                    scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
-                        optimizers_decoders_vision, 
-                        t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
-                        lr_min=min_learning_rate,
-                        warmup_t=nb_warmup_steps
-                    )
-                    optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
-                    schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
+            # Decoder picto output
+            params_decoder_vision = list(self.get_parameter_decoder_vision())
+            if params_decoder_vision:
+                optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
+                    params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay
+                )
+                scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
+                    optimizers_decoders_vision, 
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
+                schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
         else:
             raise NotImplementedError(f"Training type {training_type} not implemented")
         return optimizers_tasks, schedulers_tasks
