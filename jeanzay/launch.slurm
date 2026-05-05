@@ -21,4 +21,4 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 export NCCL_ASYNC_ERROR_HANDLING=1
 export PYTORCH_ALLOC_CONF=expandable_segments:True
 
-srun uv run python -u ../src/panta_gen/training/training_multi_gpu_pre_tokenize.py config_instruct_multi_gpu_speech_to_text.yaml
+srun uv run python -u ../src/panta_gen/training/training_multi_gpu_pre_tokenize.py config_instruct_multi_gpu_speech_to_text_encoder.yaml
