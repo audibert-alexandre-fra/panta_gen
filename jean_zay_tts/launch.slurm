@@ -1,11 +1,11 @@
 #!/bin/bash
-#SBATCH --job-name=First_Training_TTS
+#SBATCH --job-name=First_Training_TTS-3E-4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:4
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=8
 #SBATCH --hint=nomultithread
-#SBATCH --time=18:00:00
+#SBATCH --time=9:00:00
 #SBATCH --output=./logs_slurm/sst_%j.out
 #SBATCH --error=./logs_slurm/sst_%j.err
 #SBATCH --account=oou@h100

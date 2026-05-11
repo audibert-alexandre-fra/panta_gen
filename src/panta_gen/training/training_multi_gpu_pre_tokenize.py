@@ -92,7 +92,8 @@ def trainer_dpp(config: dict) -> None:
     else:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
-    model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
+    model.to(device=local_device, dtype=torch.bfloat16 if bfloat16_training else torch.float32)
+    display_string_log_multi_gpu(f"Model moved to {local_device} with dtype {model.dtype}", rank=rank)
     # Remove useless grad
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
@@ -179,6 +180,7 @@ def trainer_dpp(config: dict) -> None:
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
                     del output
                     del loss
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float(config["training"]["gradient_clip"]))
             for optimizer in optimizers[task]:
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)

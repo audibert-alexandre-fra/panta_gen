@@ -732,6 +732,17 @@ class PantaMultiModal(PreTrainedModel):
             hidden_without_last = torch.cat(first_concat, dim=-2)
             # hidden_states_text = torch.cat([hidden_without_last, last_hidden_concat], dim=-2)
             hidden_states_text = hidden_without_last
+            labels = torch.clone(sequences)
+            inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+            for i, ids in enumerate(labels):
+                # Trouve la position de [/INST]
+                inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+                labels[i, :inst_end_pos + 1] = -100
+            labels[
+                (labels == processor.tokenizer.pad_token_id) |
+                (labels == processor.tokenizer.bos_token_id)
+            ] = -100
+            labels = labels[:, :-1] # TODO not very good
         else:
             hidden_states_text = self.text_model(
                 input_ids=input_ids,
@@ -803,7 +814,7 @@ class PantaMultiModal(PreTrainedModel):
                 pad_token_id=processor.pad_token_id_audio,
                 do_sample=True,
                 temperature=0.7,
-                top_k=50,
+                top_p=0.95,
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         return output_dict

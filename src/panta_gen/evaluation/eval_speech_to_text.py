@@ -59,10 +59,10 @@ def eval_speech_to_text(
 
 
 if __name__ == '__main__':
-    name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "speech_instuct_step_20000"
+    checkpoint_name = "speech_to_text_instuct_encoder"
+    name_config = "config_instruct_multi_gpu_text_to_speech.yaml"
     dataset_name = "test_processed.json"
-    max_nb_exemples = 20
+    max_nb_exemples = 4
     instruct = True
 
     device = get_available_device()
@@ -87,11 +87,6 @@ if __name__ == '__main__':
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
-    )
-    model = build_model(
-        checkpoints_path=checkpoint_path,
-        processor=processor,
-        config=config
     )
 
     if instruct:
