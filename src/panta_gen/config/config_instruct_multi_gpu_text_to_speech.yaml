@@ -37,7 +37,7 @@ training:
   min_learning_rate: 0.0000001
   init_model:
     from_scratch: true
-    name: "text_to_speech_instuct_step_18000"
+    name: "text_to_speech_instuct_step_42000"
   steps_evaluate_model: 2000
   apply_upsampling: true
   steps_save_model: 2000
