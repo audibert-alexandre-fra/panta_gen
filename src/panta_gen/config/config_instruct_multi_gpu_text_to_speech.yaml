@@ -28,19 +28,19 @@ training:
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.0003
-  nb_steps: 4000
+  nb_steps: 200000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 2000
+  nb_warmup_steps: 5000
   gradient_clip: 1.0
   min_learning_rate: 0.0000001
   init_model:
     from_scratch: true
-    name: "text_to_speech_instuct_step_42000"
+    name: null
   steps_evaluate_model: 2000
   apply_upsampling: true
-  steps_save_model: 2000
+  steps_save_model: 10000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
@@ -50,7 +50,7 @@ training:
   single_task: true
 
 datasets:
-  nb_samples_val: 64
+  nb_samples_val: 128
   datasets:
     text2speech:
       importance: 1
