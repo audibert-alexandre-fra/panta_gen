@@ -7,7 +7,7 @@
 #SBATCH --hint=nomultithread
 #SBATCH --time=15:00:00
 #SBATCH --output=./logs_slurm/sst_%j.out
-#SBATCH --error=./logs_slurm/sst3_E_4_%j.err
+#SBATCH --error=./logs_slurm/sst1_E_4_%j.err
 #SBATCH --account=oou@h100
 #SBATCH --mail-type=BEGIN,FAIL,ABORT,END
 #SBATCH --constraint=h100
