@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=First_Training_TTS-3E-4
+#SBATCH --job-name=First_Training_TTS-1E-4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:4
 #SBATCH --ntasks-per-node=4
