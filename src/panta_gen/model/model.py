@@ -695,8 +695,10 @@ class PantaMultiModal(PreTrainedModel):
         global_tokens: torch.Tensor = None,
         max_length_text: int = 50,
         max_length_audio: int = 300,
-        max_length_picto: int = 50
+        max_length_picto: int = 50,
+        return_generated_text_only: bool=True, 
     ):
+        len_input_sequence = input_ids.size(1)
         output_dict = {}
         if generate_text:
             text_output = self.text_model.generate(
@@ -817,6 +819,8 @@ class PantaMultiModal(PreTrainedModel):
                 top_p=0.95,
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
+        if return_generated_text_only:
+            output_dict["text"] = output_dict["text"][:, len_input_sequence:]
         return output_dict
         
 

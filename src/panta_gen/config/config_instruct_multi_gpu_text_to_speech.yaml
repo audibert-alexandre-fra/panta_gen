@@ -38,9 +38,9 @@ training:
   init_model:
     from_scratch: true
     name: null
-  steps_evaluate_model: 2000
+  steps_evaluate_model: 5000
   apply_upsampling: true
-  steps_save_model: 10000
+  steps_save_model: 50000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true

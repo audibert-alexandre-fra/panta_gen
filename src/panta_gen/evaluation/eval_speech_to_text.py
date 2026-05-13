@@ -109,14 +109,14 @@ if __name__ == '__main__':
         jsons_path=[str(json_path)],
         task=AvailableTasks.SPEECH2TEXT,
     )
-    sub_dataset = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=False)
-    print("nb elements", len(sub_dataset))
+    #sub_dataset = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=False)
+    print("nb elements", len(dataset))
     if instruct:
         collate = SpeechToAllInferInstruct(processor)
     else:
         collate = SpeechToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(
-        dataset=sub_dataset,
+        dataset=dataset,
         batch_size=2,
         shuffle=True,
         collate_fn=collate,

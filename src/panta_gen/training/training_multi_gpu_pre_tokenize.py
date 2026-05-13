@@ -195,7 +195,7 @@ def trainer_dpp(config: dict) -> None:
                 mlflow.log_metrics(dict_log, step=steps)
                 print(dict_log)
             # Stop Training
-            if steps >= config["training"]["nb_steps"] or steps > 10_000:# To remove
+            if steps >= config["training"]["nb_steps"]:# To remove
                 break
             # Evaluate model
             if steps % config["training"]["steps_evaluate_model"] == 0:
