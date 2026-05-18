@@ -220,7 +220,7 @@ class TextToSpeechCollateFT(PantaCollate):
         
         # We use our audio tokenizer to process the speech input for our decoder
         tokens = self.processor.audio_tokenizer.process_input(
-            attention_mask_text=batch_enc["attention_mask"],
+            nb_text_token=batch_enc["attention_mask"].sum(dim=1),
             audio_paths=[single_input["speech_path"] for single_input in batch],
             global_tokens_conditioning=self.audio_token
         )
@@ -494,6 +494,82 @@ class TextToPictoInstructCollate(PantaCollate):
         ] = -100
         # Ignore padding and text tokens
         batch_enc["labels_picto"] = labels_pictos
+        batch_enc["labels"] = labels
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc
+
+
+class TextToSpeechInstructCollateStaticSpeaker(PantaCollate):
+    def __init__(self, tokens: Tensor, processor: PantaProcessor) -> None:
+        super().__init__()
+        self.tokens_speaker = tokens
+        self.processor = processor
+
+    @override
+    def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
+        """ Take text as input and output speech
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Output should contain, text input, text mask for the llm and / audio input / audio mask for the audio decoder. Label for text and audio.
+        """
+        # For text as input we only need to add the eos which is missing in base mistral tokenizer
+        batch_enc = self.processor(
+            text=[
+                self.processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": single_input["text"]},
+                             ]
+                            }
+                        ]
+
+                    )[0]
+                for single_input in batch
+            ],
+            max_length=self.processor.model_max_length,
+            return_tensors="pt",
+            truncation=True,
+            padding=True
+        )
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        inst_end_token_id = self.processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+
+        # We use our audio tokenizer to process the speech input for our decoder need to build te
+        tokens = self.processor.audio_tokenizer.process_input(
+            nb_text_token=(labels != -100).int().sum(dim=1),
+            audio_paths=[single_input["speech_path"] for single_input in batch],
+            global_tokens_conditioning=self.tokens_speaker
+        )
+        # Truncate to the maximum length
+        tokens = tokens[:, :self.processor.model_max_length]
+        # In our model everything is left padding (or at least should be) the only token for attention is pad
+        batch_enc["attention_mask_audio"] = (tokens != self.processor.pad_token_id_audio).long()
+        batch_enc["input_ids_speech"] = tokens
+        
+        #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
+        # and tokens for accoustic representation
+        labels_speech = torch.clone(tokens)
+        labels_speech[
+            (labels_speech < self.processor.audio_tokenizer.min_index_to_predict) &
+            (labels_speech != self.processor.audio_tokenizer.special_token.EOS_SEM)
+        ] = -100
+        batch_enc["labels_speech"] = labels_speech
         batch_enc["labels"] = labels
         batch_enc["task"] = batch[0]["task"]
         return batch_enc
