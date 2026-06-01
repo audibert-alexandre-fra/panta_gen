@@ -783,6 +783,12 @@ class PantaMultiModal(PreTrainedModel):
                 max_new_tokens=max_length_picto,
                 eos_token_id=processor.eos_token_id_picto,
                 pad_token_id=processor.pad_token_id_picto,
+                # --- Beam search ---
+                num_beams=4,                  # Nombre de beams (>1 active le beam search)
+                early_stopping=True,          # Stoppe quand tous les beams atteignent EOS
+                no_repeat_ngram_size=2,       # Évite la répétition de n-grams (optionnel)
+                length_penalty=1.0,           # <1 = séquences courtes, >1 = longues (optionnel)
+                num_return_sequences=1,       # Combien de séquences retourner (≤ num_beams)
             )
             output_dict["picto"] = picto_output.sequences
         if output_speech:
@@ -815,8 +821,9 @@ class PantaMultiModal(PreTrainedModel):
                 eos_token_id=processor.eos_token_id_audio,
                 pad_token_id=processor.pad_token_id_audio,
                 do_sample=True,
-                temperature=0.7,
-                top_p=0.95,
+                num_beams=3,
+                temperature=0.6,
+                top_p=0.9
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         if return_generated_text_only:

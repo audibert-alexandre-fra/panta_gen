@@ -66,11 +66,29 @@ def dataloader():
 
 
 def test_forward_text_to_picto(dataloader, model_instruct):
+    config = read_config(
+        Path(__file__).resolve().parent.parent.parent
+        / "src"
+        / "panta_gen"
+        / "config_instruct"
+        / "config.yaml"
+    )
+    processor = PantaProcessor(
+        model_max_length=2000,
+        audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
+    )
     for batch in dataloader:
-        model_instruct(**batch)
+        print(processor.tokenizer.decode(batch["input_ids"]))
+        raise
+        print(model_instruct(**batch))
+        raise
 
 
 if __name__ == "__main__":
-    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/pre_trained_weights/instruct"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
-    test_forward_text_to_picto(model=model, dataloader=dataloader())
+    test_forward_text_to_picto(model_instruct=model, dataloader=dataloader())

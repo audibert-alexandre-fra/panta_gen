@@ -57,7 +57,7 @@ def pre_tokenize(task, dataset_name, jsons_path, processor, device, instruct=Fal
     records_chunk = []
     writer = None
     output_path = f"{dataset_name}.parquet"
-
+    print(f"Start processing dataset name {output_path}")
     for i, batch in tqdm(enumerate(dataloader)):
         task_val = batch.pop('task')
         assert task_val is not None, "Task should not be None"

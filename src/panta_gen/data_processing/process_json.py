@@ -8,9 +8,9 @@ from panta_gen.data_processing.utils import audio_meta_data, nettoyer_texte, rea
 from panta_gen.processor.base_processor import PantaProcessor
 
 
-NB_MIN_WORDS = 2
+NB_MIN_WORDS = 1
 NB_MIN_PICTO = 1
-MIN_DURATION_SPEECH = 2
+MIN_DURATION_SPEECH = 1
 
 
 def process_text(text: str) -> bool:
@@ -27,7 +27,7 @@ def process_text(text: str) -> bool:
 def process_picto(picto: list[str], processor: PantaProcessor, text: str | None) -> bool:
     """Process picto and check if it is valid"""
     if text is not None:
-        if len(nettoyer_texte(text)) > len(picto) * 2.5:
+        if False:#len(nettoyer_texte(text)) > len(picto) * 2.5: # To removes
             print(len(picto), len(nettoyer_texte(text)))
             print(nettoyer_texte(text))
             print(f"Text is too long compared to picto, text: {text}, picto: {picto}")

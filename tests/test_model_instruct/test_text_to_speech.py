@@ -92,16 +92,16 @@ def dataloader_tar():
 def test_forward_text_to_speech(dataloader, model_instruct):
     model_instruct.to(dtype=torch.float32)
     for batch in dataloader:
-        model_instruct(**batch)
+        print(model_instruct(**batch))
 
 
 def test_forward_text_to_speech_tar(dataloader, model_instruct):
     model_instruct.to(dtype=torch.float32)
     for batch in dataloader:
-        model_instruct(**batch)
+        print(model_instruct(**batch))
 
 
 if __name__ == "__main__":
-    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/model/test_panta_multimodal"
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/pre_trained_weights/instruct"
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
-    test_forward_text_to_speech(model=model, dataloader=dataloader())
+    test_forward_text_to_speech(model_instruct=model, dataloader=dataloader())

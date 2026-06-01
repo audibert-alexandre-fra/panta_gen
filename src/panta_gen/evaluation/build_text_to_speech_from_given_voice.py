@@ -9,7 +9,8 @@ from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.evaluation import eval_text_to_speech
 from panta_gen.evaluation.metrics import eval_audio_generation, evaluate_picto_generation, evaluate_text_generation
-from panta_gen.evaluation.utils import build_model
+from panta_gen.evaluation.speaker_tokens import SPEAKER_TOKENS
+from panta_gen.evaluation.utils import build_model, build_model_instruct
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
@@ -19,7 +20,7 @@ import soundfile as sf
 
 
 
-def eval_text_to_speech_single(model: nn.Module, processor: PantaProcessor, processed_data, device="cpu"):
+def eval_text_to_speech_single(model: nn.Module, processor: PantaProcessor, processed_data, use_predefined_tokens: bool=False, device="cpu"):
     model.eval()
     all_global_tokens = []
     all_semantic_tokens = []
@@ -27,8 +28,11 @@ def eval_text_to_speech_single(model: nn.Module, processor: PantaProcessor, proc
     all_path_audio_ground_truth = []
     (data, ground_truth) =  processed_data
     data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
-    global_tokens, _ = processor.encode_audio(ground_truth["speech"])
-    global_tokens = torch.stack(global_tokens)
+    if not use_predefined_tokens:
+        global_tokens, _ = processor.encode_audio(ground_truth["speech"])
+        global_tokens = torch.stack(global_tokens)
+    else:
+        global_tokens = SPEAKER_TOKENS.repeat(len(ground_truth["speech"]), 1)
     output = model.generate(
         **data,
         processor=processor,
@@ -65,12 +69,13 @@ def eval_text_to_speech_single(model: nn.Module, processor: PantaProcessor, proc
 
 
 if __name__ == '__main__':
-    checkpoint_name = "text_to_speech_instuct"
+    checkpoint_name = "text_to_speech_ft_5e5"
     name_config = "config_instruct_multi_gpu_text_to_speech.yaml"
-    path_to_voice = "lou.wav"
+    path_to_voice = "didier.wav"
     generate_answere = False
+    use_predefined_tokens = True
     phrase = [
-    "Coucou moi c'est Lou. J'adore les chats, l'escalade, Valentin et les jeux de société. Et je suis ravi de faire votre connaissance !",
+        "Bonjour à tous et à toutes pour cette réunion Pantagruel. Le sujet abordé dans cette présentation sera la création de model génératif. On évoquera notamment les modalités text, paraole et pictogramme"
     ]
     device = get_available_device()
     checkpoint_path = (
@@ -88,22 +93,21 @@ if __name__ == '__main__':
         / "config"
         / f"{name_config}"
     )
+    audio_tokenizer = BiCodecPantaTokenizer(device=device)
+    #audio_tokenizer.tokenizer.load_trained_model("val_loss_234.4171_lr_65.safetensors")
     processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device=device),
+        audio_tokenizer = audio_tokenizer,
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
 
-    model = build_model(
+    model = build_model_instruct(
         checkpoints_path=checkpoint_path,
-        processor=processor,
-        config=config
     )
     print(model.dtype)
-    raise
     model.to(device)
     collate = Text2SpeechInstructInferenceFromSingleVoice(processor=processor)
     processed_data = collate(batch=phrase, path_to_voice=path_to_voice, generate_answere=generate_answere)
-    results = eval_text_to_speech_single(model=model, processor=processor, processed_data=processed_data, device=device)
+    results = eval_text_to_speech_single(model=model, processor=processor, processed_data=processed_data, device=device, use_predefined_tokens=use_predefined_tokens)
     print(results)

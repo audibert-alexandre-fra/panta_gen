@@ -103,12 +103,15 @@ def pre_tokenize_fixed_voice(
         writer.close()
 
 
-def process_all_dataset_fixed_voice(config: dict, instruct: bool=False) -> None:
+def process_all_dataset_fixed_voice(config: dict, instruct: bool=False, speaker_tokens: torch.Tensor=None) -> None:
     """
     Process all datasets in a config file
     """
     # check that dataset name are different
+    if not(instruct):
+        raise ValueError(" For fixed voice pre-tokenized only instruct is supported")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    speaker_tokens = speaker_tokens.to(device)
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
@@ -128,7 +131,8 @@ def process_all_dataset_fixed_voice(config: dict, instruct: bool=False) -> None:
                      jsons_path=list(set(dataset_info["paths"])),
                      processor=processor,
                      device=device,
-                     instruct=instruct
+                     instruct=instruct,
+                     fixed_voice_token=speaker_tokens
         ) # list set to remvoe duplicates
 
 

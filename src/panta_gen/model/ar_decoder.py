@@ -147,3 +147,28 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
             # If we're in cached decoding stage, hidden states text should be None if it is not the first step
             model_inputs["hidden_states_text"] = hidden_states_text
         return model_inputs
+
+
+    def _expand_inputs_for_generation(
+        self,
+        expand_size: int = 1,
+        is_encoder_decoder: bool = False,
+        input_ids: torch.LongTensor = None,
+        **model_kwargs,
+    ):
+        nb_element_per_batch = (input_ids == self.text_id_token).sum(dim=1)
+        hidden_text = model_kwargs.pop("hidden_states_text", None)
+
+        input_ids, model_kwargs = super()._expand_inputs_for_generation(
+            expand_size=expand_size,
+            is_encoder_decoder=is_encoder_decoder,
+            input_ids=input_ids,
+            **model_kwargs,
+        )
+        if hidden_text is not None:
+            chunks = torch.split(hidden_text, nb_element_per_batch.tolist(), dim=0)
+            hidden_text = torch.cat(
+                [chunk for chunk in chunks for _ in range(expand_size)], dim=0
+            )
+            model_kwargs["hidden_states_text"] = hidden_text
+        return input_ids, model_kwargs

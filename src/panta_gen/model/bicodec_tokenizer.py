@@ -24,7 +24,7 @@ from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2Model
 from panta_gen.model.utils_bicodec.audio import load_audio
 from panta_gen.model.utils_bicodec.bicodec import BiCodec
 from panta_gen.model.utils_bicodec.file import load_config
-
+from safetensors.torch  import load_file, load_model
 
 
 class BiCodecTokenizer:
@@ -57,6 +57,12 @@ class BiCodecTokenizer:
         ).to(self.device)
         self.feature_extractor.eval()
         self.feature_extractor.config.output_hidden_states = True
+
+    def load_trained_model(self, path_to_model):
+        current_path = Path(__file__).resolve().parent.parent / "pre_trained_weights" / "bicodec" / "BiCodec" / path_to_model
+        state_dict = load_file(current_path)
+        state_dict = {k: v for k, v in state_dict.items() if "window" not in k}
+        self.model.load_state_dict(state_dict, strict=False)
 
     def get_ref_clip(self, wav: np.ndarray) -> np.ndarray:
         """Get reference audio clip for speaker embedding."""

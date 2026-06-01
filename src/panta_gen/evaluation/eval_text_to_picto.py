@@ -6,6 +6,7 @@ import torch
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate_infer import Text2PictoInstruct, TextToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
+from panta_gen.data_processing.utils import save_json
 from panta_gen.evaluation.build_display_picto import create_pdf_vertical_images
 from panta_gen.evaluation.eval_speech_to_text import build_model
 from panta_gen.evaluation.metrics import evaluate_picto_generation
@@ -36,7 +37,7 @@ def preprocess(list_picto = list[list[str | int]]) -> list[list[str]]:
          for pictos in list_picto 
     ]
 
-NB_VISUALISATION = 20
+NB_VISUALISATION = 30
 
 def eval_text_to_picto(
         model: nn.Module,
@@ -82,6 +83,7 @@ def eval_text_to_picto(
     all_generated = preprocess(all_generated)
     all_ground_truth = preprocess(all_ground_truth)
     if display :
+        output_id_save = []
         current_path = Path(__file__).resolve().parent
         folder_pred = "pred_picto"
         fodler_ground_true = "picto_ground_truth"
@@ -94,6 +96,7 @@ def eval_text_to_picto(
         output_json = []
         for index, (ground_true, pred, text) in enumerate(zip(all_ground_truth, all_generated, all_text)):
             single_output = {}
+            single_ouput_id_save = {}
             score =  evaluate_picto_generation(ground_true=[ground_true], generated=[pred])
             path_to_save_true = current_path / fodler_ground_true / f"{index}.png"
             path_to_save_pred = current_path / folder_pred / f"{index}.png"
@@ -103,8 +106,13 @@ def eval_text_to_picto(
             single_output["score"] = score
             single_output["pred"] = path_to_save_pred
             single_output["ground_true"] = path_to_save_true
+            single_ouput_id_save["text"] = text
+            single_ouput_id_save["pred"] = pred
+            single_ouput_id_save["ground_true"] = ground_true            
             output_json.append(single_output)
+            output_id_save.append(single_ouput_id_save)
         create_pdf_vertical_images([single_output for index, single_output in enumerate(output_json) if index < NB_VISUALISATION])
+        save_json(path="data_display_id.json", data=output_id_save)
     logging.info(f"Generated {len(all_generated)} samples")
     print(all_ground_truth)
     print("=====")
@@ -115,9 +123,9 @@ def eval_text_to_picto(
 
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "speech_instuct_single_step_28000"
-    dataset_name =  "llm_rag_test.jon"
-    max_nb_exemples = 20
+    checkpoint_name = "text_to_picto_instuct_step_60000"
+    dataset_name =  "data_procssed.json"
+    max_nb_exemples = 40
     instruct = True
     
     device = get_available_device()
@@ -175,7 +183,7 @@ if __name__ == '__main__':
     dataloader = torch.utils.data.DataLoader(
         dataset=sub,
         batch_size=4,
-        shuffle=True,
+        shuffle=False,
         collate_fn=collate,
     )
     results = eval_text_to_picto(model=model, processor=processor, dataloader=dataloader, device=device, display=True)

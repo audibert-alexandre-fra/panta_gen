@@ -1,0 +1,26 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+
+datasets:
+  datasets:
+    nadine_short:
+      importance: 1
+      task: text2speech
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/data_ft_processed.json"
+    nadine_long:
+      importance: 1
+      task: text2speech
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/test2speech_nadine_processed.json"
