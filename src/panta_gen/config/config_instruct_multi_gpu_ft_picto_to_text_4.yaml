@@ -22,31 +22,31 @@ training:
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  experiment_name: "picto_to_text_ft_instruct"
-  run_name: "picto_to_text_ft_instruct_final"
-  training_type: "adapter_decoder"
-  learning_rate: 0.0001
-  learning_rate_adapter: 0.0001
-  learning_rate_decoder: 0.0001
-  nb_steps: 50000
+  experiment_name: "picto_to_text_ft_instruct1e5"
+  run_name: "picto_to_text_ft_instruct_final1e5"
+  training_type: "encoder_decoder"
+  learning_rate: 0.00001
+  learning_rate_adapter: 0.00001
+  learning_rate_decoder: 0.00001
+  nb_steps: 10000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 2000
+  nb_warmup_steps: 500
   gradient_clip: 1.0
-  min_learning_rate: 0.000001
+  min_learning_rate: 0.0000001
   init_model:
-    from_scratch: true
-    name: null
+    from_scratch: false
+    name: "picto_to_text_ft_instruct_final"
   steps_evaluate_model: 2000
   apply_upsampling: false
-  steps_save_model: 5000
+  steps_save_model: 2000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
   training_load_init: "instruct"
   type_ddp: "jeanzay"
-  continue_training: false
+  continue_training: true
   single_task: true
 
 datasets:

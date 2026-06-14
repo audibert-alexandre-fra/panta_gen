@@ -181,8 +181,6 @@ def trainer_dpp(config: dict) -> None:
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
                     del output
                     del loss
-            if is_main_process:
-                logging.info("step")
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float(config["training"]["gradient_clip"]))
             for optimizer in optimizers[task]:
                 optimizer.step()
