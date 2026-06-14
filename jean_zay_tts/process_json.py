@@ -33,10 +33,6 @@ def process_json_path(path_data: str) -> None:
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description="Process json file to check if everything is ok")
-    parser.add_argument(
-        "path_data",
-        type=str,
-    )
-    args = parser.parse_args()
-    process_json_path(args.path_data)
+    current_dir = Path(__file__).parent
+    for json_file in current_dir.glob("*.json"):
+        process_json_path(json_file.stem)

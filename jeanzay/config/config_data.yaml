@@ -14,12 +14,13 @@ model:
 
 datasets:
   datasets:
-    jodas_5_stt:
+    epac_stt:
       importance: 1
       task: speech2text
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_5stt_processed.json"
-
-    
-
-  
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/data_ft.json"
+    mls_stt:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/test2speech_nadine.json"

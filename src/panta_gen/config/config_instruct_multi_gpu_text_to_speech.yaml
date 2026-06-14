@@ -37,16 +37,16 @@ training:
   min_learning_rate: 0.0000001
   init_model:
     from_scratch: true
-    name: null
+    name: text_to_speech_instuct_step_130000
   steps_evaluate_model: 5000
   apply_upsampling: true
-  steps_save_model: 50000
+  steps_save_model: 5000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
   training_load_init: "instruct"
   type_ddp: "jeanzay"
-  continue_training: false
+  continue_training: true
   single_task: true
 
 datasets:

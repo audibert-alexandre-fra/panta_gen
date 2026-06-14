@@ -83,7 +83,8 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
     display_string_log_multi_gpu("Build Model", rank=rank)
     path_to_load = str(current_path.parent / "pre_trained_weights" / config["training"]["training_load_init"])
-    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
+    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True, torch_dtype=torch.bfloat16)
+    logging.info(f"audio_encoder dtype: {next(model.text_model.audio_encoder.parameters()).dtype}")
     display_string_log_multi_gpu(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     if config["training"]["init_model"]["name"] is not None:
@@ -180,6 +181,8 @@ def trainer_dpp(config: dict) -> None:
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
                     del output
                     del loss
+            if is_main_process:
+                logging.info("step")
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float(config["training"]["gradient_clip"]))
             for optimizer in optimizers[task]:
                 optimizer.step()
