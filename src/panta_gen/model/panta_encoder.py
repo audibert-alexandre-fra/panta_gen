@@ -372,3 +372,28 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             model_inputs["pixel_values"] = pixel_values
             model_inputs["input_features"] = input_features
         return model_inputs
+
+    def _expand_inputs_for_generation(
+        self,
+        expand_size: int = 1,
+        is_encoder_decoder: bool = False,
+        input_ids: torch.LongTensor = None,
+        **model_kwargs,
+    ):
+        nb_element_per_batch_picto_token = ((input_ids == self.config.image_token_index).sum(dim=1) / self.nb_tokens_per_picto).long()
+        nb_element_per_batch_audio_token = (input_ids == self.config.audio_token_id).sum(dim=1)
+        pixel_values = model_kwargs.pop("pixel_values", None)
+
+        input_ids, model_kwargs = super()._expand_inputs_for_generation(
+            expand_size=expand_size,
+            is_encoder_decoder=is_encoder_decoder,
+            input_ids=input_ids,
+            **model_kwargs,
+        )
+        if pixel_values is not None:
+            chunks = torch.split(pixel_values, nb_element_per_batch_picto_token.tolist(), dim=0)
+            pixel_values = torch.cat(
+                [chunk for chunk in chunks for _ in range(expand_size)], dim=0
+            )
+            model_kwargs["pixel_values"] = pixel_values
+        return input_ids, model_kwargs
