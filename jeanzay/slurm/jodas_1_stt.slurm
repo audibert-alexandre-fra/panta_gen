@@ -1,9 +1,9 @@
 #!/bin/bash
-#SBATCH --job-name=jodas_3
+#SBATCH --job-name=jodas_1stt
 #SBATCH --partition=archive         # partition qui peut accéder au STORE
 #SBATCH --account=oou@cpu           # compte valide pour archive/cpu
 #SBATCH --ntasks=1
-#SBATCH --time=10:00:00
+#SBATCH --time=20:00:00
 #SBATCH --output=%x_%j.out
 
-uv run python -u build_dataset.py config_data_jodas_3.yaml
+uv run python -u process_json.py

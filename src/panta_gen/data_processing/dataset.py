@@ -233,7 +233,7 @@ class ParquetPantaDataset(BasePantaDataset):
 
     def split_dataset_not_in_place(self, nb_samples_val: int = 100) -> "ParquetPantaDataset":
         """Method to split the dataset for train evaluation."""
-        extracted_index = deepcopy(self._index[:nb_samples_val])
+        extracted_index = deepcopy(self._index[-nb_samples_val:])
 
         # No need to process data for the new dataset as the index is already built
         new_dataset = ParquetPantaDataset(parquet_path=extracted_index, task=self.tasks, process_data=False)

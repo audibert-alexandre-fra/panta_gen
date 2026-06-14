@@ -18,12 +18,12 @@ datasets:
       importance: 1
       task: speech2text
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_1stt_processed.json"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_1_stt_processed.json"
     jodas_2_stt:
       importance: 1
       task: speech2text
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_2stt_processed.json"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_2_stt_processed.json"
 
     
 

@@ -14,13 +14,18 @@ model:
 
 datasets:
   datasets:
-    epac_stt:
+    jodas_5_stt:
       importance: 1
-      task: text2speech
+      task: speech2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/data_ft.json"
-    mls_stt:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_5_stt_processed.json"
+    jodas_4_stt:
       importance: 1
-      task: text2speech
+      task: speech2text
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/test2speech_nadine.json"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/jodas_4_stt_processed.json"
+
+
+    
+
+  
