@@ -94,6 +94,7 @@ def process_all_dataset(config: dict, instruct: bool=False) -> None:
     """
     # check that dataset name are different
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    assert config["model"]["nb_tokens_per_picto"] == 4 
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],

@@ -15,6 +15,7 @@ from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
 import logging
+import random
 
 
 class CollateTrainingTokenizeInstruct:
@@ -112,7 +113,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
+                                 {"type": "text", "text": random.choice(PROMPT_INSTRUCT_PICTO2TEXT)},
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
@@ -163,7 +164,7 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
+                                {"type": "text", "text": random.choice(PROMPT_INSTRUCT_SPEECH2TEXT)},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },

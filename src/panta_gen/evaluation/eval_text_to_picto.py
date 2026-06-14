@@ -37,7 +37,7 @@ def preprocess(list_picto = list[list[str | int]]) -> list[list[str]]:
          for pictos in list_picto 
     ]
 
-NB_VISUALISATION = 30
+NB_VISUALISATION = 100
 
 def eval_text_to_picto(
         model: nn.Module,
@@ -107,8 +107,7 @@ def eval_text_to_picto(
             single_output["pred"] = path_to_save_pred
             single_output["ground_true"] = path_to_save_true
             single_ouput_id_save["text"] = text
-            single_ouput_id_save["pred"] = pred
-            single_ouput_id_save["ground_true"] = ground_true            
+            single_ouput_id_save["pictos_path"] = pred         
             output_json.append(single_output)
             output_id_save.append(single_ouput_id_save)
         create_pdf_vertical_images([single_output for index, single_output in enumerate(output_json) if index < NB_VISUALISATION])
@@ -123,9 +122,9 @@ def eval_text_to_picto(
 
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "text_to_picto_instuct_step_60000"
-    dataset_name =  "data_procssed.json"
-    max_nb_exemples = 40
+    checkpoint_name = "picto_to_text_ft_instruct_final_step_30000"
+    dataset_name =  "test_picto_to_text.json"
+    max_nb_exemples = 100
     instruct = True
     
     device = get_available_device()
@@ -136,7 +135,7 @@ if __name__ == '__main__':
         / f"{checkpoint_name}"
     )
     checkpoint_path = str(checkpoint_path)
-    if not os.path.exists(checkpoint_path+".safetensors"):
+    if not os.path.exists(checkpoint_path + ".safetensors"):
         raise Exception(f"Checkpoint {checkpoint_path} not found")
 
     config = read_config(

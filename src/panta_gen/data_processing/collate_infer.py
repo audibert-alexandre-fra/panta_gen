@@ -10,6 +10,7 @@ from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_COPY, PROM
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 import torch
+import random
 
 
 class TextToAllInfer:
@@ -159,7 +160,7 @@ class Text2PictoInstruct:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + single_input["text"]},
 
                             ]
                             },
@@ -223,7 +224,7 @@ class PictoToaAllInferInstruct:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT[0]},
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
@@ -272,7 +273,7 @@ class SpeechToAllInferInstruct:
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
+                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT[0]},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },
@@ -331,7 +332,7 @@ class Text2SpeechInstruct:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + phrase},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + phrase},
 
                             ]
                             },
@@ -395,7 +396,7 @@ class Text2SpeechInstructInferenceFromSingleVoice:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + single_input},
 
                             ]
                             },
@@ -410,7 +411,7 @@ class Text2SpeechInstructInferenceFromSingleVoice:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_REMOVE_MARKDOWN + single_input},
+                                 {"type": "text", "text": random.choice(PROMPT_REMOVE_MARKDOWN) + single_input},
 
                             ]
                             },

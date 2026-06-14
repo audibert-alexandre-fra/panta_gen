@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/src/panta_gen/evaluation/eval_text_to_picto.py",
+            "program": "${workspaceFolder}/src/panta_gen/evaluation/eval_picto_to_text.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }

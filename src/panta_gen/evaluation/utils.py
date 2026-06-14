@@ -42,5 +42,5 @@ def build_model_instruct(checkpoints_path: str) -> PantaMultiModal:
     path_to_load = str(current_path.parent / "pre_trained_weights" / "instruct")
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True)
     model.load_model_safetensors(checkpoints_path)
-    #model.to(dtype=torch.float32)
+    model.to(dtype=torch.float32)
     return model

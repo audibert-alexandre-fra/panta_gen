@@ -715,6 +715,8 @@ class PantaMultiModal(PreTrainedModel):
                 output_hidden_states=True,
                 max_new_tokens=max_length_text,
                 eos_token_id=processor.eos_token_id_text,
+                num_beams=4,
+                num_return_sequences=1,
             )
             sequences = text_output.sequences
             # get the number of padded tokens
@@ -787,7 +789,6 @@ class PantaMultiModal(PreTrainedModel):
                 num_beams=4,                  # Nombre de beams (>1 active le beam search)
                 early_stopping=True,          # Stoppe quand tous les beams atteignent EOS
                 no_repeat_ngram_size=2,       # Évite la répétition de n-grams (optionnel)
-                length_penalty=1.0,           # <1 = séquences courtes, >1 = longues (optionnel)
                 num_return_sequences=1,       # Combien de séquences retourner (≤ num_beams)
             )
             output_dict["picto"] = picto_output.sequences

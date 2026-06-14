@@ -83,9 +83,6 @@ def test_forward_text_to_picto(dataloader, model_instruct):
     )
     for batch in dataloader:
         print(processor.tokenizer.decode(batch["input_ids"]))
-        raise
-        print(model_instruct(**batch))
-        raise
 
 
 if __name__ == "__main__":

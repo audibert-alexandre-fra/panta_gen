@@ -10,6 +10,7 @@ from typing_extensions import override
 from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
+import random
 
 
 class TextToPictoCollate(PantaCollate):
@@ -271,7 +272,7 @@ class PictoToTextInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
+                                 {"type": "text", "text": random.choice(PROMPT_INSTRUCT_PICTO2TEXT)},
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
@@ -323,7 +324,7 @@ class SpeechToTextInstructCollate(PantaCollate):
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
+                                {"type": "text", "text": random.choice(PROMPT_INSTRUCT_SPEECH2TEXT)},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },
@@ -379,7 +380,7 @@ class TextToSpeechInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+                                 {"type": "text", "text": random.choice(PROMPT_INSTRUCT_COPY) + single_input["text"]},
 
                             ]
                             },
@@ -452,7 +453,7 @@ class TextToPictoInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+                                 {"type": "text", "text": random.choice(PROMPT_INSTRUCT_COPY) + single_input["text"]},
 
                             ]
                             },
@@ -523,7 +524,7 @@ class TextToSpeechInstructCollateStaticSpeaker(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+                                 {"type": "text", "text": random.choice(PROMPT_INSTRUCT_COPY) + single_input["text"]},
 
                             ]
                             },

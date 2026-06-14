@@ -91,3 +91,7 @@ def test_instruct_model(model_instruct):
     loss_2 = outputs.text_loss
     assert abs(loss_1 - loss_2) < 1e-3
 
+if __name__ == "__main__":
+    path_to_pre_trained_model = Path(__file__).resolve().parent.parent.parent / "src/panta_gen/pre_trained_weights/instruct"
+    model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
+    test_instruct_model(model)

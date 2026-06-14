@@ -22,7 +22,7 @@ from panta_gen.training.utils import get_available_device
 import logging
 from tqdm import tqdm
 
-NB_VISUALISATION = 20
+NB_VISUALISATION = 100
 def eval_picto_to_text(
         model: nn.Module,
         processor: PantaProcessor,
@@ -95,9 +95,9 @@ def eval_picto_to_text(
 
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "speech_instuct_single_step_32000"
-    dataset_name = "llm_rag_test.jon"
-    max_nb_exemples = 20
+    checkpoint_name = "picto_to_text_ft_instruct_final_step_30000"
+    dataset_name = "evalute_picto_to_text.json"
+    max_nb_exemples = 100
     instruct = True
 
     device = get_available_device() # Get the device if we want to use gpu
