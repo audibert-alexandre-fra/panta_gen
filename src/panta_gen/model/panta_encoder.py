@@ -296,6 +296,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
 
         # Replace the audio token embeddings by the audio features
         if input_features is not None:
+            input_features = input_features.to(dtype=inputs_embeds.dtype)
             if training_type == "adapter_decoder":
                 with torch.no_grad():
                     audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state
@@ -309,8 +310,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             special_image_mask = self.get_placeholder_mask_audio(
                 input_ids, inputs_embeds=inputs_embeds, audio_features=audio_features_extracted
             )
-            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted.to(inputs_embeds.dtype))
-            inputs_embeds = inputs_embeds.to(self.language_model.dtype)
+            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
 
         outputs = self.language_model(
             attention_mask=attention_mask,
