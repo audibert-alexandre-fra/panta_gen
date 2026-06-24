@@ -309,7 +309,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             special_image_mask = self.get_placeholder_mask_audio(
                 input_ids, inputs_embeds=inputs_embeds, audio_features=audio_features_extracted
             )
-            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted.to(inputs_embeds.dtype))
+            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
             inputs_embeds = inputs_embeds.to(self.language_model.dtype)
 
         outputs = self.language_model(
@@ -383,7 +383,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         nb_element_per_batch_picto_token = ((input_ids == self.config.image_token_index).sum(dim=1) / self.nb_tokens_per_picto).long()
         nb_element_per_batch_audio_token = (input_ids == self.config.audio_token_id).sum(dim=1)
         pixel_values = model_kwargs.pop("pixel_values", None)
-
+        #input_features = model_kwargs.pop("input_features", None)
         input_ids, model_kwargs = super()._expand_inputs_for_generation(
             expand_size=expand_size,
             is_encoder_decoder=is_encoder_decoder,
@@ -396,4 +396,10 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 [chunk for chunk in chunks for _ in range(expand_size)], dim=0
             )
             model_kwargs["pixel_values"] = pixel_values
+        # if input_features is not None:
+        #     chunks = torch.split(input_features, nb_element_per_batch_audio_token.tolist(), dim=0)
+        #     input_features = torch.cat(
+        #         [chunk for chunk in chunks for _ in range(expand_size)], dim=0
+        #     )
+        #     model_kwargs["input_features"] = input_features
         return input_ids, model_kwargs

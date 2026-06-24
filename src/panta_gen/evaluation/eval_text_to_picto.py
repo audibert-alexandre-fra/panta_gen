@@ -122,8 +122,8 @@ def eval_text_to_picto(
 
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "picto_to_text_ft_instruct_final_step_30000"
-    dataset_name =  "test_picto_to_text.json"
+    checkpoint_name = "text_to_picto_instuct_step_35000"
+    dataset_name =  "data_instruct_picto_test.json"
     max_nb_exemples = 100
     instruct = True
     

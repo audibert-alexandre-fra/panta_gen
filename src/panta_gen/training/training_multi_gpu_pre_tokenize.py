@@ -99,7 +99,7 @@ def trainer_dpp(config: dict) -> None:
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
-    model.text_model.language_model.gradient_checkpointing_enable()
+    # model.text_model.language_model.gradient_checkpointing_enable()
     model.decoder_audio.model.gradient_checkpointing_enable()
     model.decoder_picto.model.gradient_checkpointing_enable()
     epochs = 0

@@ -34,10 +34,22 @@ def eval_speech_to_text(
         dict[str, float]: Dict output, metric with score
     """
     model.eval()
+    model.to(device)
+    print(model.dtype, device)
     all_generated = []
     all_ground_truth = []
+    dtype = next(model.parameters()).dtype
     for index, (data, ground_truth) in tqdm(enumerate(dataloader)):
-        data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
+        data = {
+            key: (
+                value.to(device=device, dtype=dtype)
+                if torch.is_tensor(value) and value.is_floating_point()
+                else value.to(device)
+                if torch.is_tensor(value)
+                else value
+            )
+            for key, value in data.items()
+        }
         output = model.generate(
             **data,
             processor=processor,
@@ -54,14 +66,14 @@ def eval_speech_to_text(
             ground_truth["text"],
         )
         print(ground_truth["speech"])
-        print(f"Generated: {all_generated[-1]}, ground truth: {all_ground_truth[-1]}")
+        print(f"Generated: {all_generated}, ground truth: {all_ground_truth}")
     return evaluate_text_generation(ground_true=all_ground_truth, generated=all_generated)
 
 
 if __name__ == '__main__':
-    checkpoint_name = "speech_to_text_instuct_encoder"
+    checkpoint_name = "speech_to_text_instuct"
     name_config = "config_instruct_multi_gpu_text_to_speech.yaml"
-    dataset_name = "test_processed.json"
+    dataset_name = "dataset_repere.json"
     max_nb_exemples = 4
     instruct = True
 
@@ -102,7 +114,7 @@ if __name__ == '__main__':
 
     json_path = (
         Path(__file__).resolve().parent.parent.parent.parent
-        / "datasets"
+        / "data_evaluation"
         / dataset_name
     )
     dataset = PantaDataset(
@@ -118,7 +130,7 @@ if __name__ == '__main__':
     dataloader = torch.utils.data.DataLoader(
         dataset=dataset,
         batch_size=2,
-        shuffle=True,
+        shuffle=False,
         collate_fn=collate,
     )
     results = eval_speech_to_text(

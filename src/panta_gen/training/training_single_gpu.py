@@ -65,11 +65,12 @@ def trainer(config: dict) -> None:
     display_string_log(" Logging model info")
     model.log_nb_param_model()
     bfloat16_training = torch.cuda.is_bf16_supported()
-    model.to(device=device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
+    model.to(device=device, dtype=torch.bfloat16)
     display_string_log(f"Model is on {device} and with dtype {model.dtype}")
     display_string_log(f"Build optimizers and schedulers")
-    model.manage_grad(training_type=config["training"]["training_type"])
+    model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
+    model.set_attn()
     display_string_log(" The training will be in fp16" if bfloat16_training else " The training will be in fp32")
     display_string_log(f"==== Training ====")
     model.log_nb_trainable_param_model()
@@ -90,7 +91,9 @@ def trainer(config: dict) -> None:
                 for optimizer in optimizers[task]:
                     optimizer.zero_grad() # set the gradient optimizer to zeros
                 batch = {k: v.to(device) for k, v in batch.items()}
+                a = time()
                 for sub_batch in build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=config_model, nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]):
+                    print(sub_batch["input_ids"].shape)
                     if bfloat16_training:
                         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
                             output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
@@ -100,6 +103,7 @@ def trainer(config: dict) -> None:
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
                     # Correct gradient scaling for accumulation
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
+                print(time() - a)
                 for optimizer in optimizers[task]:
                     optimizer.step()
                     optimizer.zero_grad()
@@ -129,6 +133,6 @@ def trainer(config: dict) -> None:
 
 
 if __name__ == '__main__':
-    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_picto_instruct.yaml"))
+    config = read_config(Path("/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/config/config_ft_nadine.yaml"))
     display_gpu_info()
     trainer(config=config)

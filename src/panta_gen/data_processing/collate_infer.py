@@ -6,7 +6,7 @@ from typing import Any
 from panta_gen.data_processing.base_collate import InputModel
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, PROMPT_REMOVE_MARKDOWN
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWERE_PICTO, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, PROMPT_REMOVE_MARKDOWN
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 import torch
@@ -439,3 +439,51 @@ class Text2SpeechInstructInferenceFromSingleVoice:
         batch_enc["generate_text"] = generate_answere
         return batch_enc, ground_truth
 
+
+class PictoToaAllInferInstructGenerate:
+    def __init__(self, processor: PantaProcessor):
+        super().__init__()
+        self.processor = processor
+
+    def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
+        """ The collate take picto and merge it with text for the input of the model.
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        # In Mistral Model we need to add special token. Remove it if not needed
+        # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
+        batch_enc = self.processor(
+            text=[
+                self.processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": PROMPT_ANSWERE_PICTO},
+                                 {"type": "pictos", "pictos_path": single_input["pictos_path"]}
+                            ]
+                            },
+                        ]
+
+                    )[0]
+                for single_input in batch
+            ],
+            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            return_tensors="pt",
+            truncation=True,
+            max_length=self.processor.model_max_length,
+            padding=True
+        )
+        ground_truth = {}
+        if batch[0].get("speech_path", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("pictos_path", None) is not None:
+            ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
+        if batch[0].get("text", None) is not None:
+            ground_truth["text"] = [single_input["text"] for single_input in batch]
+        batch_enc["generate_text"] = True
+        return batch_enc, ground_truth
