@@ -296,21 +296,36 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
 
         # Replace the audio token embeddings by the audio features
         if input_features is not None:
-            input_features = input_features.to(dtype=inputs_embeds.dtype)
-            if training_type == "adapter_decoder":
-                with torch.no_grad():
-                    audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state
-            else:
-                audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state # Batch x 1500 x 1280
-            audio_features = self.audio_adapter(audio_features) #Batch x 750 x 1280
-            nb_tokens = torch.floor(attention_mask_audio_encoder.sum(dim=1) / 4).long() # TODO: hardcoded 4
-            token_audio_to_keep = torch.arange((audio_features.shape[1]), dtype=torch.long, device=audio_features.device)
-            token_audio_to_keep = token_audio_to_keep.reshape(1, -1) < nb_tokens.reshape(-1, 1)
-            audio_features_extracted = audio_features[token_audio_to_keep]
-            special_image_mask = self.get_placeholder_mask_audio(
-                input_ids, inputs_embeds=inputs_embeds, audio_features=audio_features_extracted
-            )
-            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
+            input_features = input_features  # .to(dtype=inputs_embeds.dtype)
+            logging.info(f"input_features: {input_features.dtype}")
+            logging.info(f"audio_encoder param dtype: {next(self.audio_encoder.parameters()).dtype}")
+
+        if training_type == "adapter_decoder":
+            with torch.no_grad():
+                audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state
+        else:
+            audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state  # Batch x 1500 x 1280
+
+        logging.info(f"audio_features: {audio_features.dtype}")
+
+        audio_features = self.audio_adapter(audio_features)  # Batch x 750 x 1280
+        nb_tokens = torch.floor(attention_mask_audio_encoder.sum(dim=1) / 4).long()  # TODO: hardcoded 4
+        token_audio_to_keep = torch.arange((audio_features.shape[1]), dtype=torch.long, device=audio_features.device)
+        token_audio_to_keep = token_audio_to_keep.reshape(1, -1) < nb_tokens.reshape(-1, 1)
+        audio_features_extracted = audio_features[token_audio_to_keep]
+
+        logging.info(
+            f"input_ids {input_ids.dtype}, audio_features_extracted {audio_features_extracted.dtype}, "
+            f"inputs_embeds {inputs_embeds.dtype}"
+        )
+
+        special_image_mask = self.get_placeholder_mask_audio(
+            input_ids, inputs_embeds=inputs_embeds, audio_features=audio_features_extracted
+        )
+
+        logging.info(f"language_model param dtype: {next(self.language_model.parameters()).dtype}")
+
+        inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
 
         outputs = self.language_model(
             attention_mask=attention_mask,
