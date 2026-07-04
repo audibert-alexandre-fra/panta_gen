@@ -13,7 +13,8 @@ from transformers import Wav2Vec2FeatureExtractor, WavLMForXVector
 from panta_gen.data_processing.utils import audio_preprocess
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
-
+from bert_score import score as bert_score
+from unidecode import unidecode
 
 nltk.download('punkt')
 nltk.download('wordnet')
@@ -31,6 +32,115 @@ def normalize_text(text: str) -> str:
     # Remove extra spaces
     text = re.sub(r"\s+", " ", text).strip()
     return text
+
+
+import re
+import unicodedata
+from jiwer import wer, cer
+
+DISFLUENCES = re.compile(
+    r"\b(euh+|hum+|hm+|mh+|bah|ben|voilà quoi|genre|en fait)\b",
+    re.IGNORECASE,
+)
+BALISES = re.compile(r"xx\w*xx", re.IGNORECASE)
+
+DISFLUENCES = re.compile(
+    r"\b(euh+|hum+|hm+|mh+|bah|ben|voilà quoi|genre|en fait)\b",
+    re.IGNORECASE,
+)
+BALISES = re.compile(r"xx\w*xx", re.IGNORECASE)
+
+# Caractères accentués français "légitimes" à préserver
+FRENCH_CHARS = set("àâäéèêëïîôöùûüÿçœæ")
+
+def clean_char(c: str) -> str:
+    """Garde les lettres ASCII et les accents français, translittère le reste."""
+    if c.isalpha() and c.lower() not in FRENCH_CHARS and ord(c) > 127:
+        return unidecode(c)
+    return c
+
+def normalize(text: str) -> str:
+    text = BALISES.sub("", text)
+    text = DISFLUENCES.sub("", text)
+    text = text.lower()
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
+    text = unicodedata.normalize("NFC", text)
+    text = "".join(clean_char(c) for c in text)
+    text = text.replace("-", " ")
+    text = re.sub(r"[^\w\s']", "", text)
+    text = re.sub(r"'\s*", "' ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+import json
+from jiwer import wer, cer
+
+
+def safe_wer(ref: str, hyp: str) -> float:
+    return wer([ref], [hyp])
+
+
+def safe_cer(ref: str, hyp: str) -> float:
+    return cer([ref], [hyp])
+
+
+def evaluate_asr(
+    ground_true: list[str],
+    generated: list[str],
+    clip: float = 1.0,
+) -> dict[str, float]:
+    # Normalize
+    refs_raw = [normalize(t) for t in ground_true]
+    hyps_raw = [normalize(t) for t in generated]
+
+    # Filtre les références vides (comme dans le script Canary)
+    refs, hyps = [], []
+    n_empty_refs = 0
+    for r, h in zip(refs_raw, hyps_raw):
+        if len(r.strip()) == 0:
+            n_empty_refs += 1
+            continue
+        refs.append(r)
+        hyps.append(h)
+
+    cases = []
+    hyps_clipped = []
+    for ref, hyp in zip(refs, hyps):
+        w = safe_wer(ref, hyp)
+        c = safe_cer(ref, hyp)
+
+        was_clipped = w > clip
+        hyp_clipped = "" if was_clipped else hyp
+
+        cases.append({
+            "reference": ref,
+            "hypothesis": hyp,
+            "hypothesis_clipped": hyp_clipped,
+            "wer": min(w, clip),
+            "cer": min(c, clip),
+            "was_clipped": was_clipped,
+        })
+        hyps_clipped.append(hyp_clipped)
+
+    n_clipped = sum(c["was_clipped"] for c in cases)
+
+    results = {
+        "WER": wer(refs, hyps),
+        "CER": cer(refs, hyps),
+        "WER_clipped": wer(refs, hyps_clipped),
+        "CER_clipped": cer(refs, hyps_clipped),
+        "n_clipped": n_clipped,
+        "clipped_ratio": n_clipped / len(refs) if refs else 0.0,
+        "n_empty_refs": n_empty_refs,
+        "cases": cases,
+    }
+    return {
+        "WER": results["WER"],
+        "CER": results["CER"],
+        "WER_clipped": results["WER_clipped"],
+        "CER_clipped": results["CER_clipped"],
+        "clipped_ratio": results["clipped_ratio"],
+    }, results
 
 
 def evaluate_text_generation(
@@ -59,14 +169,19 @@ def evaluate_text_generation(
 
     # METEOR
     meteor_scores = []
+    bert_score_save = []
     for hyp, ref in zip(generated, ground_true_sacre_bleu[0]):
         tokenized_hyp = word_tokenize(hyp, language="french")
         tokenized_refs = [word_tokenize(ref, language="french")]
         score = meteor_score(references=tokenized_refs, hypothesis=tokenized_hyp)
         meteor_scores.append(score)
+        bert_score_save.append(bert_score([ref], [hyp], model_type="camembert-base", num_layers=12)[2][0].item())
     # Average Méteor
     average_meteor = sum(meteor_scores) / len(meteor_scores)
+    average_bert_score = sum(bert_score_save) / len(bert_score_save)
+    print(ground_true, generated)
     return {
+        "BERT_SCORE": average_bert_score,
         "BLEU": bleu.score / 100,
         "METEOR": average_meteor,
         "WER": wer(ground_true, generated) # Compute wer with Distance de Levenshtein
@@ -188,4 +303,10 @@ def eval_audio_generation(
         
 
 if __name__ == "__main__":
-    evaluate_text_speech()
+    P, R, F1 = bert_score(
+        ['Bonjour tout le monde'], 
+        ["Comment aller vous ?"], 
+        model_type="camembert-base",  # ou "flaubert/flaubert_base_cased"
+        num_layers=12  # à ajuster selon le modèle
+    )
+    print(F1[0].item())

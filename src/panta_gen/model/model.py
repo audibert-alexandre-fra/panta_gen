@@ -701,6 +701,7 @@ class PantaMultiModal(PreTrainedModel):
         len_input_sequence = input_ids.size(1)
         output_dict = {}
         if generate_text:
+            num_beam = 4
             text_output = self.text_model.generate(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
@@ -715,38 +716,41 @@ class PantaMultiModal(PreTrainedModel):
                 output_hidden_states=True,
                 max_new_tokens=max_length_text,
                 eos_token_id=processor.eos_token_id_text,
-                num_beams=4,
+                num_beams=num_beam,
                 num_return_sequences=1,
             )
-            sequences = text_output.sequences
-            # get the number of padded tokens
-            last_token = sequences[:, -1:].clone()
-            # with torch.no_grad():
-            #     last_hidden_states = self.text_model(
-            #         input_ids=last_token,
-            #         past_key_values=text_output.past_key_values[::],
-            #         use_cache=True,
-            #         output_hidden_states=True,
-            #         return_dict=True,
-            #         cache_position=torch.tensor([sequences.shape[1] - 1], device=sequences.device),
-            #     ).hidden_states
-            # last_hidden_concat = torch.stack(last_hidden_states)
-            hidden_states_generated_text = text_output.hidden_states
-            first_concat = [torch.stack(c) for c in hidden_states_generated_text]
-            hidden_without_last = torch.cat(first_concat, dim=-2)
-            # hidden_states_text = torch.cat([hidden_without_last, last_hidden_concat], dim=-2)
-            hidden_states_text = hidden_without_last
+            sequences = text_output.sequences  # (batch_size, total_len)
+
+            # Masque d'attention reconstruit proprement sur la séquence complète
+            attention_mask_full = (sequences != processor.tokenizer.pad_token_id).long()
+
+            # Un seul forward pass classique (pas de generate) -> plus de souci de beam reordering
+            with torch.no_grad():
+                full_outputs = self.text_model(
+                    input_ids=sequences,
+                    attention_mask=attention_mask_full,
+                    pixel_values=pixel_values,
+                    image_sizes=image_sizes,
+                    input_features=input_features,
+                    attention_mask_audio_encoder=attention_mask_audio_encoder,
+                    use_cache=False,
+                    output_hidden_states=True,
+                    return_dict=True,
+                )
+
+            hidden_states_text = torch.stack(full_outputs.hidden_states)
+            # shape: (num_layers+1, batch_size, total_len, hidden_dim)
+
             labels = torch.clone(sequences)
             inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
             for i, ids in enumerate(labels):
-                # Trouve la position de [/INST]
                 inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
                 labels[i, :inst_end_pos + 1] = -100
             labels[
                 (labels == processor.tokenizer.pad_token_id) |
                 (labels == processor.tokenizer.bos_token_id)
             ] = -100
-            labels = labels[:, :-1] # TODO not very good
+            #labels = labels[:, :-1]
         else:
             hidden_states_text = self.text_model(
                 input_ids=input_ids,
@@ -754,6 +758,7 @@ class PantaMultiModal(PreTrainedModel):
             ).hidden_states
             sequences = input_ids
             if labels is  None:
+                raise "We should use label"
                 labels = torch.clone(input_ids)
                 labels[
                     (labels == processor.tokenizer.pad_token_id) |
@@ -793,8 +798,9 @@ class PantaMultiModal(PreTrainedModel):
             )
             output_dict["picto"] = picto_output.sequences
         if output_speech:
-            position_text_to_extract = (labels != -100) 
+            position_text_to_extract = (labels != -100)
             hidden_state_text_audio_from_decoding = hidden_states_text[self.config.nb_start_layer_audio_decoder -1]
+            print(position_text_to_extract.shape, hidden_state_text_audio_from_decoding.shape)
             hidden_state_text_extracted = hidden_state_text_audio_from_decoding[position_text_to_extract]
 
             # Build attention mask

@@ -26,7 +26,7 @@ PROMPT_INSTRUCT_SPEECH2TEXT = PROMPT_INSTRUCT_SPEECH2TEXT = [
     "Retranscris cet audio en texte.",
 ]
 
-PROMPT_REMOVE_MARKDOWN = "Réponds en phrases simples à l'oral, sans mise en forme.\n"
+PROMPT_REMOVE_MARKDOWN = "Réponds en phrases simples à l'oral, sans mise en forme markdown et sans retour à la ligne:"
 
 
-PROMPT_ANSWERE_PICTO = "Peux tu repondres simplement à la question suivante qui est ecrite en pictogramme, attention il ne faut pas la transcrire: "
+PROMPT_ANSWERE_PICTO = "Peux tu repondres simplement à la question suivante: "

@@ -1,0 +1,8 @@
+source .venv/bin/activate
+cd src/panta_gen/evaluation/
+python3 eval_speech_to_text.py ester.json speech_to_text_instuct_encoder_ft_1e-5
+python3 eval_speech_to_text.py etape.json speech_to_text_instuct_encoder_ft_1e-5
+python3 eval_speech_to_text.py repere.json speech_to_text_instuct_encoder_ft_1e-5
+python3 eval_speech_to_text.py ester.json speech_to_text_instuct
+python3 eval_speech_to_text.py etape.json speech_to_text_instuct
+python3 eval_speech_to_text.py repere.json speech_to_text_instuct

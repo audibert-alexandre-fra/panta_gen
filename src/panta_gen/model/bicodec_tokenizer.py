@@ -47,6 +47,7 @@ class BiCodecTokenizer:
         self.model = BiCodec.load_from_checkpoint(self.path_to_config / "BiCodec").to(
             self.device
         )
+        self.load_trained_model(path_to_model="val_loss_51_lr_20.safetensors") # TO CHANGE
         self.model.eval()
         self.processor = Wav2Vec2FeatureExtractor.from_pretrained(
             self.path_to_config  / "wav2vec2-large-xlsr-53"
@@ -141,14 +142,15 @@ class BiCodecTokenizer:
     def tokenize(self, audio_path: str) -> Tuple[torch.Tensor, torch.Tensor]:
         """tokenize the audio"""
         wav, ref_wav = self.process_audio(audio_path)
-        feat = self.extract_wav2vec2_features(wav)
+        print(wav.shape)
+        feat,_ = self.extract_wav2vec2_features(wav)
         batch = {
             "wav": torch.from_numpy(wav).unsqueeze(0).float().to(self.device),
             "ref_wav": ref_wav.to(self.device),
-            "feat": feat.to(self.device),
+            "feat": torch.stack(feat).to(self.device),
         }
         semantic_tokens, global_tokens = self.model.tokenize(batch)
-
+        
         return global_tokens, semantic_tokens
 
     def detokenize(

@@ -8,9 +8,9 @@
 #SBATCH --time=01:00:00
 #SBATCH --output=./logs_slurm/step_5e3.out
 #SBATCH --error=./logs_slurm/step_5e3.err
-#SBATCH --account=fev@a100
+#SBATCH --account=spp@h100
 #SBATCH --mail-type=BEGIN,FAIL,ABORT,END
-#SBATCH --constraint=a100
+#SBATCH --constraint=h100
 
 module purge
 module load arch/a100

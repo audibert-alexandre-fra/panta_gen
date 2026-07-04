@@ -467,6 +467,11 @@ class PictoToaAllInferInstructGenerate:
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": ""},
+                             ]
+                            }
                         ]
 
                     )[0]
@@ -485,5 +490,123 @@ class PictoToaAllInferInstructGenerate:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
             ground_truth["text"] = [single_input["text"] for single_input in batch]
+        batch_enc["generate_text"] = True
+        return batch_enc, ground_truth
+
+
+class Text2SpeechInstructInferenceNoGenerate:
+    """ Collate for text as input, and waiting other modalities as output """
+    def __init__(self, processor: PantaProcessor) -> None:
+        """ Constructor fo our collate function"""
+        super().__init__()
+        self.processor: PantaProcessor = processor
+    
+    def __call__(self, batch: list[str]) -> dict[InputModel, Tensor]:
+        """ Build Batch for the model
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples to be merged
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+            path_to_voice (str): Path to the voice file
+
+        Returns:
+            dict[InputModel, Tensor]: Only text inputs
+        """
+        # Catch and of generate text
+        batch_enc = self.processor(
+            text=[
+                self.processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + single_input["text"]},
+
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": single_input["text"]},
+                             ]
+                            }
+                        ]
+                    )[0] 
+                for single_input in batch
+            ],
+            max_length=self.processor.model_max_length,
+            return_tensors="pt",
+            truncation=True,
+            padding=True
+        )
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        inst_end_token_id = self.processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+        batch_enc["labels"] = labels
+
+        ground_truth = {}
+        ground_truth["speech"] = ["" for _ in batch]
+        ground_truth["text"] = batch
+        batch_enc["generate_text"] = False
+        return batch_enc, ground_truth
+
+
+class Text2SpeechInstructInferenceGenerate:
+    """ Collate for text as input, and waiting other modalities as output """
+    def __init__(self, processor: PantaProcessor) -> None:
+        """ Constructor fo our collate function"""
+        super().__init__()
+        self.processor: PantaProcessor = processor
+    
+    def __call__(self, batch: list[str]) -> dict[InputModel, Tensor]:
+        """ Build Batch for the model
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples to be merged
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+            path_to_voice (str): Path to the voice file
+
+        Returns:
+            dict[InputModel, Tensor]: Only text inputs
+        """
+        # Catch and of generate text
+        batch_enc = self.processor(
+            text=[
+                self.processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": PROMPT_REMOVE_MARKDOWN + single_input["text"]},
+
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": ""},
+                             ]
+                            }
+                        ]
+                    )[0] 
+                for single_input in batch
+            ],
+            max_length=self.processor.model_max_length,
+            return_tensors="pt",
+            truncation=True,
+            padding=True
+        )
+        # Compute labels for text we only need to remove pad and bos tokens.
+        labels = torch.clone(batch_enc["input_ids"]) # Nothing to change here
+        inst_end_token_id = self.processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+        batch_enc["labels"] = labels
+
+        ground_truth = {}
+        ground_truth["speech"] = ["" for _ in batch]
+        ground_truth["text"] = batch
         batch_enc["generate_text"] = True
         return batch_enc, ground_truth

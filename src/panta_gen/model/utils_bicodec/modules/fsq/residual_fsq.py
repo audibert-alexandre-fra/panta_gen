@@ -137,8 +137,8 @@ class ResidualFSQ(Module):
         all_codes = get_at("q [c] d, b n q -> q b n d", self.codebooks, indices)
 
         # mask out any codes that were dropout-ed
-
-        all_codes = all_codes.masked_fill(rearrange(mask, "b n q -> q b n 1"), 0.0)
+        print(all_codes.device, mask.device)
+        all_codes = all_codes.masked_fill(rearrange(mask, "b n q -> q b n 1").to(all_codes.device), 0.0)
 
         # scale the codes
 

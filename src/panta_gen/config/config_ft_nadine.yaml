@@ -1,6 +1,6 @@
 model:
   text_model:
-    name: "mistralai/Ministral-3-3B-Base-2512"
+    name: mistralai/Ministral-3-8B-Instruct-2512
   audio_model:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
@@ -15,10 +15,10 @@ model:
 
 training:
   seed: 50
-  batch_size: 32
+  batch_size: 64
   gradient_accumulation_steps: 8
   batch_size_val: 2
-  model_text: "mistralai/Ministral-3-3B-Base-2512"
+  model_text: mistralai/Ministral-3-8B-Instruct-2512
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
@@ -37,18 +37,20 @@ training:
   min_learning_rate: 0.0000001
   init_model:
     from_scratch: false
-    path: "/home/getalp/audibeal/panta_genaratif/panta_gen/src/panta_gen/training/checkpoints/best_checkpoints"
+    path: null
   steps_evaluate_model: 500
   apply_upsampling: true
   steps_save_model: 500
   log_training_steps: false
+  instruct_tuning: true
+  training_load_init: "instruct"
 
 datasets:
   nb_samples_val: 30
   datasets:
-    text2speech:
+    speech2text:
       importance: 2
-      task: text2speech
+      task: speech2text
       paths:
         - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/data_ft_processed.json"
     # speech2text:

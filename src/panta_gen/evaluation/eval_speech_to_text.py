@@ -5,7 +5,7 @@ import torch
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferInstruct
 from panta_gen.data_processing.dataset import PantaDataset
-from panta_gen.evaluation.metrics import evaluate_text_generation
+from panta_gen.evaluation.metrics import evaluate_asr, evaluate_text_generation
 from panta_gen.evaluation.utils import build_model, build_model_instruct
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
@@ -14,6 +14,10 @@ from panta_gen.read_config import read_config
 from panta_gen.training.utils import get_available_device
 import logging
 from tqdm import tqdm
+import argparse
+import json
+
+
 
 
 def eval_speech_to_text(
@@ -52,6 +56,7 @@ def eval_speech_to_text(
         }
         output = model.generate(
             **data,
+            max_length_text=300,
             processor=processor,
             output_picto=False,
             output_speech=False,
@@ -67,13 +72,29 @@ def eval_speech_to_text(
         )
         print(ground_truth["speech"])
         print(f"Generated: {all_generated}, ground truth: {all_ground_truth}")
-    return evaluate_text_generation(ground_true=all_ground_truth, generated=all_generated)
+    score, all_score = evaluate_asr(ground_true=all_ground_truth, generated=all_generated)
+        # Save JSON
+
+    return score, all_score
 
 
 if __name__ == '__main__':
-    checkpoint_name = "speech_to_text_instuct"
+    parser = argparse.ArgumentParser(description="Name of config")
+    parser.add_argument(
+        "dataset_json",
+        type=str,
+    )
+    parser.add_argument(
+        "checkpoint_name",
+        type=str,
+    )
+    args = parser.parse_args()
+
+
+
+    checkpoint_name = args.checkpoint_name #"speech_to_text_instuct_encoder_ft_1e-5"
     name_config = "config_instruct_multi_gpu_text_to_speech.yaml"
-    dataset_name = "dataset_repere.json"
+    dataset_name = args.dataset_json #"dataset_ester.json"
     max_nb_exemples = 4
     instruct = True
 
@@ -133,10 +154,27 @@ if __name__ == '__main__':
         shuffle=False,
         collate_fn=collate,
     )
-    results = eval_speech_to_text(
+    results, all_results = eval_speech_to_text(
         model=model,
         processor=processor,
         dataloader=dataloader,
         device=device
     )
-    print(results)
+
+    with open(checkpoint_name + dataset_name + ".json", "w") as f:
+        json.dump(
+            results,
+            f,
+            indent=4,
+            ensure_ascii=False
+        )
+
+
+    with open(checkpoint_name + dataset_name + "_all.json", "w") as f:
+        json.dump(
+            all_results,
+            f,
+            indent=4,
+            ensure_ascii=False
+        )
+    
