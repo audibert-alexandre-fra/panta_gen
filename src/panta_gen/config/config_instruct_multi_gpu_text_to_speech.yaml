@@ -25,28 +25,28 @@ training:
   experiment_name: "text_to_speech_instuct"
   run_name: "text_to_speech_instuct"
   training_type: "adapter_decoder"
-  learning_rate: 0.0005
-  learning_rate_adapter: 0.0005
+  learning_rate: 0.0001
+  learning_rate_adapter: 0.0001
   learning_rate_decoder: 0.0001
-  nb_steps: 200000
+  nb_steps: 50000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
   nb_warmup_steps: 5000
   gradient_clip: 1.0
-  min_learning_rate: 0.0000001
+  min_learning_rate: 0.000001
   init_model:
     from_scratch: true
-    name: text_to_speech_instuct_step_130000
+    name: null
   steps_evaluate_model: 5000
   apply_upsampling: true
-  steps_save_model: 5000
+  steps_save_model: 1000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
   training_load_init: "instruct"
   type_ddp: "jeanzay"
-  continue_training: true
+  continue_training: false
   single_task: true
 
 datasets:
@@ -57,7 +57,6 @@ datasets:
       task: text2speech
       paths:
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/epac_tts.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/mls_tts.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/jodas_1_tts.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/jodas_2_tts.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/jodas_3_tts.parquet"
@@ -65,6 +64,7 @@ datasets:
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/jodas_5_tts.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/audiocite_tts_split_1.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/audiocite_tts_split_2.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_tts/data_parquet/mls_tts.parquet"
 
 
   
