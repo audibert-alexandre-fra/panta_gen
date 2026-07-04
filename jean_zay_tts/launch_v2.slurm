@@ -1,14 +1,14 @@
 #!/bin/bash
 #SBATCH --job-name=TTS
-#SBATCH --nodes=1
+#SBATCH --nodes=2
 #SBATCH --gres=gpu:4
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=8
 #SBATCH --hint=nomultithread
-#SBATCH --time=01:00:00
+#SBATCH --time=10:00:00
 #SBATCH --output=./logs_slurm/1e4.out
 #SBATCH --error=./logs_slurm/1e4.err
-#SBATCH --account=spp@h100
+#SBATCH --account=oou@h100
 #SBATCH --mail-type=BEGIN,FAIL,ABORT,END
 #SBATCH --constraint=h100
 
