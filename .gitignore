@@ -38,3 +38,6 @@ jeanzay/*.parquet
 **/*.out
 **/*.tar
 src/panta_gen/eval_tts/*
+**/*.wav
+**/*.txt
+**/*.png

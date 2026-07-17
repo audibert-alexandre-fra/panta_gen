@@ -15,7 +15,9 @@ import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
 from bert_score import score as bert_score
 from unidecode import unidecode
-
+import os
+os.environ["HF_HUB_OFFLINE"] = "1"
+BERTSCORE_REFERENCE = 0.2675
 nltk.download('punkt')
 nltk.download('wordnet')
 nltk.download('omw-1.4')
@@ -147,44 +149,51 @@ def evaluate_text_generation(
     ground_true: list[str],
     generated: list[str],
 ) -> dict[str, float]:
-    """ Fonction to evaluate text generation
-
+    """Fonction to evaluate text generation
     Args:
         ground_true (list[str]): Text ground True
         generated (list[str]): Text generated
-
     Returns:
         dict[str, float]: metrics outputs
     """
-    ground_true = [normalize_text(t) for t in ground_true]
-    generated = [normalize_text(t) for t in generated]
+    ground_true = [normalize(t) for t in ground_true]
+    generated = [normalize(t) for t in generated]
+
     # Format to sacrebleu
     ground_true_list = [[gt] for gt in ground_true]
     ground_true_sacre_bleu = list(zip(*ground_true_list))
+
     bleu = sacrebleu.corpus_bleu(
         generated,
         ground_true_sacre_bleu,
-        tokenize="intl"  # Recommande for French
+        tokenize="intl"  # Recommandé pour le français
     )
 
-    # METEOR
+    # METEOR (reste par paire, ce n'est pas un modèle à charger, donc pas de coût de rechargement)
     meteor_scores = []
-    bert_score_save = []
     for hyp, ref in zip(generated, ground_true_sacre_bleu[0]):
         tokenized_hyp = word_tokenize(hyp, language="french")
         tokenized_refs = [word_tokenize(ref, language="french")]
-        score = meteor_score(references=tokenized_refs, hypothesis=tokenized_hyp)
-        meteor_scores.append(score)
-        bert_score_save.append(bert_score([ref], [hyp], model_type="camembert-base", num_layers=12)[2][0].item())
-    # Average Méteor
+        meteor_scores.append(
+            meteor_score(references=tokenized_refs, hypothesis=tokenized_hyp)
+        )
     average_meteor = sum(meteor_scores) / len(meteor_scores)
-    average_bert_score = sum(bert_score_save) / len(bert_score_save)
-    print(ground_true, generated)
+
+    # BERTScore : un seul appel pour toute la liste
+    refs = list(ground_true_sacre_bleu[0])
+    _, _, f1 = bert_score(
+        generated,
+        refs,
+        model_type="camembert-base",
+        num_layers=9,
+    )
+    average_bert_score = ((f1 - BERTSCORE_REFERENCE)/(1 - BERTSCORE_REFERENCE)).mean().item()
+
     return {
         "BERT_SCORE": average_bert_score,
         "BLEU": bleu.score / 100,
         "METEOR": average_meteor,
-        "WER": wer(ground_true, generated) # Compute wer with Distance de Levenshtein
+        "WER": wer(ground_true, generated)  # Distance de Levenshtein
     }
 
 

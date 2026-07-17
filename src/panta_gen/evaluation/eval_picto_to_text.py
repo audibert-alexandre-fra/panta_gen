@@ -22,6 +22,7 @@ from panta_gen.training.utils import get_available_device
 import logging
 from tqdm import tqdm
 
+
 NB_VISUALISATION = 100
 def eval_picto_to_text(
         model: nn.Module,
@@ -43,11 +44,22 @@ def eval_picto_to_text(
     """
     # Set the model in eval mode
     model.eval()
+    model.to(device)
     all_generated = []
     all_ground_truth = []
     all_picto_path = []
+    dtype = next(model.parameters()).dtype
     for index, (data, ground_truth) in tqdm(enumerate(dataloader)):
-        data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
+        data = {
+            key: (
+                value.to(device=device, dtype=dtype)
+                if torch.is_tensor(value) and value.is_floating_point()
+                else value.to(device)
+                if torch.is_tensor(value)
+                else value
+            )
+            for key, value in data.items()
+        }
         output = model.generate(
             **data,
             processor=processor,
@@ -64,6 +76,7 @@ def eval_picto_to_text(
             ground_truth["text"],
         )
         all_picto_path.extend(ground_truth["pictos_path"])
+
     
     if display:
         current_path = Path(__file__).resolve().parent
@@ -96,7 +109,7 @@ def eval_picto_to_text(
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
     checkpoint_name = "picto_to_text_ft_instruct_fina5e6"
-    dataset_name = "rankings_ground_truth.json"
+    dataset_name = "gold_label.json"
     max_nb_exemples = 100
     instruct = True
 

@@ -43,11 +43,22 @@ def eval_picto_to_text(
     """
     # Set the model in eval mode
     model.eval()
+    model.to(device)
     all_generated = []
     all_ground_truth = []
     all_picto_path = []
+    dtype = next(model.parameters()).dtype
     for index, (data, ground_truth) in tqdm(enumerate(dataloader)):
-        data = {key: value.to(device) if torch.is_tensor(value) else value for key, value in data.items()}
+        data = {
+            key: (
+                value.to(device=device, dtype=dtype)
+                if torch.is_tensor(value) and value.is_floating_point()
+                else value.to(device)
+                if torch.is_tensor(value)
+                else value
+            )
+            for key, value in data.items()
+        }
         output = model.generate(
             **data,
             processor=processor,

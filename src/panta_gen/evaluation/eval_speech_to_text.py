@@ -72,6 +72,8 @@ def eval_speech_to_text(
         )
         print(ground_truth["speech"])
         print(f"Generated: {all_generated}, ground truth: {all_ground_truth}")
+        if index > 100:
+            break
     score, all_score = evaluate_asr(ground_true=all_ground_truth, generated=all_generated)
         # Save JSON
 
@@ -138,6 +140,7 @@ if __name__ == '__main__':
         / "data_evaluation"
         / dataset_name
     )
+
     dataset = PantaDataset(
         jsons_path=[str(json_path)],
         task=AvailableTasks.SPEECH2TEXT,

@@ -1,3 +1,3 @@
 source .venv/bin/activate
-cd process_data_training/
+cd ft_speaker/
 python3 build_dataset.py

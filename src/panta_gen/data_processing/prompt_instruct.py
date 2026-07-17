@@ -18,7 +18,7 @@ PROMPT_INSTRUCT_COPY = [
     "Fais un copier-coller de : ",
 ]
 
-PROMPT_INSTRUCT_SPEECH2TEXT = PROMPT_INSTRUCT_SPEECH2TEXT = [
+PROMPT_INSTRUCT_SPEECH2TEXT = [
     "Peux-tu transcrire cet enregistrement ?",
     "Transcris ce que tu entends.",
     "Écris ce qui est dit dans cet audio.",
@@ -26,7 +26,7 @@ PROMPT_INSTRUCT_SPEECH2TEXT = PROMPT_INSTRUCT_SPEECH2TEXT = [
     "Retranscris cet audio en texte.",
 ]
 
-PROMPT_REMOVE_MARKDOWN = "Réponds en phrases simples à l'oral, sans mise en forme markdown et sans retour à la ligne:"
+PROMPT_REMOVE_MARKDOWN = "Réponds en maximum deux phrases, sans mise en forme markdown et sans retour à la ligne:"
 
 
 PROMPT_ANSWERE_PICTO = "Peux tu repondres simplement à la question suivante: "

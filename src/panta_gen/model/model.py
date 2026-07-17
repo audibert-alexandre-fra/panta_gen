@@ -696,7 +696,7 @@ class PantaMultiModal(PreTrainedModel):
         max_length_text: int = 50,
         max_length_audio: int = 300,
         max_length_picto: int = 50,
-        return_generated_text_only: bool=True, 
+        return_generated_text_only: bool=True,
     ):
         len_input_sequence = input_ids.size(1)
         output_dict = {}
@@ -800,7 +800,6 @@ class PantaMultiModal(PreTrainedModel):
         if output_speech:
             position_text_to_extract = (labels != -100)
             hidden_state_text_audio_from_decoding = hidden_states_text[self.config.nb_start_layer_audio_decoder -1]
-            print(position_text_to_extract.shape, hidden_state_text_audio_from_decoding.shape)
             hidden_state_text_extracted = hidden_state_text_audio_from_decoding[position_text_to_extract]
 
             # Build attention mask
@@ -828,9 +827,15 @@ class PantaMultiModal(PreTrainedModel):
                 eos_token_id=processor.eos_token_id_audio,
                 pad_token_id=processor.pad_token_id_audio,
                 do_sample=True,
-                num_beams=3,
-                temperature=0.6,
-                top_p=0.9
+                # length_penalty=0.7, 
+                # num_beams=3,
+                # temperature=0.6,
+                # top_p=0.9
+                num_beams=1,                # sampling pur, pas de beam
+                temperature=0.7,            # légèrement plus haut aide à sortir des boucles
+                top_p=0.9,
+                top_k=50,                   # ajoute un filet de sécurité
+                repetition_penalty=1.15,    
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         if return_generated_text_only:

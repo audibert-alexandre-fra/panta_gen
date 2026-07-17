@@ -14,6 +14,7 @@ from panta_gen.processor.image_processor import ImagePreprocessorPanta
 from torch import nn
 from transformers import DacModel
 
+
 class PantaProcessor(ProcessorMixin):
     add_attributes = ["tokenizer", "image_processor", "feature_extractor"] # Add attributes for constructor processor
     def __init__(

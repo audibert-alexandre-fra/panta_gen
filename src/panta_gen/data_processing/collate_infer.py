@@ -275,7 +275,7 @@ class SpeechToAllInferInstruct:
                             "content": [
                                 {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT[0]},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
-                        ]
+                            ]
                         },
                     ]
                 )
@@ -467,11 +467,7 @@ class PictoToaAllInferInstructGenerate:
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
-                            {"role": "assistant", 
-                             "content": [
-                                 {"type": "text", "text": ""},
-                             ]
-                            }
+
                         ]
 
                     )[0]
@@ -582,11 +578,6 @@ class Text2SpeechInstructInferenceGenerate:
 
                             ]
                             },
-                            {"role": "assistant", 
-                             "content": [
-                                 {"type": "text", "text": ""},
-                             ]
-                            }
                         ]
                     )[0] 
                 for single_input in batch

@@ -7,7 +7,7 @@ from panta_gen.data_processing.collate_infer import PictoToaAllInfer, SpeechToAl
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.evaluation.metrics import eval_audio_generation, evaluate_picto_generation, evaluate_text_generation
-from panta_gen.evaluation.utils import build_model
+from panta_gen.evaluation.utils import build_model, build_model_instruct
 from panta_gen.model.model import PantaMultiModal, build_config_model
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
@@ -75,11 +75,11 @@ def eval_text_to_speech(model: nn.Module, processor: PantaProcessor, dataloader,
 
 
 if __name__ == '__main__':
-    name_config = "config_test_common_voice.yaml"
-    checkpoint_name = "speech_instuct_single_step_28000"
+    name_config = "config_picto_instruct.yaml"
+    checkpoint_name = "text_to_speech_ft_5e5.safetensors"
     dataset_name =  "llm_rag_test.jon"
     max_nb_exemples = 4
-    instruct = True
+    instruct = False
 
     device = get_available_device()
     checkpoint_path = (
@@ -105,11 +105,16 @@ if __name__ == '__main__':
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
 
-    model = build_model(
-        checkpoints_path=checkpoint_path,
-        processor=processor,
-        config=config
-    )
+    if instruct:
+        model = build_model_instruct(
+            checkpoints_path=checkpoint_path,
+        )
+    else:
+        model = build_model(
+            checkpoints_path=checkpoint_path,
+            processor=processor,
+            config=config
+        )
 
     model.to(device)
     json_path = (
