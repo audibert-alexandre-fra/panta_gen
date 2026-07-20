@@ -1,9 +1,0 @@
-#!/bin/bash
-#SBATCH --job-name=audiocite_stt
-#SBATCH --partition=archive         # partition qui peut accéder au STORE
-#SBATCH --account=oou@cpu           # compte valide pour archive/cpu
-#SBATCH --ntasks=1
-#SBATCH --time=04:00:00
-#SBATCH --output=%x_%j.out
-
-uv run python -u process_json.py audiocite_stt
