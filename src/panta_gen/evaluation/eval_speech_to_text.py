@@ -72,7 +72,7 @@ def eval_speech_to_text(
         )
         print(ground_truth["speech"])
         print(f"Generated: {all_generated}, ground truth: {all_ground_truth}")
-        if index > 100:
+        if index > 2:
             break
     score, all_score = evaluate_asr(ground_true=all_ground_truth, generated=all_generated)
         # Save JSON

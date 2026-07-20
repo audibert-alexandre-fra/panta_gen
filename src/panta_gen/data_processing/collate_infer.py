@@ -463,8 +463,8 @@ class PictoToaAllInferInstructGenerate:
                         inputs = [
                             {"role": "user", 
                              "content": [
+                                 {"type": "pictos", "pictos_path": single_input["pictos_path"]},
                                  {"type": "text", "text": PROMPT_ANSWERE_PICTO},
-                                 {"type": "pictos", "pictos_path": single_input["pictos_path"]}
                             ]
                             },
 
@@ -487,6 +487,7 @@ class PictoToaAllInferInstructGenerate:
         if batch[0].get("text", None) is not None:
             ground_truth["text"] = [single_input["text"] for single_input in batch]
         batch_enc["generate_text"] = True
+        print(ground_truth["text"])
         return batch_enc, ground_truth
 
 

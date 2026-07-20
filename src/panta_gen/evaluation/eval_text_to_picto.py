@@ -122,7 +122,7 @@ def eval_text_to_picto(
 
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "text_to_picto_instuct_step_35000"
+    checkpoint_name = "pantagruel_v1"
     dataset_name =  "gold_label.json"
     max_nb_exemples = 100
     instruct = True

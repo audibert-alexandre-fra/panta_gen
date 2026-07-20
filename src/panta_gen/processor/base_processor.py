@@ -119,7 +119,6 @@ class PantaProcessor(ProcessorMixin):
         """
         return self.audio_tokenizer.encode_with_padding(paths)
 
-
     def decode_audio(self, global_tokens, semantic_tokens, save_audio: bool=False, folder_path: str="audio") -> list[list[int]]:
         audios = self.audio_tokenizer.decode_with_padding(global_tokens=global_tokens, semantic_tokens=semantic_tokens)
         if save_audio:
@@ -242,4 +241,5 @@ class PantaProcessor(ProcessorMixin):
                 formatted_inputs += self.tokenizer.eos_token
             if single_audio_output:
                 audio_outputs.append(single_audio_output)
+        print(formatted_inputs)
         return formatted_inputs, audio_outputs

@@ -29,4 +29,4 @@ PROMPT_INSTRUCT_SPEECH2TEXT = [
 PROMPT_REMOVE_MARKDOWN = "Réponds en maximum deux phrases, sans mise en forme markdown et sans retour à la ligne:"
 
 
-PROMPT_ANSWERE_PICTO = "Peux tu repondres simplement à la question suivante: "
+PROMPT_ANSWERE_PICTO = "Peux tu repondres simplement à la question précèdente :  "

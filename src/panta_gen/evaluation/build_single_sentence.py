@@ -22,7 +22,7 @@ import soundfile as sf
 if __name__ == '__main__':
     sentence = "Pantagruel est un super projet composé de Alexandre, François, Benoît, Lorraine et Didier ."
     name_config = "config_picto_instruct.yaml"
-    checkpoint_name = "text_to_speech_ft_1e4"
+    checkpoint_name = "pantagruel_v1"
     device = get_available_device()
     checkpoint_path = (
         Path(__file__).resolve().parent.parent
