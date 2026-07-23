@@ -96,22 +96,3 @@ class Decoder(nn.Module):
         return x
 
 
-# test
-if __name__ == "__main__":
-    test_input = torch.randn(8, 1024, 50)  # Batch size = 8, 1024 channels, length = 50
-    condition = torch.randn(8, 256)
-    decoder = Decoder(
-        input_channels=1024,
-        vocos_dim=384,
-        vocos_intermediate_dim=2048,
-        vocos_num_layers=12,
-        out_channels=256,
-        condition_dim=256,
-        sample_ratios=[2, 2],
-    )
-    output = decoder(test_input, condition)
-    print(output.shape)  # torch.Size([8, 256, 200])
-    if output.shape == torch.Size([8, 256, 200]):
-        print("Decoder test passed")
-    else:
-        print("Decoder test failed")

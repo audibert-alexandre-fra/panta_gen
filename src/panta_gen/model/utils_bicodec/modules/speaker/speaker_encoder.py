@@ -112,26 +112,3 @@ class SpeakerEncoder(nn.Module):
         d_vector = self.project(x)
         return d_vector
 
-if __name__ == "__main__":
-    model = SpeakerEncoder(
-        input_dim=100,
-        latent_dim=128,
-        token_num=32,
-        fsq_levels=[4, 4, 4, 4, 4, 4],
-        fsq_num_quantizers=1,
-    )
-    mel = torch.randn(8, 200, 100)
-    x_vector, d_vector = model(mel)
-    print("x-vector shape", x_vector.shape)
-    print("d-vector shape", d_vector.shape)
-
-    indices = model.tokenize(mel)
-    print("indices shape", indices.shape)
-    d_vector_post = model.detokenize(indices)
-    print("d-vector shape", d_vector_post.shape)
-    if d_vector_post.all() == d_vector.all():
-        print("d-vector post and d-vector are the same")
-    else:
-        print("d-vector post and d-vector are different")
-    num_params = sum(param.numel() for param in model.parameters())
-    print("{} M".format(num_params / 1e6))

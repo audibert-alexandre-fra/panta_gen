@@ -114,7 +114,7 @@ class FSQ(Module):
 
         self.return_indices = return_indices
         if return_indices:
-            self.codebook_size = self._levels.prod().item()
+            self.codebook_size = 4096
             implicit_codebook = self._indices_to_codes(torch.arange(self.codebook_size))
             self.register_buffer(
                 "implicit_codebook", implicit_codebook, persistent=False

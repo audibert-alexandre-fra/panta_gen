@@ -390,7 +390,6 @@ class PantaMultiModal(PreTrainedModel):
                 optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
                 schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
         elif training_type == "encoder_decoder":
-            print("encccoooder")
             optimizers_tasks = {}
             schedulers_tasks = {}
 

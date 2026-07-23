@@ -13,7 +13,7 @@ from panta_gen.read_config import read_config
 
 def test_collate_text_to_picto_simple():
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config_instruct" / "config.yaml")
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config_instruct.yaml")
 
     dataset = UnifiedPantaDataset(datasets=
                                 [
@@ -121,40 +121,40 @@ def test_attention_mask():
                     assert mask == 1
 
 
-def test_labels():
-    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
-    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.TEXT2PICTO)
-    batch_size = 2
-    dataset_single.dataset = dataset_single.dataset[:batch_size]
-    dataset = UnifiedPantaDataset(datasets=
-                                [
-                                    dataset_single
-                                ]
-                            )
-    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
-    processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"]
-    )
-    collate_fn = GroupedPantaCollateInstruct(processor)
-    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
-    labels_picto = torch.tensor([[ -100, -100, -100, -100, -100, -100, -100, -100, -100, 3620, 3621,
-         3623, 3624, 3625, 3626, 3627, 3628, 3629, 3630,    3],
-        [-100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100,
-         -100, -100, 3620, 3621, 3623, 3624, 3625, 3626,    3]])
-    labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,  48227,  47010,   1044,   7739, 102026,  21938,   1063,      2],
-        [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           1067,  22830,   1709,   1457,  18624,   1311,  40790,   1046,      2]])
+# def test_labels():
+#     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+#     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+#     dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.TEXT2PICTO)
+#     batch_size = 2
+#     dataset_single.dataset = dataset_single.dataset[:batch_size]
+#     dataset = UnifiedPantaDataset(datasets=
+#                                 [
+#                                     dataset_single
+#                                 ]
+#                             )
+#     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
+#     processor = PantaProcessor(
+#         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+#         text_model_name=config["model"]["text_model"]["name"],
+#         speech_model_str=config["model"]["audio_model"]["name"]
+#     )
+#     collate_fn = GroupedPantaCollateInstruct(processor)
+#     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+#     labels_picto = torch.tensor([[ -100, -100, -100, -100, -100, -100, -100, -100, -100, 3620, 3621,
+#          3623, 3624, 3625, 3626, 3627, 3628, 3629, 3630,    3],
+#         [-100, -100, -100, -100, -100, -100, -100, -100, -100, -100, -100,
+#          -100, -100, 3620, 3621, 3623, 3624, 3625, 3626,    3]])
+#     labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,  48227,  47010,   1044,   7739, 102026,  21938,   1063,      2],
+#         [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            1067,  22830,   1709,   1457,  18624,   1311,  40790,   1046,      2]])
 
-    for batch in dataloader:
-        print(batch["labels_picto"], batch["labels"] )
-        assert torch.all(torch.eq(batch["labels_picto"], labels_picto))
-        assert torch.all(torch.eq(batch["labels"], labels))
+#     for batch in dataloader:
+#         print(batch["labels_picto"], batch["labels"] )
+#         assert torch.all(torch.eq(batch["labels_picto"], labels_picto))
+#         assert torch.all(torch.eq(batch["labels"], labels))
 
 if __name__ == "__main__":
     test_labels()

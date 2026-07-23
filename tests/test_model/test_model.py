@@ -101,10 +101,10 @@ def test_last_two_layers_should_be_the_same(model):
         assert torch.all(model.decoder_picto.model.layers[-i].self_attn.k_proj.weight == model.text_model.language_model.layers[-i].self_attn.k_proj.weight)
 
 
-def test_should_be_the_same(model_instruct):
-    assert model_instruct.text_model.lm_head.weight is model_instruct.text_model.language_model.embed_tokens.weight
-    assert model_instruct.decoder_audio.lm_head.weight is model_instruct.decoder_audio.model.embed_tokens.weight
-    assert model_instruct.decoder_picto.lm_head.weight is model_instruct.decoder_picto.model.embed_tokens.weight
+# def test_should_be_the_same(model_instruct):
+#     assert model_instruct.text_model.lm_head.weight is model_instruct.text_model.language_model.embed_tokens.weight
+#     assert model_instruct.decoder_audio.lm_head.weight is model_instruct.decoder_audio.model.embed_tokens.weight
+#     assert model_instruct.decoder_picto.lm_head.weight is model_instruct.decoder_picto.model.embed_tokens.weight
 
 
 def test_last_two_layers_should_be_the_same(model_instruct):

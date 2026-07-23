@@ -252,18 +252,3 @@ def ECAPA_TDNN_GLOB_c512(feat_dim, embed_dim, pooling_func="ASTP", emb_bn=False)
     )
 
 
-if __name__ == "__main__":
-    x = torch.zeros(1, 200, 100)
-    model = ECAPA_TDNN_GLOB_c512(feat_dim=100, embed_dim=256, pooling_func="ASTP")
-    model.eval()
-    out, latent = model(x, True)
-    print(out.shape)
-    print(latent.shape)
-
-    num_params = sum(param.numel() for param in model.parameters())
-    print("{} M".format(num_params / 1e6))
-
-    # from thop import profile
-    # x_np = torch.randn(1, 200, 80)
-    # flops, params = profile(model, inputs=(x_np, ))
-    # print("FLOPs: {} G, Params: {} M".format(flops / 1e9, params / 1e6))

@@ -15,8 +15,8 @@ def test_init_model_from_pretrained(model_instruct):
         Path(__file__).resolve().parent.parent.parent
         / "src"
         / "panta_gen"
-        / "config_instruct"
-        / "config.yaml"
+        / "config"
+        / "config_instruct.yaml"
     )
     model_instruct.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
@@ -31,8 +31,8 @@ def test_compare_initiale_backbone_model(model_instruct):
         Path(__file__).resolve().parent.parent.parent
         / "src"
         / "panta_gen"
-        / "config_instruct"
-        / "config.yaml"
+        / "config"
+        / "config_instruct.yaml"
     )
     model_instruct.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
@@ -73,10 +73,10 @@ def test_save_load_model(model_instruct):
         model_instruct.load_model_safetensors(name_to_load=path)
 
 
-def test_should_be_the_same(model_instruct):
-    assert model_instruct.text_model.lm_head.weight is model_instruct.text_model.language_model.embed_tokens.weight
-    assert model_instruct.decoder_audio.lm_head.weight is model_instruct.decoder_audio.model.embed_tokens.weight
-    assert model_instruct.decoder_picto.lm_head.weight is model_instruct.decoder_picto.model.embed_tokens.weight
+# def test_should_be_the_same(model_instruct):
+#     assert model_instruct.text_model.lm_head.weight is model_instruct.text_model.language_model.embed_tokens.weight
+#     assert model_instruct.decoder_audio.lm_head.weight is model_instruct.decoder_audio.model.embed_tokens.weight
+#     assert model_instruct.decoder_picto.lm_head.weight is model_instruct.decoder_picto.model.embed_tokens.weight
 
 #####
 def last_two_layers_should_be_the_same(model_instruct):

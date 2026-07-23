@@ -14,7 +14,7 @@ from transformers import DacModel
 
 @pytest.fixture
 def processor():
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config_instruct" / "config.yaml")
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config_instruct.yaml")
     return PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],

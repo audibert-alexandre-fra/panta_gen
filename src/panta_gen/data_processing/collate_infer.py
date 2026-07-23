@@ -487,7 +487,6 @@ class PictoToaAllInferInstructGenerate:
         if batch[0].get("text", None) is not None:
             ground_truth["text"] = [single_input["text"] for single_input in batch]
         batch_enc["generate_text"] = True
-        print(ground_truth["text"])
         return batch_enc, ground_truth
 
 

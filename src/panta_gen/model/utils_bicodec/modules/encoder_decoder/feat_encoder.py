@@ -86,21 +86,3 @@ class Encoder(nn.Module):
         x = self.downsample(x)
         x = self.project(x)
         return x.transpose(1, 2)
-
-
-# test
-if __name__ == "__main__":
-    test_input = torch.randn(8, 1024, 50)  # Batch size = 8, 1024 channels, length = 50
-    encoder = Encoder(
-        input_channels=1024,
-        vocos_dim=384,
-        vocos_intermediate_dim=2048,
-        vocos_num_layers=12,
-        out_channels=256,
-        sample_ratios=[2, 2],
-    )
-
-    output = encoder(test_input)
-    print(output.shape)  # torch.Size([8, 256, 12])
-    if output.shape == torch.Size([8, 256, 12]):
-        print("test successful")

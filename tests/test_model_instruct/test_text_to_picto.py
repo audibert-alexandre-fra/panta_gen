@@ -23,8 +23,8 @@ def dataloader():
         Path(__file__).resolve().parent.parent.parent
         / "src"
         / "panta_gen"
-        / "config_instruct"
-        / "config.yaml"
+        / "config"
+        / "config_instruct.yaml"
     )
 
     dataset = UnifiedPantaDataset(
@@ -70,8 +70,8 @@ def test_forward_text_to_picto(dataloader, model_instruct):
         Path(__file__).resolve().parent.parent.parent
         / "src"
         / "panta_gen"
-        / "config_instruct"
-        / "config.yaml"
+        / "config"
+        / "config_instruct.yaml"
     )
     processor = PantaProcessor(
         model_max_length=2000,

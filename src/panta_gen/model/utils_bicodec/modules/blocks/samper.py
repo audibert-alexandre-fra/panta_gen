@@ -99,17 +99,3 @@ class SamplingBlock(nn.Module):
 
         return final_res
 
-
-# test
-if __name__ == "__main__":
-    test_input = torch.randn(8, 1024, 50)  # Batch size = 8, 1024 channels, length = 50
-    model = SamplingBlock(1024, 1024, upsample_scale=2)
-    model_down = SamplingBlock(1024, 1024, downsample_scale=2)
-    output = model(test_input)
-    output_down = model_down(test_input)
-    print("shape after upsample * 2", output.shape)  # torch.Size([8, 1024, 100])
-    print("shape after downsample * 2", output_down.shape)  # torch.Size([8, 1024, 25])
-    if output.shape == torch.Size([8, 1024, 100]) and output_down.shape == torch.Size(
-        [8, 1024, 25]
-    ):
-        print("test successful")

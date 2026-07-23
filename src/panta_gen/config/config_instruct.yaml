@@ -1,6 +1,6 @@
 model:
   text_model:
-    name: "mistralai/Ministral-3-3B-Instruct-2512"
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_model:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
@@ -15,49 +15,54 @@ model:
 
 training:
   seed: 50
-  batch_size: 16
+  batch_size: 4
   gradient_accumulation_steps: 4
   batch_size_val: 2
-  model_text: "mistralai/Ministral-3-3B-Instruct-2512"
+  model_text: "mistralai/Ministral-3-8B-Instruct-2512"
   audio_encoder:
     name: "openai/whisper-large-v3"
     compresse_ratio: 4
-  experiment_name: "picto_instruct"
-  run_name: "picto_instruct"
+  experiment_name: "test_overfitting"
+  run_name: "test_overfitting"
   training_type: "adapter_decoder"
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00005
-  nb_steps: 50000
+  nb_steps: 5000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 1000
+  nb_warmup_steps: 10
   gradient_clip: 1.0
-  min_learning_rate: 0.0000001
+  min_learning_rate: 0.000005
   init_model:
-    from_scratch: true
+    from_scratch: false
     path: null
   steps_evaluate_model: 5000
   apply_upsampling: true
   steps_save_model: 5000
-  log_training_steps: false
-  sampling_speaker_token: 0
-  instruct_tuning: true
-  training_load_init: "instruct"
+  log_training_steps: true
 
 datasets:
-  nb_samples_val: 50
+  nb_samples_val: 2
   datasets:
-    picto2text:
-      importance: 1
-      task: picto2text
+    text2speech:
+      importance: 2
+      task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/llm_rag_picto_multisource_180k_processed.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    speech2text:
+      importance: 1
+      task: speech2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
     text2picto:
       importance: 2
       task: text2picto
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/llm_rag_picto_multisource_180k_processed.json"
-
-  
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"

@@ -118,12 +118,10 @@ def trainer(config: dict) -> None:
                     break
                 # Evaluate model
                 if steps % config["training"]["steps_evaluate_model"] == 0:
-                    print("eval")
                     dict_metric_eval = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config, add_suffix="eval")
                     dict_metric_train = eval_steps(model=model, dataloader_val=dataloader_eval_train, device=device, config=config, add_suffix="train")
                     learning_rate = display_learning_rate(dict_optimizers=optimizers)
                     dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
-                    print(dict_metric)
                     mlflow.log_metrics(dict_metric, step=steps)
                 if steps % config["training"]["steps_save_model"] == 0 and steps != 0:
                     model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (config["training"]["run_name"] + "_step_" + str(steps)))

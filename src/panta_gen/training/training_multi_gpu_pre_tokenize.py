@@ -194,7 +194,6 @@ def trainer_dpp(config: dict) -> None:
                     if k != "nb_tasks":
                         dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
                 mlflow.log_metrics(dict_log, step=steps)
-                print(dict_log)
             # Stop Training
             if steps >= config["training"]["nb_steps"]:# To remove
                 break

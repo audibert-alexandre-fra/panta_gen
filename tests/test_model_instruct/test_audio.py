@@ -17,7 +17,7 @@ from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 def dataloader():
     """Fixture to load the Picto_To_Text_Dataset."""
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config_instruct" / "config.yaml")
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config_instruct.yaml")
 
     dataset = UnifiedPantaDataset(datasets=
                                 [

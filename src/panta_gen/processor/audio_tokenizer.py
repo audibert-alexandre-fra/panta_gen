@@ -1,11 +1,13 @@
 """ Audio tokenizer used to encode audio into discrete tokens and to generate audio"""
 from abc import ABC, abstractmethod
 from enum import IntEnum
+import os
+from pathlib import Path
 import random
 from typing import Any
 import numpy as np
 import torch
-from transformers import AutoConfig, AutoFeatureExtractor, DacModel, MimiModel
+from transformers import AutoConfig, AutoFeatureExtractor, DacModel, DacPreTrainedModel, MimiModel, PretrainedConfig, Wav2Vec2Config
 from torch import nn
 from torch import Tensor
 
@@ -144,17 +146,119 @@ class SpecialToken(IntEnum):
     EOS_SEM = 7
 
 
-class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
+from transformers import PretrainedConfig
+
+
+class BiCodecPantaConfig(PretrainedConfig):
+    model_type = "bicodec_panta"
+
+    def __init__(
+        self,
+        mel_params=None,
+        encoder=None,
+        decoder=None,
+        quantizer=None,
+        speaker_encoder=None,
+        prenet=None,
+        postnet=None,
+        **kwargs,
+    ):
+        super().__init__(**kwargs)
+        path = Path(__file__).resolve().parent.parent
+        self.wav2vec2_config = Wav2Vec2Config.from_pretrained(str(path / "pre_trained_weights" / "bicodec" /"wav2vec2-large-xlsr-53"), local_files_only=True)
+
+        self.mel_params = mel_params or {
+            "sample_rate": 16000,
+            "n_fft": 1024,
+            "win_length": 640,
+            "hop_length": 320,
+            "mel_fmin": 10,
+            "mel_fmax": None,
+            "num_mels": 128,
+        }
+
+        self.encoder = encoder or {
+            "input_channels": 1024,
+            "vocos_dim": 384,
+            "vocos_intermediate_dim": 2048,
+            "vocos_num_layers": 12,
+            "out_channels": 1024,
+            "sample_ratios": [1, 1],
+        }
+
+        self.decoder = decoder or {
+            "input_channel": 1024,
+            "channels": 1536,
+            "rates": [8, 5, 4, 2],
+            "kernel_sizes": [16, 11, 8, 4],
+        }
+
+        self.quantizer = quantizer or {
+            "input_dim": 1024,
+            "codebook_size": 8192,
+            "codebook_dim": 8,
+            "commitment": 0.25,
+            "codebook_loss_weight": 2.0,
+            "use_l2_normlize": True,
+            "threshold_ema_dead_code": 0.2,
+        }
+
+        self.speaker_encoder = speaker_encoder or {
+            "input_dim": 128,
+            "out_dim": 1024,
+            "latent_dim": 128,
+            "token_num": 32,
+            "fsq_levels": [4, 4, 4, 4, 4, 4],
+            "fsq_num_quantizers": 1,
+        }
+
+        self.prenet = prenet or {
+            "input_channels": 1024,
+            "vocos_dim": 384,
+            "vocos_intermediate_dim": 2048,
+            "vocos_num_layers": 12,
+            "out_channels": 1024,
+            "condition_dim": 1024,
+            "sample_ratios": [1, 1],
+            "use_tanh_at_final": False,
+        }
+
+        self.postnet = postnet or {
+            "input_channels": 1024,
+            "vocos_dim": 384,
+            "vocos_intermediate_dim": 2048,
+            "vocos_num_layers": 6,
+            "out_channels": 1024,
+            "use_tanh_at_final": False,
+        }
+        self.volume_normalize = True
+        self.highpass_cutoff_freq = 40
+        self.segment_duration = 2.4
+        self.max_val_duration = 12
+        self.latent_hop_length = 320
+        self.ref_segment_duration = 6
+        self.sample_rate = 16_000
+
+class BiCodecPantaTokenizer(DacModel):
     """ Currently our main tokenizer which is a simple VQ"""
-    def __init__(self, device: str="cpu") -> None:
+    config_class = BiCodecPantaConfig
+    all_tied_weights_keys = {}
+    
+    def __init__(self, config: BiCodecPantaConfig | None = None, device: str="cpu", init_with_config=True) -> None:
         """ Constructor of our tokenizer
 
         Args:
             device (str, optional): Device for nn.Module of our tokenizer. Defaults to "cpu".
         """
+        if config is None:
+            config = BiCodecPantaConfig()
+        DacPreTrainedModel.__init__(self, config=config)
         self._device = device # Set the device
-        self.tokenizer = BiCodecTokenizer(device=device) # Intilize our tokenizer
-        self.sampling_rate = self.tokenizer.config["sample_rate"] # Get the sampling rate
+        self.tokenizer = BiCodecTokenizer(device=device, config=self.config if init_with_config else None) # Intilize our tokenizer
+        try:
+            self.sampling_rate = self.tokenizer.config["sample_rate"] # Get the sampling rate
+        except:
+            self.sampling_rate = self.config.mel_params["sample_rate"]
 
         self.size_vq_quantizer_speaker = (
             self.tokenizer.model.speaker_encoder.quantizer.codebook_size
@@ -164,6 +268,7 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         ) # Get the size of semantic quantizer
         self.special_token = SpecialToken # Set all special tokens
         self.init_vocab() # Intialize our vocabulary
+        self.name_or_path = "panta_tokenizer"
 
 
     def init_vocab(self) -> None:
@@ -389,3 +494,16 @@ class BiCodecPantaTokenizer(BasePantaAudioTokenizer):
         start = (seq == self.special_token.BOS_AC).nonzero(as_tuple=True)[0].item()
         end = (seq == self.special_token.EOS_AC).nonzero(as_tuple=True)[0].item()
         return torch.cat((seq[:start], seq[end+1:]))
+
+    def state_dict(self, *args, **kwargs):
+        sd = super().state_dict(*args, **kwargs)
+        return {k: v for k, v in sd.items() if "mel_transformer" not in k}
+
+    def load_state_dict(self, state_dict, *args, **kwargs):
+        # strict=False car mel_transformer n'est jamais dans le state_dict sauvegardé
+        return super().load_state_dict(state_dict, strict=False, *args, **kwargs)
+
+    def to_dict(self):
+        output = super().to_dict()
+        output.pop("audio_tokenizer", None)
+        return output

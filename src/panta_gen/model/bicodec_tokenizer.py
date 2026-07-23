@@ -14,50 +14,72 @@
 # limitations under the License.
 
 
+from math import e
+import os
+
 import torch
 import numpy as np
 
 from pathlib import Path
 from typing import Any, Dict, Tuple
-from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2Model
+from transformers import Wav2Vec2Config, Wav2Vec2FeatureExtractor, Wav2Vec2Model
 
 from panta_gen.model.utils_bicodec.audio import load_audio
 from panta_gen.model.utils_bicodec.bicodec import BiCodec
 from panta_gen.model.utils_bicodec.file import load_config
 from safetensors.torch  import load_file, load_model
+from torch import nn
 
 
-class BiCodecTokenizer:
+class BiCodecTokenizer(nn.Module):
     """BiCodec tokenizer for handling audio input and tokenization."""
 
-    def __init__(self, device: torch.device = None, **kwargs):
+    def __init__(self, device: torch.device = None, config: dict | None = None, **kwargs):
         super().__init__()
         """
         Args:
             model_dir: Path to the model directory.
             device: Device to run the model on (default is GPU if available).
         """
-        self.path_to_config = Path(__file__).resolve().parent.parent / "pre_trained_weights" / "bicodec"
         self.device = device
-        self.config = load_config( self.path_to_config / "config.yaml")
-        self._initialize_model()
+        if config is None:
+            self.path_to_config = str(Path(__file__).resolve().parent.parent / "pre_trained_weights" / "bicodec")
+            self.config = load_config(os.path.join(self.path_to_config, "config.yaml"))
+            self._initialize_model()
+        else:
+            self._initialize_model_from_config(config=config)
+            self.config = config
+            #self.model = BiCodec.load_from_config(config=config).to(self.device)
 
     def _initialize_model(self):
         """Load and initialize the BiCodec model and Wav2Vec2 feature extractor."""
-        self.model = BiCodec.load_from_checkpoint(self.path_to_config / "BiCodec").to(
+        self.model = BiCodec.load_from_checkpoint(Path(os.path.join(self.path_to_config, "BiCodec")).resolve()).to(
             self.device
         )
         self.load_trained_model(path_to_model="val_loss_46_lr_315.safetensors") # TO CHANGE
         self.model.eval()
         self.processor = Wav2Vec2FeatureExtractor.from_pretrained(
-            self.path_to_config  / "wav2vec2-large-xlsr-53"
+            os.path.join(self.path_to_config, "wav2vec2-large-xlsr-53")
         )
         self.feature_extractor = Wav2Vec2Model.from_pretrained(
-            self.path_to_config  / "wav2vec2-large-xlsr-53",
+            os.path.join(self.path_to_config, "wav2vec2-large-xlsr-53"),
             use_safetensors=False
         ).to(self.device)
         self.feature_extractor.eval()
         self.feature_extractor.config.output_hidden_states = True
+
+    def _initialize_model_from_config(self, config: dict):
+        """Construit l'architecture (poids random) sans I/O disque lourd.
+        Les poids réels seront appliqués ensuite via load_state_dict (HF from_pretrained)."""
+        # Architecture BiCodec sans chargement de checkpoint
+        self.model = BiCodec.load_from_config(config=config)#.to(self.device)
+
+        # Wav2Vec2 : config seule, pas de poids pré-entraînés téléchargés/relus du disque
+        self.feature_extractor = Wav2Vec2Model(config.wav2vec2_config)#.to(self.device)
+        self.feature_extractor.eval()
+        self.feature_extractor.config.output_hidden_states = True
+
+        self.processor = Wav2Vec2FeatureExtractor.from_dict(config.wav2vec2_config.to_dict())
 
     def load_trained_model(self, path_to_model):
         current_path = Path(__file__).resolve().parent.parent / "pre_trained_weights" / "bicodec" / "BiCodec" / path_to_model
@@ -67,11 +89,18 @@ class BiCodecTokenizer:
 
     def get_ref_clip(self, wav: np.ndarray) -> np.ndarray:
         """Get reference audio clip for speaker embedding."""
-        ref_segment_length = (
-            int(self.config["sample_rate"] * self.config["ref_segment_duration"])
-            // self.config["latent_hop_length"]
-            * self.config["latent_hop_length"]
-        )
+        try:
+            ref_segment_length = (
+                int(self.config["sample_rate"] * self.config["ref_segment_duration"])
+                // self.config["latent_hop_length"]
+                * self.config["latent_hop_length"]
+            )
+        except:
+            ref_segment_length = (
+                int(self.config.sample_rate * self.config.ref_segment_duration)
+                // self.config.latent_hop_length
+                * self.config.latent_hop_length
+            )
         wav_length = len(wav)
 
         if ref_segment_length > wav_length:
@@ -82,12 +111,18 @@ class BiCodecTokenizer:
 
     def process_audio(self, wav_path: Path) -> Tuple[np.ndarray, torch.Tensor]:
         """load auido and get reference audio from wav path"""
-        wav = load_audio(
-            wav_path,
-            sampling_rate=self.config["sample_rate"],
-            volume_normalize=self.config["volume_normalize"],
-        )
-
+        try:
+            wav = load_audio(
+                wav_path,
+                sampling_rate=self.config["sample_rate"],
+                volume_normalize=self.config["volume_normalize"],
+            )
+        except:
+            wav = load_audio(
+                wav_path,
+                sampling_rate=self.config.mel_params["sample_rate"],
+                volume_normalize=self.config.volume_normalize,
+            )
         wav_ref = self.get_ref_clip(wav)
 
         wav_ref = torch.from_numpy(wav_ref).unsqueeze(0).float()
@@ -105,6 +140,7 @@ class BiCodecTokenizer:
                 return_tensors="pt",
                 padding=True,
                 output_hidden_states=True,
+                return_attention_mask=True
             )
 
             attention_mask = inputs.attention_mask
@@ -142,7 +178,6 @@ class BiCodecTokenizer:
     def tokenize(self, audio_path: str) -> Tuple[torch.Tensor, torch.Tensor]:
         """tokenize the audio"""
         wav, ref_wav = self.process_audio(audio_path)
-        print(wav.shape)
         feat,_ = self.extract_wav2vec2_features(wav)
         batch = {
             "wav": torch.from_numpy(wav).unsqueeze(0).float().to(self.device),

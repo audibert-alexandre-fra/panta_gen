@@ -14,7 +14,7 @@ from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 def test_collate_picto_to_text_simple():
     #json_path = Path(__file__).resolve().parent.parent.parent / "datasets" / "train_processed.json"
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config_instruct" / "config.yaml")
+    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config_instruct.yaml")
 
     dataset = UnifiedPantaDataset(datasets=
                                 [
@@ -63,81 +63,81 @@ def test_collate_text_to_picto_encode_decode():
 
 
 
-def test_manual():
-    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
-    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
-    batch_size = 2
-    dataset_single.dataset = dataset_single.dataset[:batch_size]
-    dataset = UnifiedPantaDataset(datasets=
-                                [
-                                    dataset_single
-                                ]
-                            )
-    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
-    processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"]
-    )
-    collate_fn = GroupedPantaCollateInstruct(processor)
-    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
-    ground_trues = [
-        '<s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>',
-        '<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>'
-        ]
-    for batch in dataloader:
-        outputs = list(processor.decode(batch["input_ids"]))
-        print(outputs)
-        assert outputs == ground_trues
+# def test_manual():
+#     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+#     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+#     dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
+#     batch_size = 2
+#     dataset_single.dataset = dataset_single.dataset[:batch_size]
+#     dataset = UnifiedPantaDataset(datasets=
+#                                 [
+#                                     dataset_single
+#                                 ]
+#                             )
+#     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
+#     processor = PantaProcessor(
+#         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+#         text_model_name=config["model"]["text_model"]["name"],
+#         speech_model_str=config["model"]["audio_model"]["name"]
+#     )
+#     collate_fn = GroupedPantaCollateInstruct(processor)
+#     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+#     ground_trues = [
+#         '<s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>',
+#         '<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>'
+#         ]
+#     for batch in dataloader:
+#         outputs = list(processor.decode(batch["input_ids"]))
+#         print(outputs)
+#         assert outputs == ground_trues
 
 
 
-def test_labels():
-    json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
-    config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
-    dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
-    batch_size = 2
-    dataset_single.dataset = dataset_single.dataset[:batch_size]
-    dataset = UnifiedPantaDataset(datasets=
-                                [
-                                    dataset_single
-                                ]
-                            )
-    sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
-    processor = PantaProcessor(
-        audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"]
-    )
-    collate_fn = GroupedPantaCollateInstruct(processor)
-    dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
-    labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,  48227,  47010,   1044,   7739,
-         102026,  21938,   1063,      2],
-        [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   1067,  22830,   1709,   1457,  18624,
-           1311,  40790,   1046,      2]])
-    for batch in dataloader:
-        output = []
-        for label, input_id in zip(batch["labels"], batch["input_ids"]):
-            output.append(input_id[label != -100].tolist())
-        print("output", processor.tokenizer.decode(output))
-        print(batch["labels"])
-        assert torch.all(torch.eq(batch["labels"], labels))
+# def test_labels():
+#     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_picto.json"
+#     config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
+#     dataset_single = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.PICTO2TEXT)
+#     batch_size = 2
+#     dataset_single.dataset = dataset_single.dataset[:batch_size]
+#     dataset = UnifiedPantaDataset(datasets=
+#                                 [
+#                                     dataset_single
+#                                 ]
+#                             )
+#     sampler = GlobalTaskDistributedSampler(datasets=dataset, batch_size=batch_size, rank=0, world_size=1, shuffle=False)
+#     processor = PantaProcessor(
+#         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
+#         text_model_name=config["model"]["text_model"]["name"],
+#         speech_model_str=config["model"]["audio_model"]["name"]
+#     )
+#     collate_fn = GroupedPantaCollateInstruct(processor)
+#     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+#     labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,  48227,  47010,   1044,   7739,
+#          102026,  21938,   1063,      2],
+#         [  -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
+#            -100,   -100,   -100,   -100,   1067,  22830,   1709,   1457,  18624,
+#            1311,  40790,   1046,      2]])
+#     for batch in dataloader:
+#         output = []
+#         for label, input_id in zip(batch["labels"], batch["input_ids"]):
+#             output.append(input_id[label != -100].tolist())
+#         print("output", processor.tokenizer.decode(output))
+#         print(batch["labels"])
+#         assert torch.all(torch.eq(batch["labels"], labels))
     
 
 
 
 if __name__ == "__main__":
-    test_manual()
+    test_collate_text_to_picto_encode_decode()

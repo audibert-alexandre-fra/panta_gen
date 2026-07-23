@@ -10,22 +10,25 @@ from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
 from panta_gen.data_processing.utils import audio_preprocess
+from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
 from torch import nn
 from transformers import DacModel
 
 
 class PantaProcessor(ProcessorMixin):
-    add_attributes = ["tokenizer", "image_processor", "feature_extractor"] # Add attributes for constructor processor
+    #add_attributes = ["image_processor", "feature_extractor", "tokenizer"] # Add attributes for constructor processor
     def __init__(
             self,
+            tokenizer=None,
+            feature_extractor=None,
+            image_processor=None,
             audio_tokenizer: DacModel = None,
             model_max_length: int = 2048,
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512", "mistralai/Ministral-3-3B-Instruct-2512"]="mistralai/Ministral-3-3B-Base-2512",
             speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
             compress_audio_ration: int = 2, #TODO changer le nom
-            nb_tokens_per_picto: int = 4
-
+            nb_tokens_per_picto: int = 4,
         ) -> None:
         """ Constructor for panta processor
 
@@ -37,30 +40,34 @@ class PantaProcessor(ProcessorMixin):
         current_path = Path(__file__).resolve().parent
         self.model_max_length = model_max_length
         # Load tokenizer
-        tokenizer = MistralCommonBackend.from_pretrained(
-            str(current_path.parent / "pre_trained_weights" / text_model_name),
-            model_max_length=model_max_length,
-            local_files_only=True
-        )
+        if tokenizer is None:
+            tokenizer = MistralCommonBackend.from_pretrained(
+                str(current_path.parent / "pre_trained_weights" / text_model_name),
+                model_max_length=model_max_length,
+                local_files_only=True
+            )
         # Horrible things to make it work
         setattr(tokenizer, "init_kwargs", {"model_max_length": model_max_length})
         # Load image processor, in our case of Mistral it is the same than llm model. Warning to change if needed
-        image_processor = ImagePreprocessorPanta(
-            model_max_length,
-            text_model_name,
-        )
+        if image_processor is None:
+            image_processor = ImagePreprocessorPanta(
+                model_max_length,
+                text_model_name,
+            )
         # Load speech feature extractor
-        match speech_model_str:
-            case "PantagrueLLM/speech-large-14K":
-                feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
-            case "openai/whisper-large-v3":
-                feature_extractor = WhisperFeatureExtractor.from_pretrained(str(current_path.parent / "pre_trained_weights" / speech_model_str), local_files_only=True)
-            case _:
-                raise ValueError(f"Unknown speech model {speech_model_str}")
+        if feature_extractor is None:
+            match speech_model_str:
+                case "PantagrueLLM/speech-large-14K":
+                    feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
+                case "openai/whisper-large-v3":
+                    feature_extractor = WhisperFeatureExtractor.from_pretrained(str(current_path.parent / "pre_trained_weights" / speech_model_str), local_files_only=True)
+                case _:
+                    raise ValueError(f"Unknown speech model {speech_model_str}")
         # Call constructor
         self.compress_audio_ration = compress_audio_ration
         self.nb_tokens_per_picto = nb_tokens_per_picto
-        super().__init__(tokenizer=tokenizer, image_processor=image_processor, feature_extractor=feature_extractor, audio_tokenizer=audio_tokenizer)
+        self.audio_tokenizer = audio_tokenizer
+        super().__init__(tokenizer=tokenizer, image_processor=image_processor, feature_extractor=feature_extractor)
     
     def decode_picto(self,
                      tokens: list[torch.Tensor] | list[list[int]],
@@ -132,7 +139,7 @@ class PantaProcessor(ProcessorMixin):
     def get_attributes(cls: "PantaProcessor") -> list[str]:
         """ Return all attributes of the class"""
         attrs = super().get_attributes()
-        attrs.extend(cls.add_attributes)
+        #attrs.extend(cls.add_attributes)
         return attrs
 
     @property
@@ -241,5 +248,50 @@ class PantaProcessor(ProcessorMixin):
                 formatted_inputs += self.tokenizer.eos_token
             if single_audio_output:
                 audio_outputs.append(single_audio_output)
-        print(formatted_inputs)
         return formatted_inputs, audio_outputs
+
+
+    def save_pretrained(self, save_directory, **kwargs):
+        if self.audio_tokenizer is not None:
+            self.audio_tokenizer.save_pretrained(
+                os.path.join(save_directory, "audio_tokenizer")
+            )
+        return super().save_pretrained(save_directory, **kwargs)
+
+    @classmethod
+    def from_pretrained(cls, pretrained_model_name_or_path, **kwargs):
+        audio_tokenizer_path = os.path.join(pretrained_model_name_or_path, "audio_tokenizer")
+        audio_tokenizer = None
+        kwargs["image_processor"] = ImagePreprocessorPanta.from_pretrained(pretrained_model_name_or_path,
+            local_files_only=kwargs.get("local_files_only", False),
+        )
+        if os.path.isdir(audio_tokenizer_path):
+            audio_tokenizer = BiCodecPantaTokenizer.from_pretrained(
+                audio_tokenizer_path,
+                local_files_only=kwargs.get("local_files_only", False),
+                low_cpu_mem_usage=kwargs.get("low_cpu_mem_usage", False)
+            )
+
+        # Force explicitement le bon tokenizer, indépendamment de la résolution auto de ProcessorMixin
+        forced_tokenizer = MistralCommonBackend.from_pretrained(
+            pretrained_model_name_or_path,
+            local_files_only=kwargs.get("local_files_only", False),
+        )
+        kwargs["tokenizer"] = forced_tokenizer
+        processor = super().from_pretrained(pretrained_model_name_or_path, **kwargs)
+        processor.audio_tokenizer = audio_tokenizer
+        return processor
+    
+    def __repr__(self):
+        return "hello world"
+
+    def to_dict(self):
+        import copy
+        output = super().to_dict()
+        data = output.pop("audio_tokenizer", None)
+        excluded = {"tokenizer", "image_processor", "feature_extractor", "audio_tokenizer"}
+        for k, v in self.__dict__.items():
+            if k in excluded:
+                continue
+            output[k] = copy.deepcopy(v)
+        return output

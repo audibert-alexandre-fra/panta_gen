@@ -77,6 +77,7 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
 def preprocess_path(images, path_to_picto, zip_obj=None):
     """Load images from folder or zip, assuming the name exists in the zip."""
         # Cas zip
+    path_to_picto = Path(path_to_picto).resolve()
     if path_to_picto.suffix == ".zip":
         if zip_obj is None:
             zip_obj = zipfile.ZipFile(path_to_picto)
@@ -107,16 +108,39 @@ class SpecialTokenAudio:
     label: str
     description: str
 
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "label": self.label,
+            "description": self.description
+        }
+
 SPECIAL_TOKENS_AUDIO = [
-    SpecialTokenAudio(id=0, label="bos", description="start of sentence"),
-    SpecialTokenAudio(id=1, label="pad", description="padding"),
-    SpecialTokenAudio(id=2, label="text", description=" Token Text"),
-    SpecialTokenAudio(id=3, label="eos", description="end of sentence"),
+    {
+        "id": 0,
+        "label": "bos",
+        "description": "start of sentence"
+    },
+    {
+        "id": 1,
+        "label": "pad",
+        "description": "padding"
+    },
+    {
+        "id": 2,
+        "label": "text",
+        "description": "Token Text"
+    },
+    {
+        "id": 3,
+        "label": "eos",
+        "description": "end of sentence"
+    },
 ]
 
 
 class ImagePreprocessorPanta(PixtralImageProcessor):
-    def __init__(self, model_max_length: int, path_to_json_vocab: str | None, *args, **kwargs):
+    def __init__(self, model_max_length: int, path_to_json_vocab: str | None = None, *args, **kwargs):
         """ Constructor of Panta. Herite from Mistral ToDo change is it is needed
 
         Args:
@@ -128,12 +152,11 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         self.id2picto: dict | None = None
         self.id_special_token: list | None = None
         self.special_tokens: list = SPECIAL_TOKENS_AUDIO
-        self.path_to_picto = pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac.zip"
-        if path_to_json_vocab is not None:
-            current_path = pathlib.Path(__file__).resolve().parent
-            path_to_json_vocab = current_path / "vocab_picto.json"
-        if not (os.path.exists(path_to_json_vocab)):
-            raise FileNotFoundError(f"File {path_to_json_vocab} does not exist")
+        self.path_to_picto = str(pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac.zip")
+        current_path = pathlib.Path(__file__).resolve().parent
+        path_to_json_vocab = current_path / "vocab_picto.json"
+        # if not (os.path.exists(path_to_json_vocab)):
+        #     raise FileNotFoundError(f"File {path_to_json_vocab} does not exist")
         self.picto_info = json.load(open(path_to_json_vocab))
         self._init_vocabulary()
 
@@ -146,11 +169,11 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         """ Initialize the vocabulary"""
         picto2id = {} # Final vocabulary
         for token in self.special_tokens: # Add special tokens
-            picto2id[token.label] = token.id
-            setattr(self, token.label + '_token', token.label) # Add special tokens
-            setattr(self, token.label + '_token_id', token.id) # Add special tokens
+            picto2id[token["label"]] = token["id"]
+            setattr(self, token["label"] + '_token', token["label"]) # Add special tokens
+            setattr(self, token["label"] + '_token_id', token["id"]) # Add special tokens
         nb_special_tokens = len(self.special_tokens)
-        self.id_special_token = [token.id for token in self.special_tokens]
+        self.id_special_token = [token["id"] for token in self.special_tokens]
         for data in self.picto_info:
             data["id"] += nb_special_tokens
             picto2id[str(data["id_arasaac"]) + ".png"] = data["id"]
@@ -237,5 +260,4 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         """ Simple overide to allow the image processor to process path directly"""
         images = preprocess_path(images=images, path_to_picto=self.path_to_picto)
         return super().preprocess(images, *args, **kwargs)
-
-
+    

@@ -119,7 +119,6 @@ def trainer(config: dict) -> None:
                     for k, v in dict_output.items():
                         if k != "nb_tasks":
                             dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
-                    print(f"Step {steps}: {dict_log}")
                     mlflow.log_metrics(dict_log, step=steps)
                 # Stop Training
                 if steps >= config["training"]["nb_steps"]:

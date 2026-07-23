@@ -5,7 +5,8 @@ from abc import ABC, abstractmethod
 from typing import Literal, TypeAlias, Any
 
 from torch import Tensor
-from panta_gen.processor.base_processor import PantaProcessor
+from transformers import ProcessorMixin
+#from panta_gen.processor.base_processor import ProcessorMixin
 
 
 # Input modalities for the model
@@ -31,13 +32,13 @@ class GroupedPantaCollate:
     """
     GroupedPantaCollate: This class class is the collate function which should be used in the dataloader
     """
-    def __init__(self, processor: PantaProcessor) -> None:
+    def __init__(self, processor: ProcessorMixin) -> None:
         """ Constructor of our collate
 
         Args:
-            processor (PantaProcessor): PantaProcessor to deal with all modalities
+            processor (ProcessorMixin): ProcessorMixin to deal with all modalities
         """
-        self.processor: PantaProcessor = processor
+        self.processor: ProcessorMixin = processor
         
     def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
         """ Collate function . Only one task at time. The collate function is choiced is defined inside the batch
@@ -61,13 +62,13 @@ class GroupedPantaCollateInstruct:
     """
     GroupedPantaCollate: This class class is the collate function which should be used in the dataloader
     """
-    def __init__(self, processor: PantaProcessor) -> None:
+    def __init__(self, processor: ProcessorMixin) -> None:
         """ Constructor of our collate
 
         Args:
-            processor (PantaProcessor): PantaProcessor to deal with all modalities
+            processor (ProcessorMixin): ProcessorMixin to deal with all modalities
         """
-        self.processor: PantaProcessor = processor
+        self.processor: ProcessorMixin = processor
         
     def __call__(self, batch: list[dict[str, Any]]) -> dict[InputModel, Tensor]:
         """ Collate function . Only one task at time. The collate function is choiced is defined inside the batch
@@ -87,7 +88,6 @@ class GroupedPantaCollateInstruct:
         return all_task[0].value.collate_instruct()(batch, self.processor)
 
 
-
 class PantaCollate(ABC):
     """ Abastact class for all task in panta collate
 
@@ -98,5 +98,5 @@ class PantaCollate(ABC):
         NotImplementedError: _description_
     """
     @abstractmethod
-    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+    def __call__(self, batch: list[dict[str, Any]], processor: ProcessorMixin) -> dict[InputModel, Tensor]:
         raise NotImplementedError

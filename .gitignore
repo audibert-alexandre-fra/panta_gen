@@ -45,3 +45,5 @@ src/panta_gen/eval_tts/*
 datasets/*
 data_exemples/*
 data_evaluation/*
+src/panta_gen/evaluation/*
+tests/test_pre_tokenized_instruct/*

@@ -15,8 +15,8 @@ def model_instruct():
         Path(__file__).resolve().parent.parent
         / "src"
         / "panta_gen"
-        / "config_instruct"
-        / "config.yaml"
+        / "config"
+        / "config_instruct.yaml"
     )
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
     return model

@@ -337,20 +337,3 @@ class GroupedResidualFSQ(Module):
         return ret
 
 
-if __name__ == "__main__":
-    model = ResidualFSQ(
-        levels=[4, 4, 4, 4, 4, 4],
-        num_quantizers=1,
-        dim=30,
-        is_channel_first=True,
-        quantize_dropout=False,
-    )
-    x = torch.randn(2, 30, 10)
-    quantize, embed_ind = model(x)
-
-    emb_from_ind = model.get_output_from_indices(embed_ind.transpose(1, 2))
-
-    print(quantize == emb_from_ind.transpose(1, 2))
-
-    print("quantize shape", quantize.shape)
-    print("embed_ind", embed_ind)

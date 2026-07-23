@@ -24,8 +24,8 @@ def dataloader_standard():
         Path(__file__).resolve().parent.parent.parent
         / "src"
         / "panta_gen"
-        / "config_instruct"
-        / "config.yaml"
+        / "config"
+        / "config_instruct.yaml"
     )
 
     dataset = UnifiedPantaDataset(

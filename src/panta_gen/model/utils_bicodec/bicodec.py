@@ -64,7 +64,8 @@ class BiCodec(nn.Module):
         self.speaker_encoder = speaker_encoder
         self.prenet = prenet
         self.postnet = postnet
-        self.init_mel_transformer(mel_params)
+        self.mel_params = mel_params
+        #self.init_mel_transformer(mel_params)
 
     @classmethod
     def load_from_checkpoint(cls, model_dir: Path, **kwargs) -> "BiCodec":
@@ -104,6 +105,49 @@ class BiCodec(nn.Module):
             print(f"Missing tensor: {key}")
         for key in unexpected_keys:
             print(f"Unexpected tensor: {key}")
+
+        model.eval()
+        model.remove_weight_norm()
+
+        return model
+
+
+    @classmethod
+    def load_from_config(cls, config: dict, **kwargs) -> "BiCodec":
+        """
+        Loads the model from a checkpoint.
+
+        Args:
+            model_dir (Path): Path to the model directory containing checkpoint and config.
+        
+        Returns:
+            BiCodec: The initialized BiCodec model.
+        """
+        mel_params = config.mel_params
+        encoder = Encoder(**config.encoder)
+        quantizer = FactorizedVectorQuantize(**config.quantizer)
+        prenet = Decoder(**config.prenet)
+        postnet = Decoder(**config.postnet)
+        decoder = WaveGenerator(**config.decoder)
+        speaker_encoder = SpeakerEncoder(**config.speaker_encoder)
+
+        model = cls(
+            mel_params=mel_params,
+            encoder=encoder,
+            decoder=decoder,
+            quantizer=quantizer,
+            speaker_encoder=speaker_encoder,
+            prenet=prenet,
+            postnet=postnet,
+        )
+
+        # state_dict = load_file(ckpt_path)
+        # missing_keys, unexpected_keys = model.load_state_dict(state_dict, strict=False)
+
+        # for key in missing_keys:
+        #     print(f"Missing tensor: {key}")
+        # for key in unexpected_keys:
+        #     print(f"Unexpected tensor: {key}")
 
         model.eval()
         model.remove_weight_norm()
@@ -202,7 +246,7 @@ class BiCodec(nn.Module):
         """
         import torchaudio.transforms as TT
 
-        self.mel_transformer = TT.MelSpectrogram(
+        self.mel_transformer_spec = TT.MelSpectrogram(
             config["sample_rate"],
             config["n_fft"],
             config["win_length"],
@@ -213,7 +257,12 @@ class BiCodec(nn.Module):
             power=1,
             norm="slaney",
             mel_scale="slaney",
-        )
+        ).to(self.device)
+    
+    def mel_transformer(self, *args, **kwargs):
+        if not hasattr(self, "mel_transformer_spec"):
+            self.init_mel_transformer(config=self.mel_params)
+        return self.mel_transformer_spec(*args, **kwargs)
 
     def remove_weight_norm(self):
         """Removes weight normalization from all layers."""
@@ -225,28 +274,7 @@ class BiCodec(nn.Module):
 
         self.apply(_remove_weight_norm)
 
+    @property
+    def device(self):
+        return next(self.parameters()).device
 
-# Test the model
-if __name__ == "__main__":
-
-    config = load_config("pretrained_models/SparkTTS-0.5B/BiCodec/config.yaml")
-    model = BiCodec.load_from_checkpoint(
-        model_dir="pretrained_models/SparkTTS-0.5B/BiCodec",
-    )
-
-    # Generate random inputs for testing
-    duration = 0.96
-    x = torch.randn(20, 1, int(duration * 16000))
-    feat = torch.randn(20, int(duration * 50), 1024)
-    inputs = {"feat": feat, "wav": x, "ref_wav": x}
-
-    # Forward pass
-    outputs = model(inputs)
-    semantic_tokens, global_tokens = model.tokenize(inputs)
-    wav_recon = model.detokenize(semantic_tokens, global_tokens)
-
-    # Verify if the reconstruction matches
-    if torch.allclose(outputs["recons"].detach(), wav_recon):
-        print("Test successful")
-    else:
-        print("Test failed")

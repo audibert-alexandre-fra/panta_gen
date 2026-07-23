@@ -285,14 +285,3 @@ class MQMHASTP(torch.nn.Module):
         return self.out_dim
 
 
-if __name__ == '__main__':
-    data = torch.randn(16, 512, 10, 35)
-    # model = StatisticsPooling()
-    model = MQMHASTP(512 * 10)
-    model = MHASTP(512 * 10)
-    model = MQMHASTP(512 * 10, context=False)
-    print(model)
-
-    out = model(data)
-    print(out.shape)
-    print(model.get_out_dim())

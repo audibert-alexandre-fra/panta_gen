@@ -7,7 +7,3 @@ class PantaFeatureExtractor(FeatureExtractionMixin):
         super().__init__(**kwargs)
 
 
-if __name__ == '__main__':
-    model = "openai/whisper-large-v3"
-    feature_extractor = PantaFeatureExtractor.from_pretrained(model)
-    print(feature_extractor)
