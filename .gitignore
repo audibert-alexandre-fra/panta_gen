@@ -47,3 +47,5 @@ data_exemples/*
 data_evaluation/*
 src/panta_gen/evaluation/*
 tests/test_pre_tokenized_instruct/*
+process_data_training/*
+src/panta_gen/training/*
