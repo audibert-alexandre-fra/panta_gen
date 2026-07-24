@@ -53,3 +53,4 @@ src/panta_gen/pre_tokenize/*
 .github
 .env
 src/panta_gen/test.py
+tests/*
