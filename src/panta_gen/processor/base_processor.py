@@ -260,26 +260,24 @@ class PantaProcessor(ProcessorMixin):
 
     @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path, **kwargs):
-        audio_tokenizer_path = os.path.join(pretrained_model_name_or_path, "audio_tokenizer")
-        audio_tokenizer = None
         kwargs["image_processor"] = ImagePreprocessorPanta.from_pretrained(pretrained_model_name_or_path,
             local_files_only=kwargs.get("local_files_only", False),
         )
-        if os.path.isdir(audio_tokenizer_path):
-            audio_tokenizer = BiCodecPantaTokenizer.from_pretrained(
-                audio_tokenizer_path,
-                local_files_only=kwargs.get("local_files_only", False),
-                low_cpu_mem_usage=kwargs.get("low_cpu_mem_usage", False)
-            )
-
-        # Force explicitement le bon tokenizer, indépendamment de la résolution auto de ProcessorMixin
+        audio_tokenizer = BiCodecPantaTokenizer.from_pretrained(
+            pretrained_model_name_or_path,
+            #os.path.join(pretrained_model_name_or_path, "audio_tokenizer"),
+            local_files_only=kwargs.get("local_files_only", False),
+            low_cpu_mem_usage=kwargs.get("low_cpu_mem_usage", False),
+            subfolder='audio_tokenizer'
+        )
+        audio_tokenizer.eval()
         forced_tokenizer = MistralCommonBackend.from_pretrained(
             pretrained_model_name_or_path,
             local_files_only=kwargs.get("local_files_only", False),
         )
         kwargs["tokenizer"] = forced_tokenizer
+        kwargs["audio_tokenizer"] = audio_tokenizer
         processor = super().from_pretrained(pretrained_model_name_or_path, **kwargs)
-        processor.audio_tokenizer = audio_tokenizer
         return processor
     
     def __repr__(self):

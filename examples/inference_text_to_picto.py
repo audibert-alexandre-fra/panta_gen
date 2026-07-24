@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import torch
@@ -8,13 +9,17 @@ from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.processor.image_processor import save_concatenated_image
 from panta_gen.training.utils import get_available_device
+from dotenv import load_dotenv
 
+load_dotenv()
+
+
+token_hugging_face = os.getenv('TOKEN_HF', None)
 
 sentence = " J'ai acheté un cheval et un lapin ."
 current_path = Path(__file__).resolve()
-model_name = str(current_path.parent.parent / "src" / "panta_gen" / "pre_trained_weights" / "pantagruel_v1")
-model = PantaMultiModal.from_pretrained(model_name, local_files_only=True)
-processor = PantaProcessor.from_pretrained(model_name, local_files_only=True, low_cpu_mem_usage=False)
+model = PantaMultiModal.from_pretrained("audibeal74/panta_test", token=token_hugging_face)
+processor = PantaProcessor.from_pretrained("audibeal74/panta_test", token=token_hugging_face, low_cpu_mem_usage=False)
 
 collate = Text2PictoInstruct(processor)
 data = collate([{"text": sentence}])[0]
@@ -33,4 +38,4 @@ pictogramms = processor.decode_picto(
                 output["picto"],
                 remove_special_token=True
 )
-save_concatenated_image(path_list=pictogramms[0], path_to_save="picto.png", path_to_picto=processor.image_processor.path_to_picto)
+save_concatenated_image(path_list=pictogramms[0], path_to_save="picto.png", path_to_picto=os.getenv("PATH_TO_PICTO", None))

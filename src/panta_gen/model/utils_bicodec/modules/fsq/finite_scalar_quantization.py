@@ -76,10 +76,10 @@ class FSQ(Module):
     ):
         super().__init__()
         _levels = torch.tensor(levels, dtype=int32)
-        self.register_buffer("_levels", _levels, persistent=False)
+        self.register_buffer("_levels", _levels, persistent=True)
 
         _basis = torch.cumprod(torch.tensor([1] + levels[:-1]), dim=0, dtype=int32)
-        self.register_buffer("_basis", _basis, persistent=False)
+        self.register_buffer("_basis", _basis, persistent=True)
 
         self.scale = scale
 
@@ -117,7 +117,7 @@ class FSQ(Module):
             self.codebook_size = 4096
             implicit_codebook = self._indices_to_codes(torch.arange(self.codebook_size))
             self.register_buffer(
-                "implicit_codebook", implicit_codebook, persistent=False
+                "implicit_codebook", implicit_codebook, persistent=True
             )
 
         self.allowed_dtypes = allowed_dtypes

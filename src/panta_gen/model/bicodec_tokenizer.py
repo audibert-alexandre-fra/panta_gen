@@ -201,7 +201,7 @@ class BiCodecTokenizer(nn.Module):
             wav_rec: waveform. shape: (batch_size, seq_len) for batch or (seq_len,) for single
         """
         wav_rec = self.model.detokenize(semantic_tokens, global_tokens)
-        return [wav.detach().squeeze().cpu().numpy() for wav in wav_rec]
+        return [wav.detach().squeeze().cpu().float().numpy() for wav in wav_rec]
 
 
 

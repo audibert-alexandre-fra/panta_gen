@@ -49,3 +49,6 @@ src/panta_gen/evaluation/*
 tests/test_pre_tokenized_instruct/*
 process_data_training/*
 src/panta_gen/training/*
+src/panta_gen/pre_tokenize/*
+.github
+.env

@@ -696,11 +696,11 @@ class PantaMultiModal(PreTrainedModel):
         max_length_audio: int = 300,
         max_length_picto: int = 50,
         return_generated_text_only: bool=True,
+        num_beam: int = 4,
     ):
         len_input_sequence = input_ids.size(1)
         output_dict = {}
         if generate_text:
-            num_beam = 4
             text_output = self.text_model.generate(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
@@ -749,7 +749,6 @@ class PantaMultiModal(PreTrainedModel):
                 (labels == processor.tokenizer.pad_token_id) |
                 (labels == processor.tokenizer.bos_token_id)
             ] = -100
-            #labels = labels[:, :-1]
         else:
             hidden_states_text = self.text_model(
                 input_ids=input_ids,
@@ -757,7 +756,7 @@ class PantaMultiModal(PreTrainedModel):
             ).hidden_states
             sequences = input_ids
             if labels is  None:
-                raise "We should use label"
+                raise ValueError("labels must be provided when generate_text=False")
                 labels = torch.clone(input_ids)
                 labels[
                     (labels == processor.tokenizer.pad_token_id) |

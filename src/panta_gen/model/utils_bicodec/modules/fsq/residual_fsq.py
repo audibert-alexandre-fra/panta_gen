@@ -95,7 +95,7 @@ class ResidualFSQ(Module):
 
         self.codebook_size = self.layers[0].codebook_size
 
-        self.register_buffer("scales", torch.stack(scales), persistent=False)
+        self.register_buffer("scales", torch.stack(scales), persistent=True)
 
         self.quantize_dropout = quantize_dropout and num_quantizers > 1
 

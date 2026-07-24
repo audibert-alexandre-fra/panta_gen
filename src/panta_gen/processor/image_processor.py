@@ -15,7 +15,9 @@ from transformers.utils.chat_template_utils import Tensor
 import pathlib
 import zipfile
 from pathlib import Path
+from dotenv import load_dotenv
 
+load_dotenv()
 
 def convert_png_image(path_to_png: str, target_size: int = 224) -> "PIL.Image.Image":
     """Convert path to PNG, remove transparency, and resize to a smaller square size.
@@ -49,17 +51,19 @@ def convert_png_image(path_to_png: str, target_size: int = 224) -> "PIL.Image.Im
 
 
 
-def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_picto: str) -> str:
+def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_picto: str|None=None) -> str:
     """ Save image concatenation
 
     Args:
         path_list (list[str]): List of images name
         path_to_save (str): Path to save concatenated image
-        path_to_picto (str): Path to access to pictos
+        path_to_picto (str|None): Path to access to pictos, should not be None
 
     Returns:
         str: Path to the saved image
     """
+    if path_to_picto is None:
+        raise ValueError("You should set the environnement variable PATH_TO_PICTO to the file arasaac.zip")
     images = preprocess_path(images=path_list, path_to_picto=path_to_picto)
     widths, heights = zip(*(img.size for img in images))
     total_width = sum(widths)
@@ -152,7 +156,6 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         self.id2picto: dict | None = None
         self.id_special_token: list | None = None
         self.special_tokens: list = SPECIAL_TOKENS_AUDIO
-        self.path_to_picto = str(pathlib.Path(__file__).resolve().parent.parent.parent.parent / "arasaac.zip")
         current_path = pathlib.Path(__file__).resolve().parent
         path_to_json_vocab = current_path / "vocab_picto.json"
         # if not (os.path.exists(path_to_json_vocab)):
@@ -214,7 +217,7 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
             type_error = type(tokens)
             raise ValueError(f"The decoding type in decode is not supported: {type_error}")
         if remove_special_token and save_image:
-            save_concatenated_image(path_list=path_list, path_to_save=path_to_save, path_to_picto=self.path_to_picto)
+            save_concatenated_image(path_list=path_list, path_to_save=path_to_save, path_to_picto=os.getenv("PATH_TO_PICTO", None))
         elif save_image:
             warning("The decoding type in decode is not supported: due to remove special token is False and save image is True")
         return path_list
@@ -258,6 +261,6 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
                    **kwargs
             ):
         """ Simple overide to allow the image processor to process path directly"""
-        images = preprocess_path(images=images, path_to_picto=self.path_to_picto)
+        images = preprocess_path(images=images, path_to_picto=os.getenv("PATH_TO_PICTO", None))
         return super().preprocess(images, *args, **kwargs)
     

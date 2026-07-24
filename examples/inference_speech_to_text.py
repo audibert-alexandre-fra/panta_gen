@@ -1,5 +1,7 @@
+import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 import torch
 
 from panta_gen.data_processing.collate_infer import SpeechToAllInferInstruct, Text2PictoInstruct
@@ -8,13 +10,15 @@ from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.processor.image_processor import save_concatenated_image
 from panta_gen.training.utils import get_available_device
+load_dotenv()
 
+
+token_hugging_face = os.getenv('TOKEN_HF', None)
 
 speech_path = '../data_exemples/audios/100.wav'
 current_path = Path(__file__).resolve()
-model_name = str(current_path.parent.parent / "src" / "panta_gen" / "pre_trained_weights" / "pantagruel_v1")
-model = PantaMultiModal.from_pretrained(model_name, local_files_only=True)
-processor = PantaProcessor.from_pretrained(model_name, local_files_only=True, low_cpu_mem_usage=False)
+model = PantaMultiModal.from_pretrained("audibeal74/panta_test", token=token_hugging_face)
+processor = PantaProcessor.from_pretrained("audibeal74/panta_test", token=token_hugging_face, low_cpu_mem_usage=False)
 collate = SpeechToAllInferInstruct(processor)
 data = collate([{"speech_path": speech_path}])[0]
 model.eval()

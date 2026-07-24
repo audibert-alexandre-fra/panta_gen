@@ -8,12 +8,12 @@ processor = PantaProcessor(
     speech_model_str="openai/whisper-large-v3",
     compress_audio_ration=4
 )
-
-# processor.save_pretrained("./panta_test")
+print("===========================================")
+#processor.save_pretrained("./panta_test")
 # raise
 print("===========================================")
 p = PantaProcessor.from_pretrained("./panta_test", local_files_only=True, low_cpu_mem_usage=False, )
-
+# print("===========================================")
 
 # d = processor.to_dict()
 
