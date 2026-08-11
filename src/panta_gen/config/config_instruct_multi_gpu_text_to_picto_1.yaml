@@ -1,0 +1,64 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+
+
+training:
+  seed: 50
+  batch_size: 64
+  gradient_accumulation_steps: 2
+  batch_size_val: 4
+  model_text: "mistralai/Ministral-3-8B-Instruct-2512"
+  audio_encoder:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  experiment_name: "text_to_picto_instuct_2e5"
+  run_name: "text_to_picto_instuct_2e5"
+  training_type: "adapter_decoder"
+  learning_rate: 0.0005
+  learning_rate_adapter: 0.0005
+  learning_rate_decoder: 0.00002
+  nb_steps: 50000
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 5000
+  gradient_clip: 1.0
+  min_learning_rate: 0.0000005
+  init_model:
+    from_scratch: true
+    name: null
+  steps_evaluate_model: 5000
+  apply_upsampling: true
+  steps_save_model: 5000
+  log_training_steps: false
+  sampling_speaker_token: 0
+  instruct_tuning: true
+  training_load_init: "instruct"
+  type_ddp: "jeanzay"
+  continue_training: false
+  single_task: true
+
+datasets:
+  nb_samples_val: 128
+  datasets:
+    text2picto:
+      importance: 1
+      task: text2picto
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/cosmopedia_picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/gutenberg_picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/vikidia_picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/arasaac-lexicon-multi_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_picto.parquet"
+  
