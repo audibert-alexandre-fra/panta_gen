@@ -6,8 +6,8 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --hint=nomultithread
 #SBATCH --time=20:00:00
-#SBATCH --output=./logs_slurm/step_t1.out
-#SBATCH --error=./logs_slurm/step_t1.err
+#SBATCH --output=./logs_slurm/step_5e4.out
+#SBATCH --error=./logs_slurm/step_5e4.err
 #SBATCH --account=oou@h100
 #SBATCH --mail-type=BEGIN,FAIL,ABORT,END
 #SBATCH --constraint=h100
