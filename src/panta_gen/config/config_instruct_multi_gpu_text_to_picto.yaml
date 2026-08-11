@@ -28,7 +28,7 @@ training:
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00005
-  nb_steps: 70000
+  nb_steps: 50000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
@@ -50,15 +50,15 @@ training:
   single_task: true
 
 datasets:
-  nb_samples_val: 100
+  nb_samples_val: 128
   datasets:
     text2picto:
       importance: 1
       task: text2picto
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/panta_picto_cosmopedia_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/panta_picto_gutenberg_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/panta_picto_vikidia_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/cosmopedia_picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/gutenberg_picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/vikidia_picto.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/arasaac-lexicon-multi_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/panta_picto_wikihow_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_picto.parquet"
   
