@@ -91,7 +91,7 @@ class CollatePreTokenizeInstruct:
                 collate = PictoToTextCollatePreTokenize() # we have to build a different collate because Picto input can't be tokenized
             case AvailableTasks.TEXT2TEXTPICTOSPEECH:
                 collate = TextToTextPictoSpeechInstructCollate()
-            case AvailableTasks.PICTO2TEXTPICTOSPEECH():
+            case AvailableTasks.PICTO2TEXTPICTOSPEECH:
                 collate = PictoToTextPictoSpeechInstructCollatePreTokenize()
             case _:
                 raise ValueError(f" Task {all_task[0].value.name} is not known") # Should not happen
