@@ -53,7 +53,7 @@ def pre_tokenize(task, dataset_name, jsons_path, processor, device, instruct=Fal
         sampler=sampler
     )
 
-    CHUNK_SIZE = 1000  # ← ajuste selon la taille de tes samples
+    CHUNK_SIZE = 1000  
     records_chunk = []
     writer = None
     output_path = f"{dataset_name}.parquet"

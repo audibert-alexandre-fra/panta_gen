@@ -8,8 +8,8 @@ import torch
 
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate import TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate
-from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
+from panta_gen.data_processing.collate import TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate, TextToTextPictoSpeechInstructCollate
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWERE_PICTO, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
@@ -89,6 +89,10 @@ class CollatePreTokenizeInstruct:
                 collate = TextToPictoInstructCollate() # We use the default collate
             case AvailableTasks.PICTO2TEXT:
                 collate = PictoToTextCollatePreTokenize() # we have to build a different collate because Picto input can't be tokenized
+            case AvailableTasks.TEXT2TEXTPICTOSPEECH:
+                collate = TextToTextPictoSpeechInstructCollate()
+            case AvailableTasks.PICTO2TEXTPICTOSPEECH():
+                collate = PictoToTextPictoSpeechInstructCollatePreTokenize()
             case _:
                 raise ValueError(f" Task {all_task[0].value.name} is not known") # Should not happen
         return collate(batch, self.processor)
@@ -311,4 +315,94 @@ class CollatePreTokenizeInstructFunction(PantaCollate):
             else:
                 raise ValueError(f"{key} not  in collate pre_tokenized")
         return inputs
-                                    
+
+
+class PictoToTextPictoSpeechInstructCollatePreTokenize(PantaCollate):
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ The collate for pretokenize same as PictoToTextCollate but we not process images and keep list picto
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        batch_enc = processor(
+            text=[
+                processor.apply_chat_template(
+                        inputs = [
+                            {"role": "user", 
+                             "content": [
+                                 {"type": "text", "text": PROMPT_ANSWERE_PICTO},
+                                 {"type": "pictos", "pictos_path": single_input["pictos_path_input"]}
+                            ]
+                            },
+                            {"role": "assistant", 
+                             "content": [
+                                 {"type": "text", "text": single_input["text_output"]},
+                             ]
+                            }
+                        ]
+
+                    )[0]
+                for single_input in batch
+            ],
+            return_tensors="pt",
+            truncation=True,
+            max_length=processor.model_max_length,
+            padding=True
+        )
+        labels = {}
+        labels["labels"] = torch.clone(batch_enc["input_ids"]) # catch inputs ids
+        # catch the end of instruct position due to the fact that it is an instruct model and that we do not want to train
+        # The llm model on the instruction
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels["labels"]):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels["labels"][i, :inst_end_pos + 1] = -100
+
+        ##### Output Picto #####
+        # Produce only
+        picto_output_encoding = processor.encode_picto(
+            images=[single_input["pictos_path_output"] for single_input in batch],
+            add_special_text_token=(labels["labels"] != -100).sum(dim=1).tolist()
+        )
+        batch_enc.update(picto_output_encoding)
+        labels_pictos = torch.clone(batch_enc["input_ids_picto"])
+        labels_pictos[
+            (labels_pictos == processor.image_processor.pad_token_id) |
+            (labels_pictos == processor.image_processor.text_token_id) |
+            (labels_pictos == processor.image_processor.bos_token_id)
+        ] = -100
+        # Ignore padding and text tokens
+        labels["labels_picto"] = labels_pictos
+
+        ##### Output Speech #####
+        # We use our audio tokenizer to process the speech input for our decoder
+        tokens = processor.audio_tokenizer.process_input(
+            nb_text_token=(labels["labels"] != -100).sum(dim=1), # Text the number of real text token for each sample in the batch
+            audio_paths=[single_input["speech_path"] for single_input in batch]
+        )
+        # Truncate to the maximum length
+        tokens = tokens[:, :processor.model_max_length]
+        # In our model everything is left padding (or at least should be) the only token for attention is pad
+        batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
+        batch_enc["input_ids_speech"] = tokens
+        
+    
+        #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
+        # and tokens for accoustic representation
+        labels_speech = torch.clone(tokens)
+        labels_speech[
+            (labels_speech < processor.audio_tokenizer.min_index_to_predict) &
+            (labels_speech != processor.audio_tokenizer.special_token.EOS_SEM)
+        ] = -100
+        labels["labels_speech"] = labels_speech
+        batch_enc.update(labels)
+        batch_enc["task"] = batch[0]["task"]
+        # Add
+        batch_enc["pictos_path_input"] = [single_input["pictos_path_input"] for single_input in batch]
+        return batch_enc

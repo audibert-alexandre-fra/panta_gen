@@ -108,6 +108,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
             text=[ "[IMG]"* len(single_input["pictos_path_input"])*processor.nb_tokens_per_picto + single_input["text_output"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
+            max_length=processor.model_max_length,
             padding=True
         )
         labels = torch.clone(batch_enc["input_ids"])

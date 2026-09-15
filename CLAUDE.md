@@ -44,7 +44,7 @@ note) so this file stays the single source of truth for where the migration stan
 - [x] Mise à jour des dataloaders et des collates (`base_dataset.py`, `collate.py`: new `NameInput`
       fields `text_input`/`text_output`/`pictos_path_input`/`pictos_path_output`, new
       `PICTO2TEXTPICTOSPEECH`/`TEXT2TEXTPICTOSPEECH` tasks and their instruct collates)
-- [ ] Mise à jour du Sampler
+- [x] Mise à jour du Sampler
 - [ ] Pré-tokenisation des jeux de données avec les nouvelles tâches
 - [ ] Rebuild du bon modèle si possible pour le decoder audio
 - [ ] Mise à jour du modèle : suppression de la partie encoder speech (on ne prend plus cette modalité en
