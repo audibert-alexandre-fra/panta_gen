@@ -77,6 +77,7 @@ def save_concatenated_image(path_list: list[str], path_to_save: str, path_to_pic
 def preprocess_path(images, path_to_picto, zip_obj=None):
     """Load images from folder or zip, assuming the name exists in the zip."""
         # Cas zip
+    path_to_picto = Path(path_to_picto).resolve()
     if path_to_picto.suffix == ".zip":
         if zip_obj is None:
             zip_obj = zipfile.ZipFile(path_to_picto)

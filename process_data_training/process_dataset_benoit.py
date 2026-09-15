@@ -29,13 +29,16 @@ def process_picto(picto):
     else:
         raise ValueError(f"Unknown picto type: {type(picto)}")
 
-name_dataset = "benoitfavre/llm_rag_picto_multisource_180k"
+name_dataset = "benoitfavre/arasaac-lexicon-multi"
 dataset = load_dataset(name_dataset)
 train_dataset = dataset["train"]
 
 all_outputs = []
 all_picto = []
 for index, sample in enumerate(train_dataset):
+    lang = sample.get('lang', 'fra_Latn')
+    if lang != "fra_Latn":
+        continue
     try:
         single_dict = {}
         single_dict["text"] = sample["text"]

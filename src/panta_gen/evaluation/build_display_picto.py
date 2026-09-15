@@ -53,14 +53,16 @@ def create_pdf_vertical_images(data, output_pdf="rapport.pdf", examples_per_page
 
         # ----- Image prédiction -----
         elements.append(Paragraph("<b>Prédiction :</b>", normal))
-        img_pred = make_image_keep_ratio(pred_path)
-        elements.append(img_pred)
+        elements.append(
+            make_image_keep_ratio(pred_path) if pred_path else Paragraph("(aucune)", normal)
+        )
         elements.append(Spacer(1, 0.3 * cm))
 
         # ----- Image ground truth -----
         elements.append(Paragraph("<b>Ground Truth :</b>", normal))
-        img_gt = make_image_keep_ratio(gt_path)
-        elements.append(img_gt)
+        elements.append(
+            make_image_keep_ratio(gt_path) if gt_path else Paragraph("(aucune)", normal)
+        )
         elements.append(Spacer(1, 0.5 * cm))
 
         # ----- Métriques -----
