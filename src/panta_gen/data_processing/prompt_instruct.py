@@ -1,7 +1,3 @@
-import os
-import random
-
-
 PROMPT_INSTRUCT_PICTO2TEXT = [
     "Peux-tu m'expliquer ce que signifient ces pictogrammes ?",
     "Que représentent ces pictogrammes ?",
