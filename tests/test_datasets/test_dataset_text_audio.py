@@ -30,9 +30,9 @@ def test_dataset_getitem(dataset):
     """Test that retrieving an item returns correct structure."""
     sample = dataset[0]
     assert isinstance(sample, dict)
-    assert "text" in sample
+    assert "text_input" in sample
     assert "speech_path" in sample
-    assert isinstance(sample["text"], str)
+    assert isinstance(sample["text_input"], str)
     assert isinstance(sample["speech_path"], (str, Path))
 
 

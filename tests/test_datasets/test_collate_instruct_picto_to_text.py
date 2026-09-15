@@ -83,8 +83,8 @@ def test_manual():
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     ground_trues = [
-        '<s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>',
-        '<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Peux-tu m’expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>'
+        "<s>[INST]Peux-tu m'expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>",
+        "<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Peux-tu m'expliquer ce que signifient ces pictogrammes ?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>"
         ]
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))

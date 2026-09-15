@@ -78,7 +78,7 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
             continue
         valide = True
         for key in single_data.keys():
-            if key == "text":
+            if key in ("text", "text_input", "text_output"):
                 if not process_text(single_data[key]):
                     valide = False
                     continue
@@ -86,8 +86,9 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
                 if not process_speech(single_data[key]):
                     valide = False
                     continue
-            elif key == "pictos_path":
-                if not process_picto(single_data[key], processor=processor, text=single_data.get("text", None)):
+            elif key in ("pictos_path", "pictos_path_input", "pictos_path_output"):
+                text = single_data.get("text", single_data.get("text_output", single_data.get("text_input", None)))
+                if not process_picto(single_data[key], processor=processor, text=text):
                     valide = False
                     continue
             else:

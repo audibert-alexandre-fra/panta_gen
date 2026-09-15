@@ -4,13 +4,63 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Panta is a multi-modal generative model built on top of a Mistral (Ministral-3) LLM backbone. A single
-`PantaMultiModal` model handles four tasks by combining/removing input and output modalities:
+Panta is a multi-modal generative model built on top of a Mistral (Ministral-3) LLM backbone, using a
+thinker/talker architecture (shared LLM trunk + small autoregressive decoder heads for audio and picto
+output).
+
+**Target objective (branch `feat/training_instruct`, in progress):** an instruct model that takes text or
+pictograms as input and produces text, speech and pictograms simultaneously, still through the
+thinker/talker architecture. Training revolves around two main "combo" tasks:
+
+- `picto2textpictospeech` — pictograms in, {text, pictograms, speech} out
+- `text2textpictospeech` — text in, {text, pictograms, speech} out
+
+The four original single-output tasks remain as auxiliary training tasks:
 
 - `text2speech`
 - `speech2text`
 - `text2picto` (text → pictogram/AAC symbol sequence)
 - `picto2text`
+
+For the two combo tasks, the whole model (LLM + both decoder heads) is trained except the pictogram
+*encoder*, which stays frozen. For `text2picto` and `text2speech`, the LLM is frozen and only the relevant
+decoder head is trained. Speech is being removed as an *input* modality (no more speech encoder in the
+forward pass) — only text and pictograms remain valid inputs; speech stays an output-only modality
+produced by `decoder_audio`.
+
+This is a significant architectural change, not an incremental feature: it touches the data pipeline
+(datasets/collates/sampler/pre-tokenization), the model (removing the speech-input encoder), and the
+training loop (combined multi-output loss, per-task dynamic freezing of the LLM, and dropping DDP since
+per-step freezing is incompatible with it as currently used). See `analyse.txt` at the repo root for a
+fuller write-up of the complexity/ambition/estimated effort, and `test_study.txt` for the latest
+regression report against the test suite.
+
+### Roadmap
+
+Progress is tracked as one checklist item roughly per work session. **Whenever you complete or make
+meaningful progress on an item below, update this checklist in the same change** (check it off, or add a
+note) so this file stays the single source of truth for where the migration stands.
+
+- [x] Mise à jour des dataloaders et des collates (`base_dataset.py`, `collate.py`: new `NameInput`
+      fields `text_input`/`text_output`/`pictos_path_input`/`pictos_path_output`, new
+      `PICTO2TEXTPICTOSPEECH`/`TEXT2TEXTPICTOSPEECH` tasks and their instruct collates)
+- [ ] Mise à jour du Sampler
+- [ ] Pré-tokenisation des jeux de données avec les nouvelles tâches
+- [ ] Rebuild du bon modèle si possible pour le decoder audio
+- [ ] Mise à jour du modèle : suppression de la partie encoder speech (on ne prend plus cette modalité en
+      entrée)
+- [ ] Mise à jour de la boucle d'entraînement :
+    - [ ] Évaluer s'il faut mettre à jour le sampler ou non
+    - [ ] Mettre à jour la fonction de perte combinée (texte + picto + speech)
+    - [ ] Scheduler : à quel point le lr du modèle devra être bas
+    - [ ] Mettre à jour la boucle d'entraînement — plus de DDP possible, et chaque forward n'utilise pas
+          tous les paramètres
+    - [ ] Mettre à jour la boucle d'évaluation en fonction des tâches
+    - [ ] Geler/dégeler le LLM à la volée en fonction de la tâche tirée
+- [ ] Ré-entraînement sur les données audio FT single voice (entraîner uniquement le decoder pour
+      récupérer la voix)
+- [ ] Collate d'inférence
+- [ ] Nettoyage du git
 
 ## Setup
 

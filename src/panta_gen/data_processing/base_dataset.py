@@ -14,7 +14,7 @@ NameInput: TypeAlias = Literal[
     "text_input",
     "text_output",
     "pictos_path_input",
-    "pictos_path_ouput"
+    "pictos_path_output"
 ]
 
 # Type name for task
@@ -47,7 +47,7 @@ class Modalities(Enum):
     TEXT_INPUT = ModalityProcess(name="text_input", process=identity_function)
     TEXT_OUTPUT = ModalityProcess(name="text_output", process=identity_function)
     PICTO_INPUT = ModalityProcess(name="pictos_path_input", process=identity_function)
-    PICTO_OUTPUT = ModalityProcess(name="pictos_path_input", process=identity_function)
+    PICTO_OUTPUT = ModalityProcess(name="pictos_path_output", process=identity_function)
 
 
 
@@ -68,7 +68,7 @@ class AvailableTasks(Enum):
     TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.PICTO_OUTPUT,), collate=TextToPictoCollate, collate_instruct=TextToPictoInstructCollate)
     PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT,), collate=PictoToTextCollate, collate_instruct=PictoToTextInstructCollate)
     PICTO2TEXTPICTOSPEECH = Tasks(name="picto2textpictospeech", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=lambda x: None, collate_instruct=PictoToTextPictoSpeechInstructCollate)
-    TEXT2TEXTPICTOSPEECH = Tasks(name="text2textpictospeech", inputs=(Modalities.TEXT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=lambda x: None, collate_instruct=TextToTextPictoSpeechInstructCollate)
+    TEXT2TEXTPICTOSPEECH = Tasks(name="text2textpictospeech", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=lambda x: None, collate_instruct=TextToTextPictoSpeechInstructCollate)
 
 
 # Global dictionnary to map TaskName with AvailableTasks

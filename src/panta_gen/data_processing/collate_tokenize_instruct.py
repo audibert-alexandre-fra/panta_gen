@@ -113,13 +113,13 @@ class PictoToTextCollatePreTokenize(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": random.choice(PROMPT_INSTRUCT_PICTO2TEXT)},
-                                 {"type": "pictos", "pictos_path": single_input["pictos_path"]}
+                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
+                                 {"type": "pictos", "pictos_path": single_input["pictos_path_input"]}
                             ]
                             },
-                            {"role": "assistant", 
+                            {"role": "assistant",
                              "content": [
-                                 {"type": "text", "text": single_input["text"]},
+                                 {"type": "text", "text": single_input["text_output"]},
                              ]
                             }
                         ]
@@ -141,7 +141,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         batch_enc["labels"] = labels
         batch_enc["task"] = batch[0]["task"]
         # keep path
-        batch_enc["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
+        batch_enc["pictos_path_input"] = [single_input["pictos_path_input"] for single_input in batch]
         return batch_enc
 
 
@@ -164,13 +164,13 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text": random.choice(PROMPT_INSTRUCT_SPEECH2TEXT)},
+                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },
-                        {"role": "assistant", 
+                        {"role": "assistant",
                             "content": [
-                                {"type": "text", "text": single_input["text"]},
+                                {"type": "text", "text": single_input["text_output"]},
                             ]
                         }
                     ]
@@ -297,11 +297,11 @@ class CollatePreTokenizeInstructFunction(PantaCollate):
                 inputs['input_features'] = audio_process['input_features']
             
 
-            elif "pictos_path" == key:
+            elif "pictos_path_input" == key:
                 batch_enc = processor(
                         images=[image
                             for single_input in batch
-                            for image in single_input["pictos_path"][0]
+                            for image in single_input["pictos_path_input"][0]
                             ], # images_inputs,
                         return_tensors="pt",
                         truncation=True,

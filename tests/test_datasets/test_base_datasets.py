@@ -35,21 +35,32 @@ class TestModalities:
     def test_modalities_enum_has_required_members(self):
         """Test that Modalities enum contains all expected modalities."""
         assert hasattr(Modalities, "SPEECH")
-        assert hasattr(Modalities, "TEXT")
-        assert hasattr(Modalities, "PICTO")
+        assert hasattr(Modalities, "TEXT_INPUT")
+        assert hasattr(Modalities, "TEXT_OUTPUT")
+        assert hasattr(Modalities, "PICTO_INPUT")
+        assert hasattr(Modalities, "PICTO_OUTPUT")
 
     def test_modalities_speech_contains_speech_path(self):
         """Test that SPEECH modality has speech_path processor."""
         assert "speech_path" in Modalities.SPEECH.value
 
-    def test_modalities_text_contains_text_processor(self):
-        """Test that TEXT modality has text processor using identity function."""
-        assert "text" in Modalities.TEXT.value
-        assert Modalities.TEXT.value.process == identity_function
+    def test_modalities_text_input_contains_text_processor(self):
+        """Test that TEXT_INPUT modality has text_input processor using identity function."""
+        assert "text_input" in Modalities.TEXT_INPUT.value
+        assert Modalities.TEXT_INPUT.value.process == identity_function
 
-    def test_modalities_picto_contains_pictos_path(self):
-        """Test that PICTO modality has pictos_path processor."""
-        assert "pictos_path" in Modalities.PICTO.value
+    def test_modalities_text_output_contains_text_processor(self):
+        """Test that TEXT_OUTPUT modality has text_output processor using identity function."""
+        assert "text_output" in Modalities.TEXT_OUTPUT.value
+        assert Modalities.TEXT_OUTPUT.value.process == identity_function
+
+    def test_modalities_picto_input_contains_pictos_path(self):
+        """Test that PICTO_INPUT modality has pictos_path_input processor."""
+        assert "pictos_path_input" in Modalities.PICTO_INPUT.value
+
+    def test_modalities_picto_output_contains_pictos_path(self):
+        """Test that PICTO_OUTPUT modality has pictos_path_output processor."""
+        assert "pictos_path_output" in Modalities.PICTO_OUTPUT.value
 
 
 # Test Tasks dataclass
@@ -60,7 +71,7 @@ class TestTasks:
         """Test that Tasks instances are immutable."""
         task = Tasks(
             name="text2speech",
-            inputs=(Modalities.TEXT,),
+            inputs=(Modalities.TEXT_INPUT,),
             outputs=(Modalities.SPEECH,),
         )
         with pytest.raises(AttributeError):
@@ -71,7 +82,7 @@ class TestTasks:
         custom_collate = lambda x: x
         task = Tasks(
             name="text2speech",
-            inputs=(Modalities.TEXT,),
+            inputs=(Modalities.TEXT_INPUT,),
             outputs=(Modalities.SPEECH,),
             collate=custom_collate,
         )
@@ -93,7 +104,7 @@ class TestAvailableTasks:
         """Test TEXT2SPEECH task has correct inputs and outputs."""
         task = AvailableTasks.TEXT2SPEECH.value
         assert task.name == "text2speech"
-        assert task.inputs == (Modalities.TEXT,)
+        assert task.inputs == (Modalities.TEXT_INPUT,)
         assert task.outputs == (Modalities.SPEECH,)
 
     def test_speech2text_task_configuration(self):
@@ -101,21 +112,21 @@ class TestAvailableTasks:
         task = AvailableTasks.SPEECH2TEXT.value
         assert task.name == "speech2text"
         assert task.inputs == (Modalities.SPEECH,)
-        assert task.outputs == (Modalities.TEXT,)
+        assert task.outputs == (Modalities.TEXT_OUTPUT,)
 
     def test_text2picto_task_configuration(self):
         """Test TEXT2PICTO task has correct inputs and outputs."""
         task = AvailableTasks.TEXT2PICTO.value
         assert task.name == "text2picto"
-        assert task.inputs == (Modalities.TEXT,)
-        assert task.outputs == (Modalities.PICTO,)
+        assert task.inputs == (Modalities.TEXT_INPUT,)
+        assert task.outputs == (Modalities.PICTO_OUTPUT,)
 
     def test_picto2text_task_configuration(self):
         """Test PICTO2TEXT task has correct inputs and outputs."""
         task = AvailableTasks.PICTO2TEXT.value
         assert task.name == "picto2text"
-        assert task.inputs == (Modalities.PICTO,)
-        assert task.outputs == (Modalities.TEXT,)
+        assert task.inputs == (Modalities.PICTO_INPUT,)
+        assert task.outputs == (Modalities.TEXT_OUTPUT,)
 
 
 # Test BasePantaDataset

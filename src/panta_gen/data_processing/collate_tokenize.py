@@ -105,7 +105,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         # Pre-tokenize
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[ "[IMG]"* len(single_input["pictos_path"])*processor.nb_tokens_per_picto + single_input["text"] + eos for single_input in batch],
+            text=[ "[IMG]"* len(single_input["pictos_path_input"])*processor.nb_tokens_per_picto + single_input["text_output"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -119,7 +119,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         batch_enc["labels"] = labels
         batch_enc["task"] = batch[0]["task"]
         # keep path
-        batch_enc["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
+        batch_enc["pictos_path_input"] = [single_input["pictos_path_input"] for single_input in batch]
         return batch_enc
 
 
@@ -149,7 +149,7 @@ class SpeechToTextCollatePreTokenize(PantaCollate):
         # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text"] + eos
+            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text_output"] + eos
                   for single_input, attention_mask_audio in zip(batch, audio_process['attention_mask'])],
             return_tensors="pt",
             truncation=True,
@@ -267,11 +267,11 @@ class CollatePreTokenizeFunction(PantaCollate):
                 inputs['input_features'] = audio_process['input_features']
             
 
-            elif "pictos_path" == key:
+            elif "pictos_path_input" == key:
                 batch_enc = processor(
                         images=[image
                             for single_input in batch
-                            for image in single_input["pictos_path"][0]
+                            for image in single_input["pictos_path_input"][0]
                             ], # images_inputs,
                         return_tensors="pt",
                         truncation=True,

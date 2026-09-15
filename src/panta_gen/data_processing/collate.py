@@ -29,7 +29,7 @@ class TextToPictoCollate(PantaCollate):
         # In Mistral Model we need to add special token. Remove it if not needed
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[single_input["text"] + eos for single_input in batch],
+            text=[single_input["text_input"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -44,7 +44,7 @@ class TextToPictoCollate(PantaCollate):
         ] = -100
         # Encode picto and add special tokens text to have in picto decoding [TEXT][TEXT][PICTO_ID]
         picto_output_encoding = processor.encode_picto(
-            images=[single_input["pictos_path"] for single_input in batch],
+            images=[single_input["pictos_path_output"] for single_input in batch],
             add_special_text_token=(labels["labels"] != -100).sum(dim=1).tolist()
         )
         batch_enc.update(picto_output_encoding)
@@ -77,8 +77,8 @@ class PictoToTextCollate(PantaCollate):
         # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[ "[IMG]" * len(single_input["pictos_path"]) * processor.nb_tokens_per_picto + single_input["text"] + eos for single_input in batch],
-            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            text=[ "[IMG]" * len(single_input["pictos_path_input"]) * processor.nb_tokens_per_picto + single_input["text_output"] + eos for single_input in batch],
+            images=[single_input["pictos_path_input"] for single_input in batch], # images_inputs,
             return_tensors="pt",
             truncation=True,
             max_length=processor.model_max_length,
@@ -121,7 +121,7 @@ class SpeechToTextCollate(PantaCollate):
         # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text"] + eos
+            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text_output"] + eos
                   for single_input, attention_mask_audio in zip(batch, audio_process['attention_mask'])],
             return_tensors="pt",
             truncation=True,
@@ -159,7 +159,7 @@ class TextToSpeechCollate(PantaCollate):
         # For text as input we only need to add the eos which is missing in base mistral tokenizer
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
-            text=[single_input["text"] + eos for single_input in batch],
+            text=[single_input["text_input"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -212,7 +212,7 @@ class TextToSpeechCollateFT(PantaCollate):
         # For text as input we only need to add the eos which is missing in base mistral tokenizer
         eos = self.processor.tokenizer.eos_token
         batch_enc = self.processor(
-            text=[single_input["text"] + eos for single_input in batch],
+            text=[single_input["text_input"] + eos for single_input in batch],
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -271,13 +271,13 @@ class PictoToTextInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT[0]},
-                                 {"type": "pictos", "pictos_path": single_input["pictos_path"]}
+                                 {"type": "text", "text": PROMPT_INSTRUCT_PICTO2TEXT},
+                                 {"type": "pictos", "pictos_path": single_input["pictos_path_input"]}
                             ]
                             },
                             {"role": "assistant", 
                              "content": [
-                                 {"type": "text", "text": single_input["text"]},
+                                 {"type": "text", "text": single_input["text_output"]},
                              ]
                             }
                         ]
@@ -285,7 +285,7 @@ class PictoToTextInstructCollate(PantaCollate):
                     )[0]
                 for single_input in batch
             ],
-            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            images=[single_input["pictos_path_input"] for single_input in batch], # images_inputs,
             return_tensors="pt",
             truncation=True,
             max_length=processor.model_max_length,
@@ -323,13 +323,13 @@ class SpeechToTextInstructCollate(PantaCollate):
                     inputs = [
                         {"role": "user", 
                             "content": [
-                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT[0]},
+                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
                                 {"type": "audio", "speech_path": single_input["speech_path"]}
                         ]
                         },
                         {"role": "assistant", 
                             "content": [
-                                {"type": "text", "text": single_input["text"]},
+                                {"type": "text", "text": single_input["text_output"]},
                             ]
                         }
                     ]
@@ -379,13 +379,13 @@ class TextToSpeechInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
 
                             ]
                             },
                             {"role": "assistant", 
                              "content": [
-                                 {"type": "text", "text": single_input["text"]},
+                                 {"type": "text", "text": single_input["text_input"]},
                              ]
                             }
                         ]
@@ -452,13 +452,13 @@ class TextToPictoInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
 
                             ]
                             },
                             {"role": "assistant", 
                              "content": [
-                                 {"type": "text", "text": single_input["text"]},
+                                 {"type": "text", "text": single_input["text_input"]},
                              ]
                             }
                         ]
@@ -480,7 +480,7 @@ class TextToPictoInstructCollate(PantaCollate):
             labels[i, :inst_end_pos + 1] = -100
         # Encode picto and add special tokens text to have in picto decoding [TEXT][TEXT][PICTO_ID]
         picto_output_encoding = processor.encode_picto(
-            images=[single_input["pictos_path"] for single_input in batch],
+            images=[single_input["pictos_path_output"] for single_input in batch],
             add_special_text_token=(labels != -100).int().sum(dim=1).tolist()
         )
         batch_enc.update(picto_output_encoding)
@@ -523,13 +523,13 @@ class TextToSpeechInstructCollateStaticSpeaker(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY[0] + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
 
                             ]
                             },
                             {"role": "assistant", 
                              "content": [
-                                 {"type": "text", "text": single_input["text"]},
+                                 {"type": "text", "text": single_input["text_input"]},
                              ]
                             }
                         ]
@@ -615,15 +615,15 @@ class PictoToTextPictoSpeechInstructCollate(PantaCollate):
             max_length=processor.model_max_length,
             padding=True
         )
-        labels = torch.clone(batch_enc["input_ids"]) # catch inputs ids
-        # catch the end of instruct position due to the fact that it is an instruct model and that we do not want to train 
+        labels = {}
+        labels["labels"] = torch.clone(batch_enc["input_ids"]) # catch inputs ids
+        # catch the end of instruct position due to the fact that it is an instruct model and that we do not want to train
         # The llm model on the instruction
-        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1] 
-        for i, ids in enumerate(labels):
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels["labels"]):
             # Trouve la position de [/INST]
             inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
-            labels[i, :inst_end_pos + 1] = -100
-        batch_enc["labels"] = labels
+            labels["labels"][i, :inst_end_pos + 1] = -100
 
         ##### Output Picto #####
         # Produce only
@@ -705,15 +705,15 @@ class TextToTextPictoSpeechInstructCollate(PantaCollate):
             max_length=processor.model_max_length,
             padding=True
         )
-        labels = torch.clone(batch_enc["input_ids"]) # catch inputs ids
-        # catch the end of instruct position due to the fact that it is an instruct model and that we do not want to train 
+        labels = {}
+        labels["labels"] = torch.clone(batch_enc["input_ids"]) # catch inputs ids
+        # catch the end of instruct position due to the fact that it is an instruct model and that we do not want to train
         # The llm model on the instruction
-        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1] 
-        for i, ids in enumerate(labels):
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels["labels"]):
             # Trouve la position de [/INST]
             inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
-            labels[i, :inst_end_pos + 1] = -100
-        batch_enc["labels"] = labels
+            labels["labels"][i, :inst_end_pos + 1] = -100
 
         ##### Output Picto #####
         # Produce only
@@ -742,8 +742,8 @@ class TextToTextPictoSpeechInstructCollate(PantaCollate):
         # In our model everything is left padding (or at least should be) the only token for attention is pad
         batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
         batch_enc["input_ids_speech"] = tokens
-        
-    
+
+
         #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
         # and tokens for accoustic representation
         labels_speech = torch.clone(tokens)

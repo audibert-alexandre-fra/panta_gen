@@ -29,15 +29,15 @@ def test_dataset_getitem(dataset):
     """Test that __getitem__ returns correct structure."""
     sample = dataset[0]
     assert isinstance(sample, dict)
-    assert "text" in sample
-    assert "pictos_path" in sample
+    assert "text_output" in sample
+    assert "pictos_path_input" in sample
 
 
 def test_dataset_getitem_types(dataset):
     """Test that __getitem__ returns correct data types."""
     sample = dataset[0]
-    assert isinstance(sample["text"], str)
-    assert isinstance(sample["pictos_path"], list)
+    assert isinstance(sample["text_output"], str)
+    assert isinstance(sample["pictos_path_input"], list)
 
 
 def test_dataset_available_tasks(dataset):
@@ -56,5 +56,5 @@ def test_dataset_index_out_of_bounds(dataset):
 def test_dataset_negative_index(dataset):
     """Test that negative indexing works."""
     sample = dataset[-1]
-    assert "text" in sample
-    assert "pictos_path" in sample
+    assert "text_output" in sample
+    assert "pictos_path_input" in sample
