@@ -30,7 +30,6 @@ def test_build_dataset_pretokenzie():
     "task",
     [
         AvailableTasks.PICTO2TEXT,
-        AvailableTasks.SPEECH2TEXT,
         AvailableTasks.TEXT2SPEECH,
         AvailableTasks.TEXT2PICTO,
     ],
@@ -43,7 +42,6 @@ def test_build_compare_pre_tokenize(task: AvailableTasks):
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4
     )
     dataset_name = "test"
@@ -115,7 +113,6 @@ def test_build_compare_pre_tokenize(task: AvailableTasks):
 @pytest.mark.parametrize(
     "task",
     [
-        AvailableTasks.SPEECH2TEXT,
         AvailableTasks.TEXT2SPEECH,
     ],
 )
@@ -127,7 +124,6 @@ def test_build_compare_pre_tokenize_tar(task: AvailableTasks):
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4
     )
     dataset_name = "test"
@@ -196,7 +192,7 @@ def test_build_compare_pre_tokenize_tar(task: AvailableTasks):
 
 
 def test_build_tar_no_tar():
-    task = AvailableTasks.SPEECH2TEXT
+    task = AvailableTasks.TEXT2SPEECH
     batch_size = 4
     current_path = Path(__file__).resolve().parent
     config = read_config(current_path / "config_test_tokenized.yaml")
@@ -205,7 +201,6 @@ def test_build_tar_no_tar():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4
     )
     dataset_name = "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test_short.json"

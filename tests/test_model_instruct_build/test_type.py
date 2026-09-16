@@ -13,14 +13,12 @@ def test_instruct_model():
     model.to("cuda")
     # Vérifie chaque composant
     model.text_model.language_model.set_attn_implementation("flash_attention_2")
-    model.text_model.audio_encoder.set_attn_implementation("flash_attention_2")
     model.text_model.vision_tower.set_attn_implementation("flash_attention_2")
     model.decoder_audio.set_attn_implementation("flash_attention_2")
     model.decoder_picto.set_attn_implementation("flash_attention_2")
     import flash_attn
     print(model.text_model.language_model.config._attn_implementation)   # ou model.text_model
     print(model.text_model.vision_tower.config._attn_implementation)
-    print(model.text_model.audio_encoder.config._attn_implementation)    # Whisper
     print(model.decoder_audio.config._attn_implementation)
     print(model.decoder_picto.config._attn_implementation)    # Whisper
 

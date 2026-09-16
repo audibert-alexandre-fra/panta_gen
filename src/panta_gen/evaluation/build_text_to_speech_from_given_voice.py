@@ -98,8 +98,8 @@ if __name__ == '__main__':
     processor = PantaProcessor(
         audio_tokenizer = audio_tokenizer,
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+        
+    
     )
 
     model = build_model_instruct(

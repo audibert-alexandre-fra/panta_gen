@@ -20,7 +20,6 @@ def test_init_model_from_pretrained(model_instruct):
     )
     model_instruct.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
     )
 
 def test_compare_initiale_backbone_model(model_instruct):
@@ -36,7 +35,6 @@ def test_compare_initiale_backbone_model(model_instruct):
     )
     model_instruct.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
     )
     model_instruct.eval()
 

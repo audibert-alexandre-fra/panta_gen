@@ -41,3 +41,4 @@ src/panta_gen/eval_tts/*
 **/*.wav
 **/*.txt
 **/*.png
+**/*.safetensors

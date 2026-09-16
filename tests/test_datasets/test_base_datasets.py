@@ -67,16 +67,6 @@ class TestModalities:
 class TestTasks:
     """Tests for the Tasks dataclass."""
 
-    def test_tasks_dataclass_is_frozen(self):
-        """Test that Tasks instances are immutable."""
-        task = Tasks(
-            name="text2speech",
-            inputs=(Modalities.TEXT_INPUT,),
-            outputs=(Modalities.SPEECH,),
-        )
-        with pytest.raises(AttributeError):
-            task.name = "speech2text"
-
     def test_tasks_creation_with_custom_collate(self):
         """Test that Tasks can be created with a custom collate function."""
         custom_collate = lambda x: x
@@ -96,7 +86,6 @@ class TestAvailableTasks:
     def test_available_tasks_has_all_task_types(self):
         """Test that all expected task types are defined."""
         assert hasattr(AvailableTasks, "TEXT2SPEECH")
-        assert hasattr(AvailableTasks, "SPEECH2TEXT")
         assert hasattr(AvailableTasks, "TEXT2PICTO")
         assert hasattr(AvailableTasks, "PICTO2TEXT")
 
@@ -106,13 +95,6 @@ class TestAvailableTasks:
         assert task.name == "text2speech"
         assert task.inputs == (Modalities.TEXT_INPUT,)
         assert task.outputs == (Modalities.SPEECH,)
-
-    def test_speech2text_task_configuration(self):
-        """Test SPEECH2TEXT task has correct inputs and outputs."""
-        task = AvailableTasks.SPEECH2TEXT.value
-        assert task.name == "speech2text"
-        assert task.inputs == (Modalities.SPEECH,)
-        assert task.outputs == (Modalities.TEXT_OUTPUT,)
 
     def test_text2picto_task_configuration(self):
         """Test TEXT2PICTO task has correct inputs and outputs."""

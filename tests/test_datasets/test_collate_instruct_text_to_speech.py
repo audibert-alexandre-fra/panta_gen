@@ -48,7 +48,6 @@ def dataloader_standard():
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
     )
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(
@@ -76,7 +75,6 @@ def dataloader_tar():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4
     )
     collate_fn = GroupedPantaCollateInstruct(processor)
@@ -165,7 +163,6 @@ def test_only_acoustic_tokens_are_learned(dataloader):
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
     )
     thresh = processor.audio_tokenizer.min_index_to_predict
     for batch in dataloader:

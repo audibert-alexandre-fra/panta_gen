@@ -49,7 +49,6 @@ def dataloader():
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4, 
     )
 
@@ -80,7 +79,6 @@ def dataloader_tar():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4
     )
     collate_fn = GroupedPantaCollateInstruct(processor)

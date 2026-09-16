@@ -1,9 +1,6 @@
 model:
   text_model:
     name: "mistralai/Ministral-3-3B-Base-2512"
-  audio_model:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
   model_max_length: 2048
   num_hidden_layers_audio: 6
   num_hidden_layers_picto: 4
@@ -19,9 +16,6 @@ training:
   gradient_accumulation_steps: 8
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
-  audio_encoder:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
   experiment_name: "test_speech_only"
   run_name: "test_speech_only"
   training_type: "adapter_decoder"

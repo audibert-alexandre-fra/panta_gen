@@ -49,8 +49,6 @@ def dataloader():
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
         nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
     )
 

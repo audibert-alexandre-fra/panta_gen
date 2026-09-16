@@ -1,5 +1,4 @@
 """ All collate functions for the training of our model"""
-import math
 from torch import Tensor
 from typing import Any
 
@@ -7,8 +6,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWERE_PICTO, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
-from panta_gen.data_processing.utils import audio_preprocess
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWERE_PICTO, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT
 from panta_gen.processor.base_processor import PantaProcessor
 
 
@@ -91,55 +89,6 @@ class PictoToTextCollate(PantaCollate):
             (labels == processor.tokenizer.bos_token_id)
         ] = -100
         batch_enc["labels"] = labels
-        batch_enc["task"] = batch[0]["task"]
-        return batch_enc
-
-
-class SpeechToTextCollate(PantaCollate):
-    @override
-    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-        """ Take speech as input and merge the speech to the text as input for the model
-
-        Args:
-            batch (list[dict[str, Any]]): Batch of samples
-            processor (PantaProcessor): PantaProcessor to deal with all modalities
-
-        Returns:
-            dict[InputModel, Tensor]: Containing mask for speech encoder, text, features for the speech and labels for the text.
-        """
-        # Catch the sampling rate for the audio
-        sampling_rate = processor.feature_extractor.sampling_rate
-        # Preprocess the audio to obtain the desire sampling rate for our model
-        audio = [
-            audio_preprocess(audio_path=single_input["speech_path"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path"], list) else
-            audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
-            for single_input in batch
-        ]
-        # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
-        audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=16000)
-        # In Mistral Model we need to add special token. Remove it if not needed
-        # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
-        eos = processor.tokenizer.eos_token
-        batch_enc = processor(
-            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text_output"] + eos
-                  for single_input, attention_mask_audio in zip(batch, audio_process['attention_mask'])],
-            return_tensors="pt",
-            truncation=True,
-            padding=True,
-            max_length=processor.model_max_length,
-        )
-        # Compute labels. In this case BOS / PAD / AUDIO special token should be ignored for the training of the model
-        labels = torch.clone(batch_enc["input_ids"])
-        labels[
-            (labels == processor.tokenizer.pad_token_id) |
-            (labels == processor.tokenizer(["[AUDIO]"])["input_ids"][0][1]) |
-            (labels == processor.tokenizer.bos_token_id)
-        ] = -100
-        batch_enc["labels"] = labels
-        # Add the audio features for the encoder
-        audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
-        batch_enc['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
-        batch_enc['input_features'] = audio_process['input_features']
         batch_enc["task"] = batch[0]["task"]
         return batch_enc
 
@@ -300,64 +249,6 @@ class PictoToTextInstructCollate(PantaCollate):
         batch_enc["labels"] = labels
         batch_enc["task"] = batch[0]["task"]
         return batch_enc
-
-
-class SpeechToTextInstructCollate(PantaCollate):
-    @override
-    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-        """ The collate take picto and merge it with text for the input of the model.
-
-        Args:
-            batch (list[dict[str, Any]]): Batch of samples
-            processor (PantaProcessor): PantaProcessor to deal with all modalities
-
-        Returns:
-            dict[InputModel, Tensor]: Depends on the task
-        """
-        # In Mistral Model we need to add special token. Remove it if not needed
-        # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
-        all_text = []
-        all_audio_features = []
-        for single_input in batch:
-            text, audio_feature =processor.apply_chat_template(
-                    inputs = [
-                        {"role": "user", 
-                            "content": [
-                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
-                                {"type": "audio", "speech_path": single_input["speech_path"]}
-                        ]
-                        },
-                        {"role": "assistant", 
-                            "content": [
-                                {"type": "text", "text": single_input["text_output"]},
-                            ]
-                        }
-                    ]
-                )
-            all_text.append(text)
-            all_audio_features.append(audio_feature)
-        # merge input input features for the audio and mask
-        dict_audio_features = {}
-        dict_audio_features['input_features'] = torch.cat([audio_feature[0]['input_features'] for audio_feature in all_audio_features], dim=0)
-        dict_audio_features['attention_mask_audio_encoder'] = torch.cat([audio_feature[0]['attention_mask'] for audio_feature in all_audio_features], dim=0)
-        batch_enc = processor(
-            text=all_text,
-            return_tensors="pt",
-            truncation=True,
-            max_length=processor.model_max_length,
-            padding=True
-        )
-        labels = torch.clone(batch_enc["input_ids"])
-        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
-        for i, ids in enumerate(labels):
-            # Trouve la position de [/INST]
-            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
-            labels[i, :inst_end_pos + 1] = -100
-        batch_enc["labels"] = labels
-        batch_enc["task"] = batch[0]["task"]
-        batch_enc.update(dict_audio_features)
-        return batch_enc
-
 
 
 class TextToSpeechInstructCollate(PantaCollate):

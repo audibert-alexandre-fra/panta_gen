@@ -34,8 +34,6 @@ def trainer(config: dict) -> None:
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
     display_string_log("Create dataset")
     dataset_training, dataset_val = build_dataset(config_datasets=config["datasets"], current_path=current_path)

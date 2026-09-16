@@ -1,9 +1,6 @@
 model:
   text_model:
     name: "mistralai/Ministral-3-3B-Base-2512"
-  audio_model:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
   model_max_length: 2048
   num_hidden_layers_audio: 6
   num_hidden_layers_picto: 4
@@ -18,9 +15,6 @@ training:
   gradient_accumulation_steps: 2
   batch_size_val: 2
   model_text: "mistralai/Ministral-3-3B-Base-2512"
-  audio_encoder:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
   experiment_name: "test_multi_gpu"
   run_name: "test_multi_gpu"
   training_type: "adapter_decoder"
@@ -53,11 +47,6 @@ datasets:
     #   task: text2speech
     #   paths:
     #     - "/home/getalp/audibeal/panta_genaratif/panta_gen/datasets/train_test.json"
-    speech2text:
-      importance: 1
-      task: speech2text
-      paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/dev/speech2text.parquet"
     text2picto:
       importance: 2
       task: text2picto

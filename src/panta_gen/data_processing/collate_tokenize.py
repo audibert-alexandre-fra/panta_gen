@@ -1,4 +1,3 @@
-import math
 import random
 from typing import Any
 
@@ -9,7 +8,6 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate import TextToPictoCollate, TextToSpeechCollate
-from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
@@ -79,8 +77,6 @@ class CollateForPreTokenize:
         match all_task[0]:
             case AvailableTasks.TEXT2SPEECH:
                 collate = TextToSpeechCollate() # We use the default collate
-            case AvailableTasks.SPEECH2TEXT:
-                collate = SpeechToTextCollatePreTokenize() # we have to build a different collate because Speech input can't be tokenized
             case AvailableTasks.TEXT2PICTO:
                 collate = TextToPictoCollate() # We use the default collate
             case AvailableTasks.PICTO2TEXT:
@@ -124,56 +120,6 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         return batch_enc
 
 
-class SpeechToTextCollatePreTokenize(PantaCollate):
-    @override
-    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
-        """ The collate for pretokenize same as SpeechToTextCollate but the input speech is not process and keep as a path
-
-        Args:
-            batch (list[dict[str, Any]]): Batch of samples
-            processor (PantaProcessor): PantaProcessor to deal with all modalities
-
-        Returns:
-            dict[InputModel, Tensor]: Depends on the task
-        """
-        # Catch the sampling rate for the audio
-        sampling_rate = processor.feature_extractor.sampling_rate
-        # Preprocess the audio to obtain the desire sampling rate for our model
-        audio = [
-            audio_preprocess(audio_path=single_input["speech_path"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path"], list) else
-            audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
-            for single_input in batch
-        ]
-        # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
-        audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=sampling_rate)
-        # In Mistral Model we need to add special token. Remove it if not needed
-        # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
-        eos = processor.tokenizer.eos_token
-        batch_enc = processor(
-            text=[ "[AUDIO]" * math.floor(attention_mask_audio.sum().item() / processor.compress_audio_ration) + single_input["text_output"] + eos
-                  for single_input, attention_mask_audio in zip(batch, audio_process['attention_mask'])],
-            return_tensors="pt",
-            truncation=True,
-            padding=True
-        )
-        # Compute labels. In this case BOS / PAD / AUDIO special token should be ignored for the training of the model
-        labels = torch.clone(batch_enc["input_ids"])
-        labels[
-            (labels == processor.tokenizer.pad_token_id) |
-            (labels == processor.tokenizer(["[AUDIO]"])["input_ids"][0][1]) |
-            (labels == processor.tokenizer.bos_token_id)
-        ] = -100
-        batch_enc["labels"] = labels
-        # Add the audio features for the encoder
-        batch_enc["task"] = batch[0]["task"]
-        assert len(batch) == 1, " Suppose that batch is length 1 for pretokenize"
-        if isinstance(batch[0]["speech_path"], list): # Same type for parquet list[str]
-            batch_enc["speech_path"] = batch[0]["speech_path"]
-        else:
-            batch_enc["speech_path"] = [str(batch[0]["speech_path"])]
-        return batch_enc
-        
-        
 class CollatePreTokenizeFunction(PantaCollate):
     def __init__(self, sampling_speaker_toker: str):
         self.sampling_speaker_toker = sampling_speaker_toker
@@ -253,21 +199,6 @@ class CollatePreTokenizeFunction(PantaCollate):
                                     )
             elif "task" == key:
                 inputs[key] = batch[0][key]
-            
-            elif "speech_path" == key:
-                sampling_rate = processor.feature_extractor.sampling_rate
-                audio = [
-                    audio_preprocess(audio_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate) if len(single_input["speech_path"]) == 1 else
-                    audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
-                    for single_input in batch
-                ]
-                # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
-                audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=16000)
-                audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
-                inputs['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
-                inputs['input_features'] = audio_process['input_features']
-            
-
             elif "pictos_path_input" == key:
                 batch_enc = processor(
                         images=[image

@@ -48,8 +48,6 @@ def test_eval_text_to_picto(model: PantaMultiModal | None):
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
     if model is None:
         model = build_model(

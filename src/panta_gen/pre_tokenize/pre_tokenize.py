@@ -98,8 +98,6 @@ def process_all_dataset(config: dict, instruct: bool=False) -> None:
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
         nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
     )
     names_dataset = list(config["datasets"]['datasets'].keys())

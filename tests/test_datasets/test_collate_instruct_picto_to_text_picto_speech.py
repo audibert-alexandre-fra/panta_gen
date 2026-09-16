@@ -23,7 +23,6 @@ def _build_dataloader(batch_size: int = 2, shuffle: bool = False) -> tuple[torch
     processor = PantaProcessor(
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
     )
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)

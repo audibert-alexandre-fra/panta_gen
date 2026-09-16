@@ -1,9 +1,6 @@
 model:
   text_model:
     name: "mistralai/Ministral-3-3B-Base-2512"
-  audio_model:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
   model_max_length: 2048
   num_hidden_layers_audio: 6
   num_hidden_layers_picto: 4
@@ -18,9 +15,6 @@ training:
   gradient_accumulation_steps: 2
   batch_size_val: 4
   model_text: "mistralai/Ministral-3-3B-Base-2512"
-  audio_encoder:
-    name: "openai/whisper-large-v3"
-    compresse_ratio: 4
   experiment_name: "first_training"
   run_name: "first_training"
   training_type: "adapter_decoder"
@@ -53,11 +47,6 @@ datasets:
       task: text2speech
       paths:
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/text2speech.parquet"
-    speech2text:
-      importance: 1
-      task: speech2text
-      paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jeanzay/speech2text.parquet"
     text2picto:
       importance: 2
       task: text2picto

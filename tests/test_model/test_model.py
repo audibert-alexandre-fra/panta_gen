@@ -17,11 +17,9 @@ def test_build_config():
     )
     config = build_config(
         name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
     )
     assert hasattr(config, "text_config")
     assert hasattr(config, "vision_config")
-    assert hasattr(config, "audio_config")
 
 
 
@@ -36,7 +34,6 @@ def test_init_model_from_pretrained(model):
     )
     model.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
     )
 
 def test_compare_initiale_backbone_model(model):
@@ -52,7 +49,6 @@ def test_compare_initiale_backbone_model(model):
     )
     model.init_from_pretrained(
         name_text_model=config["model"]["text_model"]["name"],
-        name_audio_model=config["model"]["audio_model"]["name"],
     )
     model.eval()
 

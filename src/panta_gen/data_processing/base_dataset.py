@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any, Callable, Literal, NamedTuple, TypeAlias
 from torch.utils.data import Dataset
 from panta_gen.data_processing.base_collate import PantaCollate
-from panta_gen.data_processing.collate import PictoToTextCollate, PictoToTextInstructCollate, PictoToTextPictoSpeechInstructCollate, SpeechToTextInstructCollate, TextToPictoCollate, SpeechToTextCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate, TextToTextPictoSpeechInstructCollate
+from panta_gen.data_processing.collate import PictoToTextCollate, PictoToTextInstructCollate, PictoToTextPictoSpeechInstructCollate, TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate, TextToTextPictoSpeechInstructCollate
 
 
 # Base types for inputs modalities in the json
@@ -20,7 +20,6 @@ NameInput: TypeAlias = Literal[
 # Type name for task
 TaskName: TypeAlias = Literal[
     "text2speech",
-    "speech2text",
     "text2picto",
     "picto2text",
     "picto2textpictospeech",
@@ -64,7 +63,6 @@ class Tasks:
 class AvailableTasks(Enum):
     """Available task definitions."""
     TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate, collate_instruct=TextToSpeechInstructCollate)
-    SPEECH2TEXT = Tasks(name="speech2text", inputs=(Modalities.SPEECH,), outputs=(Modalities.TEXT_OUTPUT,), collate=SpeechToTextCollate, collate_instruct=SpeechToTextInstructCollate)
     TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.PICTO_OUTPUT,), collate=TextToPictoCollate, collate_instruct=TextToPictoInstructCollate)
     PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT,), collate=PictoToTextCollate, collate_instruct=PictoToTextInstructCollate)
     PICTO2TEXTPICTOSPEECH = Tasks(name="picto2textpictospeech", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=lambda x: None, collate_instruct=PictoToTextPictoSpeechInstructCollate)
