@@ -313,7 +313,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_vision,
-                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO_INPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -343,7 +343,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision, 
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO_OUTPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -362,7 +362,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
                     optimizer_encoder_vision, 
-                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.PICTO_INPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -392,7 +392,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision, 
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO_OUTPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )

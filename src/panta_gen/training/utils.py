@@ -263,7 +263,7 @@ class CosineSchedulerWithInternalState(CosineLRScheduler):
 
 def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: AvailableTasks, config, nb_tokens_per_picto: int) -> PantaDataset:
 
-    if not (Modalities.PICTO in task.value.inputs):
+    if not (Modalities.PICTO_INPUT in task.value.inputs):
         return [
             {k: v[index_accumulation * sub_batch_size:(index_accumulation + 1) * sub_batch_size]
                                     for k, v in batch.items()}

@@ -309,16 +309,13 @@ class UnifiedPantaDataset(BasePantaDataset):
             task = dataset.tasks
             for input_modality in task.value.inputs:
                 inputs[input_modality] += dataset.importance/total_importance
-                if input_modality != Modalities.TEXT: # The text Modality is always used in our approach.
-                    inputs[Modalities.TEXT] += dataset.importance/total_importance
             for output_modality in task.value.outputs:
                 outputs[output_modality] += dataset.importance/total_importance
-                if output_modality != Modalities.TEXT: # The text Modality is always used in our approach.
-                    outputs[Modalities.TEXT] += dataset.importance/total_importance
-        assert inputs[Modalities.TEXT] > 1 - 1e-5 and inputs[Modalities.TEXT] < 1 + 1e-5  # Sanity check
-        assert outputs[Modalities.TEXT] > 1 - 1e-5 and outputs[Modalities.TEXT] < 1 + 1e-5  # Sanity check
-        assert all([v <= 1.0  for v in outputs.values()]) 
-        assert all([v <= 1.0  for v in inputs.values()])
+        # Sanity checks: every task has exactly one input modality (text or picto, speech is output-only),
+        # so the input ratios must sum to one. An output ratio can never exceed one.
+        assert abs(sum(inputs.values()) - 1) < 1e-5, f"Input ratios should sum to 1: {inputs}"
+        assert all([v <= 1.0 + 1e-5 for v in outputs.values()])
+        assert all([v <= 1.0 + 1e-5 for v in inputs.values()])
         return ModalityInfo(inputs=inputs, outputs=outputs)
     
     def compute_dataset_upsampling(self) -> list[float]:
