@@ -214,5 +214,4 @@ class PantaProcessor(ProcessorMixin):
                 formatted_inputs += "[/INST]"
             else:
                 formatted_inputs += self.tokenizer.eos_token
-        print(formatted_inputs)
         return formatted_inputs, audio_outputs

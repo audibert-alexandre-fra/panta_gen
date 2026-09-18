@@ -61,9 +61,7 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"],
-        speech_model_str=config["model"]["audio_model"]["name"],
-        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
+        text_model_name=config["model"]["text_model"]["name"]
     )
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)
@@ -84,7 +82,6 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu("Build Model", rank=rank)
     path_to_load = str(current_path.parent / "pre_trained_weights" / config["training"]["training_load_init"])
     model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True, torch_dtype=torch.bfloat16)
-    logging.info(f"audio_encoder dtype: {next(model.text_model.audio_encoder.parameters()).dtype}")
     display_string_log_multi_gpu(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     if config["training"]["init_model"]["name"] is not None:
