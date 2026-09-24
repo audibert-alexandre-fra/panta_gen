@@ -140,7 +140,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         )
         kwargs = {k: v for k, v in kwargs.items() if v is not None}
         # this is not memory efficient at all (output_hidden_states=True) will save all the hidden states.
-        if training_type == 'adapter_decoder':
+        if training_type == 'adapter_decoder' or training_type == 'full_model': # frozen picto encoder
             with torch.no_grad():
                 image_outputs = self.vision_tower(pixel_values, image_sizes=image_sizes, output_hidden_states=True, **kwargs)
         else:

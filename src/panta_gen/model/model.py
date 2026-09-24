@@ -179,6 +179,21 @@ class PantaMultiModalOutput:
                 return self.picto_loss
             else:
                 raise NotImplementedError(f" The current training {task} is not implemented")
+        elif training_type == "full_model":
+            # One loss per output modality of the task (the llm is trained through text_loss only for text outputs)
+            losses = []
+            if Modalities.TEXT_OUTPUT in task.value.outputs:
+                assert self.text_loss is not None
+                losses.append(self.text_loss)
+            if Modalities.SPEECH in task.value.outputs:
+                assert self.audio_loss is not None
+                losses.append(self.audio_loss)
+            if Modalities.PICTO_OUTPUT in task.value.outputs:
+                assert self.picto_loss is not None
+                losses.append(self.picto_loss)
+            if len(losses) == 0:
+                raise NotImplementedError(f" The current training {task} is not implemented")
+            return sum(losses) / len(losses)
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
 
@@ -350,7 +365,6 @@ class PantaMultiModal(PreTrainedModel):
                 optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
                 schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
         elif training_type == "encoder_decoder":
-            print("encccoooder")
             optimizers_tasks = {}
             schedulers_tasks = {}
 
@@ -398,6 +412,62 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
                 schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
+        elif training_type == "full_model":
+            # One optimizer/scheduler per trainable module. Each task steps only the modules it trains, so each
+            # scheduler is stepped only when its module is updated -> t_initial is scaled by the ratio of these tasks.
+            optimizers_tasks = {task: [] for task in AvailableTasks}
+            schedulers_tasks = {task: [] for task in AvailableTasks}
+
+            # LLM (language model + lm_head): trained by every task with a text output
+            params_llm = list(self.get_parameter_llm()) + [param for param in self.text_model.lm_head.parameters() if param.requires_grad]
+            if params_llm:
+                optimizer_llm = optimizer_constructor(name_optimizer)(
+                    params_llm, lr=lr, weight_decay=weight_decay
+                )
+                scheduler_llm = scheduler_constructor(name_scheduler)(
+                    optimizer_llm,
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.TEXT_OUTPUT]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                for task in AvailableTasks:
+                    if Modalities.TEXT_OUTPUT in task.value.outputs:
+                        optimizers_tasks[task].append(optimizer_llm)
+                        schedulers_tasks[task].append(scheduler_llm)
+
+            # Decoder audio output
+            params_decoder_audio = list(self.get_parameter_decoder_audio())
+            if params_decoder_audio:
+                optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
+                    params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay
+                )
+                scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
+                    optimizers_decoders_audio,
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                for task in AvailableTasks:
+                    if Modalities.SPEECH in task.value.outputs:
+                        optimizers_tasks[task].append(optimizers_decoders_audio)
+                        schedulers_tasks[task].append(scheduler_decoders_audio)
+
+            # Decoder picto output
+            params_decoder_vision = list(self.get_parameter_decoder_vision())
+            if params_decoder_vision:
+                optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
+                    params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay
+                )
+                scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
+                    optimizers_decoders_vision,
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO_OUTPUT]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                for task in AvailableTasks:
+                    if Modalities.PICTO_OUTPUT in task.value.outputs:
+                        optimizers_tasks[task].append(optimizers_decoders_vision)
+                        schedulers_tasks[task].append(scheduler_decoders_vision)
         else:
             raise NotImplementedError(f"Training type {training_type} not implemented")
         return optimizers_tasks, schedulers_tasks
@@ -439,7 +509,7 @@ class PantaMultiModal(PreTrainedModel):
         vision_feature_layer: None | int | list[int] = None,
         **kwargs
     ) -> Any:
-        if (training_type == "encoder_decoder" or training_type == "adapter_decoder") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
+        if (training_type == "encoder_decoder" or training_type == "adapter_decoder" or training_type == "full_model") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
             with torch.no_grad():
                 text_output: Mistral3CausalLMOutputWithPast =  self.text_model(
                     training_type=training_type,
@@ -573,6 +643,17 @@ class PantaMultiModal(PreTrainedModel):
                 self.decoder_picto.requires_grad_(True)
             else:
                 self.decoder_picto.requires_grad_(False)
+
+        elif training_type == 'full_model':
+            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter).
+            # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
+            self.text_model.language_model.requires_grad_(True)
+            self.text_model.lm_head.requires_grad_(True)
+            self.text_model.multi_modal_projector.requires_grad_(False)
+            self.text_model.pooling_image.requires_grad_(False)
+            self.text_model.vision_tower.requires_grad_(False)
+            self.decoder_audio.requires_grad_(True)
+            self.decoder_picto.requires_grad_(True)
 
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")

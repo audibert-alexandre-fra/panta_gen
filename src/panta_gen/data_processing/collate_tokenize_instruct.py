@@ -8,7 +8,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate import TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate, TextToTextPictoSpeechInstructCollate
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWERE_PICTO, PROMPT_INSTRUCT_PICTO2TEXT
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_PICTO2TEXT
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
@@ -250,7 +250,7 @@ class PictoToTextPictoSpeechInstructCollatePreTokenize(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_ANSWERE_PICTO},
+                                 {"type": "text", "text": PROMPT_ANSWER_PICTO_QUESTION},
                                  {"type": "pictos", "pictos_path": single_input["pictos_path_input"]}
                             ]
                             },

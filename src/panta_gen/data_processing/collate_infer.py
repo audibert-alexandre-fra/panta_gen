@@ -5,7 +5,7 @@ from typing import Any
 from panta_gen.data_processing.base_collate import InputModel
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWERE_PICTO, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_REMOVE_MARKDOWN
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_REMOVE_MARKDOWN
 from panta_gen.processor.base_processor import PantaProcessor
 import torch
 
@@ -355,7 +355,7 @@ class PictoToaAllInferInstructGenerate:
                             {"role": "user", 
                              "content": [
                                  {"type": "pictos", "pictos_path": single_input["pictos_path"]},
-                                 {"type": "text", "text": PROMPT_ANSWERE_PICTO},
+                                 {"type": "text", "text": PROMPT_ANSWER_PICTO_QUESTION},
                             ]
                             },
 
