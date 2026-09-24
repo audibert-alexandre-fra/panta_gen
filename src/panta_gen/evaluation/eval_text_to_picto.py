@@ -76,10 +76,11 @@ def eval_text_to_picto(
                 remove_special_token=True
             )
         )
+        print(list(ground_truth.keys()))
         all_ground_truth.extend(
-            ground_truth["pictos_path"],
+            ground_truth["pictos_path_output"],
         )
-        all_text.extend(ground_truth["text"])
+        all_text.extend(ground_truth["text_input"])
     all_generated = preprocess(all_generated)
     all_ground_truth = preprocess(all_ground_truth)
     if display :
@@ -123,8 +124,8 @@ def eval_text_to_picto(
 if __name__ == '__main__':
     name_config = "config_picto_instruct.yaml"
     checkpoint_name = "text_to_picto_instuct_1e4"
-    dataset_name =  "gold_label.json"
-    max_nb_exemples = 100
+    dataset_name =  "gold_labels.json"
+    max_nb_exemples = 32
     instruct = True
     
     device = get_available_device()
@@ -176,9 +177,9 @@ if __name__ == '__main__':
     else:
         collate = TextToAllInfer(processor)
     print("warning sub sample only !")
-    sub = dataset.split_dataset(max_nb_exemples)
+    #sub = dataset.split_dataset(max_nb_exemples)
     dataloader = torch.utils.data.DataLoader(
-        dataset=sub,
+        dataset=dataset,
         batch_size=4,
         shuffle=False,
         collate_fn=collate,

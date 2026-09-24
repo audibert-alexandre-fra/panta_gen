@@ -39,12 +39,12 @@ for index, sample in enumerate(train_dataset):
         continue
     try:
         single_dict = {}
-        single_dict["text"] = sample["text"]
-        single_dict["pictos_path"] = [process_picto(picto)for picto in sample['pictos'] if picto != ""]
+        single_dict["text_output"] = sample["text"]
+        single_dict["pictos_path_input"] = [process_picto(picto)for picto in sample['pictos'] if picto != ""]
         score = sample.get("score", 1)
         if score is not None and score > THRESHOLD_SCORE:
             all_outputs.append(single_dict)
-            all_picto.extend(single_dict["pictos_path"])
+            all_picto.extend(single_dict["pictos_path_input"])
     except Exception as e:
         print(e)
 print(len(set(all_picto)))

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from datasets import load_dataset
 from panta_gen.data_processing.utils import save_json
@@ -10,7 +11,6 @@ from panta_gen.read_config import read_config
 
 
 #logging.basicConfig(level=logging.DEBUG)
-THRESHOLD_SCORE = 0.6
 
 config = read_config(Path(__file__).resolve().parent.parent / "src" / "panta_gen" / "config" / "config.yaml")
 processor = PantaProcessor(
@@ -27,24 +27,20 @@ def process_picto(picto):
     else:
         raise ValueError(f"Unknown picto type: {type(picto)}")
 
-name_dataset = "benoitfavre/cosmo-1M-fr-picto_nllb"
+name_dataset = "Propicto/propicto-commonvoice"
 dataset = load_dataset(name_dataset)
-test_dataset = dataset["test"]
+test_dataset = dataset["train"]
 
 all_outputs = []
-all_picto = []
 for index, sample in enumerate(test_dataset):
     try:
         single_dict = {}
-        single_dict["text"] = sample["text"]
-        single_dict["pictos_path"] = [process_picto(picto)for picto in sample['pictos'] if picto != ""]
-        score = sample.get("score", None)
-        if score is not None and score > THRESHOLD_SCORE:
-            all_outputs.append(single_dict)
-            all_picto.extend(single_dict["pictos_path"])
+        single_dict["text_output"] = sample["text"]
+        pictos = json.loads(sample["pictos"])
+        single_dict["pictos_path_input"] = [process_picto(picto) for picto in pictos if picto != ""]
+        all_outputs.append(single_dict)
     except Exception as e:
         print(e)
-print(len(set(all_picto)))
 print(len(all_outputs))
 save_json(path=Path(name_dataset).name, data = all_outputs)
-process_json(json_path=Path(name_dataset).name + "test.json", processor=processor, name_json=Path(name_dataset).name + "test_processed")
+process_json(json_path=Path(name_dataset).name + ".json", processor=processor, name_json=Path(name_dataset).name + "_processed")

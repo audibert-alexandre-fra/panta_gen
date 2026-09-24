@@ -20,3 +20,129 @@ datasets:
     
 
   
+    arasaac-lexicon-multi_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/arasaac-lexicon-multi_processed.json
+    cosmo_annotated_chunk_block0picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/cosmo_annotated_chunk_block0picto_final_processed.json
+    cosmo_annotated_chunk_block1picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/cosmo_annotated_chunk_block1picto_final_processed.json
+    gute_annotated_chunkpicto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/gute_annotated_chunkpicto_final_processed.json
+    viki_annotated_chunkpicto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/viki_annotated_chunkpicto_final_processed.json
+    wikihow_annotated_chunk_block0picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block0picto_final_processed.json
+    wikihow_annotated_chunk_block1picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block1picto_final_processed.json
+    wikihow_annotated_chunk_block2picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block2picto_final_processed.json
+    wikihow_annotated_chunk_block3picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block3picto_final_processed.json
+    wikihow_annotated_chunk_block4picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block4picto_final_processed.json
+    wikihow_annotated_chunk_block5picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block5picto_final_processed.json
+    wikihow_annotated_chunk_block6picto_final_processed:
+      importance: 1
+      task: text2picto
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/text2picto_processed/wikihow_annotated_chunk_block6picto_final_processed.json
+
+    arasaac-lexicon-multi_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/arasaac-lexicon-multi_processed.json
+    cosmo_annotated_chunk_block0picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/cosmo_annotated_chunk_block0picto_final_processed.json
+    cosmo_annotated_chunk_block1picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/cosmo_annotated_chunk_block1picto_final_processed.json
+    gute_annotated_chunkpicto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/gute_annotated_chunkpicto_final_processed.json
+    propicto-commonvoice_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/propicto-commonvoice_processed.json
+    viki_annotated_chunkpicto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/viki_annotated_chunkpicto_final_processed.json
+    wikihow_annotated_chunk_block0picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block0picto_final_processed.json
+    wikihow_annotated_chunk_block1picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block1picto_final_processed.json
+    wikihow_annotated_chunk_block2picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block2picto_final_processed.json
+    wikihow_annotated_chunk_block3picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block3picto_final_processed.json
+    wikihow_annotated_chunk_block4picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block4picto_final_processed.json
+    wikihow_annotated_chunk_block5picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block5picto_final_processed.json
+    wikihow_annotated_chunk_block6picto_final_processed_picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - /home/getalp/audibeal/panta_genaratif/panta_gen/process_data_training/picto2text_processed/wikihow_annotated_chunk_block6picto_final_processed.json

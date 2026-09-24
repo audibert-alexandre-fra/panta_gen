@@ -698,7 +698,8 @@ class PantaMultiModal(PreTrainedModel):
                 num_beams=4,                  # Nombre de beams (>1 active le beam search)
                 early_stopping=True,          # Stoppe quand tous les beams atteignent EOS
                 num_return_sequences=1,       # Combien de séquences retourner (≤ num_beams)
-                length_penalty=1.2
+                length_penalty=1,
+                no_repeat_ngram_size=2
             )
             output_dict["picto"] = picto_output.sequences
         if output_speech:

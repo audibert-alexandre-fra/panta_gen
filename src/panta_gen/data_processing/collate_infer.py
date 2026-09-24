@@ -108,13 +108,13 @@ class Text2PictoInstruct:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
 
                             ]
                             },
                             {"role": "assistant", 
                              "content": [
-                                 {"type": "text", "text": single_input["text"]},
+                                 {"type": "text", "text": single_input["text_input"]},
                              ]
                             }
                         ]
@@ -139,10 +139,10 @@ class Text2PictoInstruct:
         ground_truth = {}
         if batch[0].get("speech_path", None) is not None:
             ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
-        if batch[0].get("pictos_path", None) is not None:
-            ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
-        if batch[0].get("text", None) is not None:
-            ground_truth["text"] = [single_input["text"] for single_input in batch]
+        if batch[0].get("pictos_path_output", None) is not None:
+            ground_truth["pictos_path_output"] = [single_input["pictos_path_output"] for single_input in batch]
+        if batch[0].get("text_input", None) is not None:
+            ground_truth["text_input"] = [single_input["text_input"] for single_input in batch]
         batch_enc["generate_text"] = False
         return batch_enc, ground_truth
 
