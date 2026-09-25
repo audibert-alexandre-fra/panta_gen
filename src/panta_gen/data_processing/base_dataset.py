@@ -39,6 +39,13 @@ def identity_function(x: Any) -> Any:
     return x
 
 
+def no_collate(*args: Any, **kwargs: Any) -> None:
+    """Placeholder collate for tasks without a (non-instruct) collate.
+    Must be a module-level function (not a lambda): AvailableTasks members are pickled by value
+    in Python 3.11 (e.g. when sent back from DataLoader workers), so every field has to be picklable."""
+    return None
+
+
 # Enums
 class Modalities(Enum):
     """Available data modalities and their processing functions. TODO: could be remove if processing is not needed."""
@@ -56,8 +63,8 @@ class Tasks:
     name: TaskName
     inputs: tuple[Modalities, ...]
     outputs: tuple[Modalities, ...]
-    collate: PantaCollate = field(default=lambda *args, **kwargs: None)
-    collate_instruct: PantaCollate = field(default=lambda *args, **kwargs: None)
+    collate: PantaCollate = field(default=no_collate)
+    collate_instruct: PantaCollate = field(default=no_collate)
 
 
 class AvailableTasks(Enum):
@@ -65,8 +72,8 @@ class AvailableTasks(Enum):
     TEXT2SPEECH = Tasks(name="text2speech", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.SPEECH,),  collate=TextToSpeechCollate, collate_instruct=TextToSpeechInstructCollate)
     TEXT2PICTO = Tasks(name="text2picto", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.PICTO_OUTPUT,), collate=TextToPictoCollate, collate_instruct=TextToPictoInstructCollate)
     PICTO2TEXT = Tasks(name="picto2text", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT,), collate=PictoToTextCollate, collate_instruct=PictoToTextInstructCollate)
-    PICTO2TEXTPICTOSPEECH = Tasks(name="picto2textpictospeech", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=lambda x: None, collate_instruct=PictoToTextPictoSpeechInstructCollate)
-    TEXT2TEXTPICTOSPEECH = Tasks(name="text2textpictospeech", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=lambda x: None, collate_instruct=TextToTextPictoSpeechInstructCollate)
+    PICTO2TEXTPICTOSPEECH = Tasks(name="picto2textpictospeech", inputs=(Modalities.PICTO_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=no_collate, collate_instruct=PictoToTextPictoSpeechInstructCollate)
+    TEXT2TEXTPICTOSPEECH = Tasks(name="text2textpictospeech", inputs=(Modalities.TEXT_INPUT,), outputs=(Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH), collate=no_collate, collate_instruct=TextToTextPictoSpeechInstructCollate)
 
 
 # Global dictionnary to map TaskName with AvailableTasks
