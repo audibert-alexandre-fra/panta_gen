@@ -81,7 +81,7 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
     display_string_log_multi_gpu("Build Model", rank=rank)
     path_to_load = str(current_path.parent / "pre_trained_weights" / config["training"]["training_load_init"])
-    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True, torch_dtype=torch.bfloat16)
+    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True, torch_dtype=torch.float32)
     display_string_log_multi_gpu(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     if config["training"]["init_model"]["name"] is not None:
@@ -90,7 +90,8 @@ def trainer_dpp(config: dict) -> None:
     else:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
-    model.to(device=local_device, dtype=torch.bfloat16 if bfloat16_training else torch.float32)
+    # Master weights stay in fp32 (optimizer updates of ~lr are lost in bf16), the compute is done in bf16 (autocast)
+    model.to(device=local_device, dtype=torch.float32)
     display_string_log_multi_gpu(f"Model moved to {local_device} with dtype {model.dtype}", rank=rank)
     # Remove useless grad
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
@@ -137,7 +138,7 @@ def trainer_dpp(config: dict) -> None:
             static_graph=True
         )
     ### Training ###
-    display_string_log_multi_gpu(" The training will be in bf16" if bfloat16_training else " The training will be in fp32", rank=rank)
+    display_string_log_multi_gpu(" The training will be in bf16 (fp32 master weights)" if bfloat16_training else " The training will be in fp32", rank=rank)
     display_string_log_multi_gpu(f"==== Training ====", rank=rank)
     # Gradient accumulation: To avoid error, accumulate gradients will be done inside the batch, i.e the batch will be decomposed into sub batchs
     # implicite constraintes: batch size should be multiple of gradient_accumulation_steps

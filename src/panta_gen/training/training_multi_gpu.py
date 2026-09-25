@@ -103,7 +103,8 @@ def trainer_dpp(config: dict) -> None:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
-    model.to(device=local_device, dtype=get_dtype(str_dtype=torch.bfloat16 if bfloat16_training else torch.float32))
+    # Master weights stay in fp32 (optimizer updates of ~lr are lost in bf16), the compute is done in bf16 (autocast)
+    model.to(device=local_device, dtype=torch.float32)
 
 
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
@@ -137,7 +138,7 @@ def trainer_dpp(config: dict) -> None:
     )
 
     ### Training ###
-    display_string_log_multi_gpu(" The training will be in fp16" if bfloat16_training else " The training will be in fp32", rank=rank)
+    display_string_log_multi_gpu(" The training will be in bf16 (autocast, fp32 master weights)" if bfloat16_training else " The training will be in fp32", rank=rank)
     display_string_log_multi_gpu(f"==== Training ====", rank=rank)
     # Gradient accumulation: To avoid error, accumulate gradients will be done inside the batch, i.e the batch will be decomposed into sub batchs
     # implicite constraintes: batch size should be multiple of gradient_accumulation_steps

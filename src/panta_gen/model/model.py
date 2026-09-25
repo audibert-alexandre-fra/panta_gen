@@ -17,7 +17,7 @@ from panta_gen.model.ar_decoder import ArDecoder
 from panta_gen.model.panta_encoder import PantaTextGenerator
 from torch import LongTensor, FloatTensor
 from typing import Any
-from safetensors.torch import load_model, save_model
+from safetensors.torch import _remove_duplicate_names, load_model, save_file
 from panta_gen.training.utils import optimizer_constructor, scheduler_constructor
 from typing_extensions import override
 import warnings
@@ -565,11 +565,24 @@ class PantaMultiModal(PreTrainedModel):
             output_multimodal.nb_tasks += 1
         return output_multimodal
     
-    def save_model_safetensors(self, name_to_save: str) -> None:
-        save_model(self, Path(f"{name_to_save}.safetensors"))
+    def save_model_safetensors(self, name_to_save: str, dtype: torch.dtype = torch.bfloat16) -> None:
+        """ Save the model, floating point tensors are cast to dtype (bf16 by default: the fp32 master weights would
+        double the size of the checkpoint). Same format as safetensors.torch.save_model: shared tensors (tied lm_head)
+        are saved only once, they are re-tied at loading (load_model_safetensors is not strict). """
+        state_dict = self.state_dict()
+        # Remove the duplicates before the cast: after .to(dtype) the tied tensors would not be shared anymore
+        for kept_name, to_remove_group in _remove_duplicate_names(state_dict).items():
+            for to_remove in to_remove_group:
+                del state_dict[to_remove]
+        state_dict = {
+            key: (value.to(dtype) if value.is_floating_point() else value).contiguous()
+            for key, value in state_dict.items()
+        }
+        save_file(state_dict, Path(f"{name_to_save}.safetensors"))
     
-    def load_model_safetensors(self, name_to_load: str):
-        load_model(self, Path(f"{name_to_load}.safetensors"), strict=False)
+    def load_model_safetensors(self, name_to_load: str) -> tuple[list[str], list[str]]:
+        """ Load a checkpoint (not strict: the tied lm_head of the decoders are not saved). Returns (missing, unexpected) keys """
+        return load_model(self, Path(f"{name_to_load}.safetensors"), strict=False)
     
     def log_nb_param_model(self):
         param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters()) / 1e6 

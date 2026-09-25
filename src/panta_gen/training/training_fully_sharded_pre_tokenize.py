@@ -57,6 +57,7 @@ def shard_model(model: PantaMultiModal) -> PantaMultiModal:
     """
     # reduce_dtype must stay None (= param dtype): with a different reduce_dtype, set_requires_gradient_sync(False)
     # crashes on a FSDP unit whose forward never ran yet (e.g. vision_tower when the first steps are text tasks)
+    # The sharded (master) parameters stay in fp32, they are cast to bf16 only for the forward/backward
     mp_policy = MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=None)
     # LLM
     for layer in model.text_model.language_model.layers:
@@ -72,8 +73,9 @@ def shard_model(model: PantaMultiModal) -> PantaMultiModal:
     fully_shard(model, mp_policy=mp_policy)
     return model
 
-def save_model_fsdp(model: PantaMultiModal, name_to_save: str | Path, is_main_process: bool) -> None:
+def save_model_fsdp(model: PantaMultiModal, name_to_save: str | Path, is_main_process: bool, dtype: torch.dtype = torch.bfloat16) -> None:
     """ Gather the full (unsharded) state dict on cpu and save it on rank 0, same format as save_model_safetensors.
+    Floating point tensors are cast to dtype (bf16 by default: the fp32 master weights would double the size of the checkpoint).
 
     Collective: every rank must call it.
     """
@@ -83,7 +85,7 @@ def save_model_fsdp(model: PantaMultiModal, name_to_save: str | Path, is_main_pr
         # tensors: we only keep embed_tokens, lm_head is re-tied at loading (load_model_safetensors is not strict).
         for key in model._tied_weights_keys:
             state_dict.pop(key, None)
-        save_file({k: v.contiguous() for k, v in state_dict.items()}, f"{name_to_save}.safetensors")
+        save_file({k: (v.to(dtype) if v.is_floating_point() else v).contiguous() for k, v in state_dict.items()}, f"{name_to_save}.safetensors")
     del state_dict
     dist.barrier()
 
@@ -119,7 +121,7 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Build config Model", rank=rank)
     display_string_log_multi_gpu("Build Model", rank=rank)
     path_to_load = str(current_path.parent / "pre_trained_weights" / config["training"]["training_load_init"])
-    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True, torch_dtype=torch.bfloat16)
+    model = PantaMultiModal.from_pretrained(path_to_load, local_files_only=True, torch_dtype=torch.float32)
     display_string_log_multi_gpu(f"Model loaded from {path_to_load}, dtype of the model {model.dtype}", rank=rank)
     display_string_log_multi_gpu(" Logging model info", rank=rank)
     if config["training"]["init_model"]["name"] is not None:
@@ -128,7 +130,8 @@ def trainer_dpp(config: dict) -> None:
     else:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
-    model.to(device=local_device, dtype=torch.bfloat16 if bfloat16_training else torch.float32)
+    # Master weights stay in fp32 (optimizer updates of ~lr are lost in bf16), the compute is done in bf16 (FSDP MixedPrecisionPolicy + autocast)
+    model.to(device=local_device, dtype=torch.float32)
     display_string_log_multi_gpu(f"Model moved to {local_device} with dtype {model.dtype}", rank=rank)
     # Remove useless grad
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
@@ -148,7 +151,7 @@ def trainer_dpp(config: dict) -> None:
     # Init sampler
     sampler_training.set_epoch(epochs, starting_steps=epochs_training_steps)
     ### Training ###
-    display_string_log_multi_gpu(" The training will be in bf16" if bfloat16_training else " The training will be in fp32", rank=rank)
+    display_string_log_multi_gpu(" The training will be in bf16 (fp32 master weights)" if bfloat16_training else " The training will be in fp32", rank=rank)
     display_string_log_multi_gpu(f"==== Training ====", rank=rank)
     # Gradient accumulation: To avoid error, accumulate gradients will be done inside the batch, i.e the batch will be decomposed into sub batchs
     # implicite constraintes: batch size should be multiple of gradient_accumulation_steps
