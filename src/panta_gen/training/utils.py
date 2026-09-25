@@ -320,7 +320,9 @@ def eval_steps(model: nn.Module, dataloader_val: DataLoader, device: torch.devic
         # Normalize loss
         for task in total_loss:
             total_loss[task] /= count_task[task]
-        logging.info(f"==== Validation loss: {total_loss} ====")
+        # With FSDP every rank runs the evaluation: only rank 0 logs
+        if not torch.distributed.is_initialized() or torch.distributed.get_rank() == 0:
+            logging.info(f"==== Validation loss: {total_loss} ====")
     model.train()
     final_dict = { add_suffix + "_" + k: v  for k, v in total_loss.items() }
     return final_dict
