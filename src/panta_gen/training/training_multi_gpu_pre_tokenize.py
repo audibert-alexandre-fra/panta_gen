@@ -95,6 +95,12 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f"Model moved to {local_device} with dtype {model.dtype}", rank=rank)
     # Remove useless grad
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
+    if bfloat16_training:
+        # Only the trainable params need fp32 master weights: frozen params (e.g. the llm) are kept in bf16,
+        # otherwise they cost twice the memory and autocast saves an extra bf16 copy of them for the backward
+        for param in model.parameters():
+            if not param.requires_grad:
+                param.data = param.data.to(torch.bfloat16)
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
     # model.text_model.language_model.gradient_checkpointing_enable()
