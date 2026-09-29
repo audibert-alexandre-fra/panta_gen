@@ -130,7 +130,7 @@ def main(checkpoint_name: str, max_examples: int | None = None, device: torch.de
     logging.info(f"Loading checkpoint {checkpoint_name} on {device}")
     model = load_model_instruct(checkpoint_name=checkpoint_name, device=device)
     # SPEAKER_TOKENS are the raw BiCodec codes (nadine voice), shifted by speaker_offset as in process_input at training
-    global_tokens = (SPEAKER_TOKENS + processor.audio_tokenizer.speaker_offset).reshape(1, -1)
+    global_tokens = (SPEAKER_TOKENS + processor.audio_tokenizer.speaker_offset).reshape(1, -1).to(device)
 
     dataset = read_json(str(TEST_JSON))
     if max_examples is not None:
