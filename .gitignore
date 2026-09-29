@@ -42,3 +42,4 @@ src/panta_gen/eval_tts/*
 **/*.txt
 **/*.png
 **/*.safetensors
+!jean_zay_instruct/panta_instruct_test_french_instruct.json
