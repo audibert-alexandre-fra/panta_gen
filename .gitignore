@@ -43,3 +43,5 @@ src/panta_gen/eval_tts/*
 **/*.png
 **/*.safetensors
 !jean_zay_instruct/panta_instruct_test_french_instruct.json
+EN-symbols/*
+!src/panta_gen/evaluation/picto2text_system1/corpus_medical_v2.json
