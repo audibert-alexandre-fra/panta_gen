@@ -1,0 +1,114 @@
+id;split;keep;raison;lemmes;reference
+corpus_email_v1_1;test;1;;comment | égal | tes | frère | ?;comment vont tes frères ?
+corpus_email_v1_2;test;1;;égal | ton | amie | ?;est-ce que Camille est ton amie ?
+corpus_email_v1_4;test;1;;au revoir | soeur | tout | égal | bien | pour | tu | ?;salut sœur tout va bien pour toi ?
+corpus_email_v1_5;test;1;;je | il y a | penser | hier | augmenter | sympathique | au revoir;j'ai trouvé hier très agréable salutations
+corpus_email_v1_6;test;1;;maintenant | Samedi | égal | la | natation | au revoir | du;Kristi maintenant samedi c'est la natation salutations de Julie
+corpus_email_v1_8;test;0;contenu absent des pictos (« soûl »);je | égal | non | rapide | + | tu | ?;je ne deviens donc pas vite soûl, et toi ?
+corpus_email_v1_9;test;1;;boire | tu | fois | quelques-uns | boissons | je | parler | vin | mais | tu | fumer | !;bois-tu parfois quelque chose, je parle alcool, mais tu fumes !
+corpus_email_v1_11;test;1;;je | la | raconter | non | encore une fois | tu | voir | demain | pendant | la | faire du sport | + | la | jeu | !;je ne le dirai pas encore, tu verras demain pendant le sport et le jeu !
+corpus_email_v1_12;test;1;;oui | je | savoir | tu | obliger | non | égal | triste | elle | égal | encore | ton | amie;oui je sais Megane tu ne dois pas être triste elle sera à nouveau ton amie
+corpus_email_v1_13;pool;1;;aller | tu | demain | à | la | école | ?;viens-tu demain à l'école ?
+corpus_email_v1_14;test;1;;+ | la | maître | égal | à | la | école | aujourd'hui | + | il y a | un | problème | avec | son | père;et l'institutrice Julie Tamara était à l'école aujourd'hui et Tamara a un problème avec son père
+corpus_email_v1_15;test;1;;bonjour | égal | tu | augmenter | triste | ?;bonjour Amber, es-tu très triste ?
+corpus_email_v1_16;test;1;;égal | un | vieux | chien | ?;c'était un vieux chien ?
+corpus_email_v1_18;test;1;;oui | obliger | je | moi aussi! | apporter | les | fraise | ?;ok dois-je aussi apporter des fraises ?
+corpus_email_v1_19;test;1;;maître | je | promettre | que | je | crier | non;professeur je promets que je ne crierai pas
+corpus_email_v1_21;pool;1;;+ | je | encore une fois | prendre | 4 | dessin | du | kangourou;et j'ai déjà reçu quatre dessins de kangourous
+corpus_email_v1_22;pool;1;;le mien | mur | commencer | à | égal | augmenter | plein;donc mon mur commence à être très plein
+corpus_email_v1_23;test;1;;maintenant | la | égal | les | diable | rouge;bientôt ce sont les diables rouges
+corpus_email_v1_24;test;1;;il | embrasser | encore une fois | le mien | main droite ;il embrasse encore ma main
+corpus_email_v1_25;test;1;;merci | pour | la | joli | carte postale | !;merci pour la belle carte Heidi !
+corpus_email_v1_26;test;1;;bonjour | tout | égal | bien | apporter | tu | les | chocolats | pour | la | visite scolaire | demain | je | oui;bonjour Danjo tout va bien apporteras-tu des bonbons pour le voyage scolaire demain moi oui
+corpus_email_v1_27;pool;1;;je | aller | voir | je | correct | écrire | sur;je vais voir si je peux t'écrire sur Facebook.
+corpus_email_v1_28;test;1;;aujourd'hui | égal | froid | dehors;aujourd'hui il fait froid dehors.
+corpus_email_v1_29;test;1;;ton | doigts | faire mal | encore une fois | ?;ton orteil fait encore mal ?
+corpus_email_v1_30;test;1;;au revoir | je | penser | égal | succès | que | tu | je | il y a | envoyer;salut Julie, je trouve que c'est très gentil que tu m'aies envoyé une e-carte
+corpus_email_v1_31;test;1;;je | tu | plaire | un | sympathique | week-end | !;Ian, je te souhaite un bon weekend !
+corpus_email_v1_32;pool;1;;tu | dormir;est-ce que tu dors
+corpus_email_v1_34;test;0;agrammaticale / incompréhensible;mais | il | garder | du | envoyer | que | obliger | je | préparer | toujours | non | avec | la | pouce;mais il continue d'envoyer des messages que dois-je faire toujours dire non avec le pouce
+corpus_email_v1_36;test;1;;je | égal | content | que | je | correct | dormir | à | tu | à | la | école | Mardi;je suis content que je puisse dormir chez toi à l'école mardi.
+corpus_email_v1_37;test;1;;faire du sport | demain | + | obliger | tu | égal | peu | augmenter | mince | oui | je | aller | moi aussi! | faire du sport | demain;sport demain et alors dois-tu devenir un peu plus mince ok je vais aussi faire du sport demain
+corpus_email_v1_39;pool;1;;bonjour | je | égal | + | je | aimer | raconter | que | je | il y a | les | pou;bonjour je suis Laetitia et je veux dire que j'ai des poux
+corpus_email_v1_40;test;1;;le mien | maman | je | raconter | la | matin | que | tu | correct | venir | pour | une heure | + | moitié;ma maman m'a dit ce matin que tu peux venir vers une heure et demie
+corpus_email_v1_41;test;1;;parce que | je | obliger | tu | donner | quelques-uns | Mercredi | mais | tu | la | voir | Mercredi | oui;parce que je devais te donner quelque chose mercredi mais tu le verras mercredi oui
+corpus_email_v1_42;test;0;contenu absent des pictos (« préservatif »);avoir une idée | tu | la | oui | ou | non;connais-tu le préservatif oui ou non
+corpus_email_v1_43;test;1;;voir | sur | le mien | + | clic | sur | le mien | photo | après | tu | voir | quel | chien | je | prendre;Tanja regarde sur mon wai-not et clique sur ma photo puis tu verras quel chien je recevrai
+corpus_email_v1_44;test;1;;comment | égal | tes | nouveau | lunettes | voir | tu | bien | maintenant | ?;comment sont tes nouvelles lunettes, vois-tu mieux maintenant ?
+corpus_email_v1_45;test;1;;tes | parents | pour | succès | lettre | !;remercie tes parents pour leur gentille lettre !
+corpus_email_v1_46;test;1;;oui | je | égal | ton | amie | mais | demain | je | aimer | jouer | solitaire | avec | oui;ok je suis ton amie mais demain je veux jouer seulement avec Tamara ok
+corpus_email_v1_48;test;1;;venir | tu | Samedi | à | la | mosquée;viens-tu samedi à la mosquée
+corpus_email_v1_49;test;1;;la | égal | non | augmenter | danger;ce n'est pas si dangereux.
+corpus_email_v1_50;test;1;;demain | je | obliger | aller | au | cours | du | boxe;demain je dois aller au cours de boxe
+corpus_email_v1_51;test;0;contenu non dérivable des pictos (seulement « aujourd'hui | ? »);aujourd'hui | ?;qu'as-tu fait aujourd'hui ?
+corpus_email_v1_52;test;1;;oui | je | aimer | danse | avec | votre | ballon | du | natation;oui je veux danser avec ta balle de natation
+corpus_email_v1_54;test;1;;demain | je | aller | à | la | messe | + | après | au | cimetière | avec | un | fleur;demain je vais à la messe et puis au cimetière avec une fleur
+corpus_email_v1_55;test;1;;demain | je | aller à l'école | monter à vélo | + | la | nuit | je | voyager | pour | rentrer | à | la | maison;demain je viens à l'école en vélo et le soir je prendrai le bus pour rentrer à la maison
+corpus_email_v1_56;test;0;liste télégraphique + contenu absent (« Hotmail »);cassette vidéo | après | clic | avec | ton | souris | après | tu | il y a | après | clic | tu | il y a;vidéo puis clique avec ta souris puis tu as Hotmail puis clique tu as Hotmail
+corpus_email_v1_57;test;1;;bonjour | comment | égal | tu | ?;bonjour comment vas-tu ?
+corpus_email_v1_58;pool;0;contenu non dérivable des pictos (seulement « aujourd'hui | ? »);aujourd'hui | ?;qu'as-tu fait aujourd'hui ?
+corpus_email_v1_59;test;1;;au revoir;salutations Sven
+corpus_email_v1_60;test;1;;arrêter | encore une fois | du | envoyer | je | s'il vous plaît;arrête une fois de m'envoyer stp
+corpus_email_v1_62;test;1;;aucun | pour;rien pour Nadir
+corpus_email_v1_63;test;0;contenu absent des pictos (« comment s'appelle », « Lassie »);au revoir | tu | il y a | un | joli | chien | la | chien | la | égal | non;salut Schirley tu as un beau chien comment s'appelle le chien ce n'est pas Lassie Annick
+corpus_email_v1_68;test;1;;au revoir | comment | égal | ton | frère | ?;salut Mustafa comment va ton frère ?
+corpus_email_v1_69;test;1;;ordinateur | téléphone | je | entendre | tu | bien | tu | mais | tu | entendre | non | je;ordinateur téléphone je t'entends mais tu ne m'entends pas
+corpus_email_v1_70;test;1;;au revoir | tu | il y a | envoyer | + | aucun;salut Peter tu as envoyé une lettre et rien
+corpus_email_v1_71;test;0;pas une phrase (« madame 20. »);madame | 20;madame 20.
+corpus_email_v1_72;test;1;;dix heures;10 heures
+corpus_email_v1_73;test;1;;bonjour | !;bonjour Hannes !
+corpus_email_v1_74;test;1;;tout | égal | bien | pour | tu | ?;tout va bien pour toi ?
+corpus_email_v1_75;test;0;liste télégraphique, pas une phrase;Samedi | je | se lever tôt | toilettes | baignoire | se brosser les dents | sandwich | jus d'orange | écraser | du | sucre | sucre | lait;samedi moi se lever toilette bain se brosser les dents sandwich jus d'orange morceau de sucre sucre lait
+corpus_email_v1_76;test;1;;drôle | quand | revenir | tu;amusant quand reviens-tu
+corpus_email_v1_77;test;1;;égal | tu | amoureux | du;es-tu amoureux de Trisha
+corpus_email_v1_78;test;1;;succès | succès | je | il y a | bien | manger | + | comment | égal | la | fête | du | communion;très bien très bien j'ai bien mangé et comment était la fête de communion
+corpus_email_v1_79;test;0;suite de mots, pas une phrase;du | qui | égal | tu | amoureux | timide | chéri | amoureux | le mien | ami | égal;Joris de qui es-tu amoureux bisous Julie timide amour amoureux mon ami est Joris
+corpus_email_v1_80;test;1;;avoir une idée | la | tu | que | nous | aller | préparer | la | après-midi | ?;savez-vous ce que nous allons faire cet après-midi ?
+corpus_email_v1_81;test;0;contenu absent des pictos (« musulman » pour « homme »);tu | égal | non | homme;tu n'es pas musulman
+corpus_email_v1_82;test;1;;pourquoi | rire | tu;pourquoi ris-tu
+corpus_email_v1_83;test;1;;tu | obliger | vérité;tu ne dois pas mentir
+corpus_email_v1_84;test;1;;je | égal | non | je | égal;je ne suis pas Trisha je suis Daphne
+corpus_email_v1_85;test;1;;que | raconter | tu;que dis-tu Remco
+corpus_email_v1_86;pool;0;agrammaticale (« on enverra à nous »);oui | envoyer | à | nous;oui on enverra à nous
+corpus_email_v1_87;test;1;;bonjour | maître | je | aimer | que | elle | revenir | rapide | au revoir | du;bonjour institutrice Anja je veux qu'elle revienne vite salutations de Salynka
+corpus_email_v1_88;test;1;;au revoir | sympathique | merci | tu | penser | à | le mien | anniversaire | ! | !;salut cher Bedirhan, merci tu penses à mon anniversaire ! !
+corpus_email_v1_89;test;1;;comment | égal | tu | ?;comment vas-tu ?
+corpus_email_v1_90;test;1;;je | il y a | voir | ton | classe | au | Mars;j'ai vu ta classe en mars.
+corpus_email_v1_91;test;1;;mais | tu | égal | au | voyager | avec | la | maître | + | les | enfants;mais tu étais en voyage avec l'institutrice et les enfants.
+corpus_email_v1_92;test;1;;triste | !;dommage !
+corpus_email_v1_93;test;1;;je | tu | ici | sur | la | pont | !;tu me manques ici sur le pont !
+corpus_email_v1_94;test;1;;mais | venir | tu | encore une fois | voir | notre | fête | école;mais viens-tu encore voir notre fête scolaire.
+corpus_email_v1_95;test;1;;je | voir | tu | encore une fois;je te vois encore.
+corpus_email_v1_96;test;0;contenu absent des pictos (« câlin »);un | grand | maître;Un gros câlin, institutrice Corina
+corpus_email_v1_98;test;1;;au revoir | je | revenir | lundi | à | la | école | + | égal | au | cuisiner | demain;salut Marthe je reviens lundi à l'école et serai en cuisine demain
+corpus_email_v1_100;test;1;;la | égal | non | un | bien | nouveau | les | chat;ce n'est pas une bonne nouvelle les chats.
+corpus_email_v1_101;test;1;;triste | !;triste !
+corpus_email_v1_102;test;1;;bien | voyage | à | la | mer | + | apporter | la | soleil | je | aimer | Dimanche | !;bon voyage à la mer et apporte le soleil, je veux dimanche !
+corpus_email_v1_104;test;1;;au revoir | comment | égal | tu | tu | il y a | beaucoup | faire mal | je | aimer | tu | un | bien | santé;salut Geva comment vas-tu tu as beaucoup mal je te souhaite une bonne santé
+corpus_email_v1_105;test;1;;au revoir | merci | que | tu | égal | le mien | ami | sur | !;salut Kim, merci que tu sois mon ami sur Wai-Not !
+corpus_email_v1_106;test;1;;je | penser | tu | succès | merci | que | tu | égal | le mien | ami | !;je te trouve très bien merci que tu sois mon ami !
+corpus_email_v1_107;test;1;;âge | ?;quel âge as-tu ?
+corpus_email_v1_108;pool;1;;je | il y a | 13 | + | le mien | anniversaire | la | 15 | Mai;j'ai 13 ans et mon anniversaire le 15 mai.
+corpus_email_v1_109;test;0;contenu non dérivable des pictos (seulement « ? »);?;où habites-tu ?
+corpus_email_v1_110;test;1;;je | vivre | à;j'habite à Berlaar.
+corpus_email_v1_111;test;1;;je suis désolé | pour | la | long | attente | !;désolé pour la longue attente !
+corpus_email_v1_112;test;1;;au revoir;salut.
+corpus_email_v1_113;test;1;;au revoir;salutations, Peter.
+corpus_email_v1_116;test;1;;au revoir | je | correct | non | venir | nager | aujourd'hui | au revoir | du;salut Julie je ne peux pas venir nager aujourd'hui salutations de Evelien
+corpus_email_v1_119;test;0;contenu absent des pictos (« nouvelle adresse email »);comment | obliger | je | noter | ?;comment dois-je ajouter une nouvelle adresse email ?
+corpus_email_v1_120;test;1;;je | il y a | effacer | la | précédent | email | au revoir;j'ai malheureusement supprimé le précédent email salutations, Michael
+corpus_email_v1_121;test;1;;le mien | chat | égal | mort | du | un | mauvais | voiture;mon chat est mort à cause d'une stupide voiture
+corpus_email_v1_124;test;1;;je | penser | non | que | égal | bien | tu | demander | que | tu | aimer | égal | le mien | ami;je ne pense pas que c'est bien si tu demandes que tu veux devenir mon ami
+corpus_email_v1_125;test;1;;au revoir | du | qui | avoir une idée | tu | celui-là | ?;salut Sven, de qui sais-tu cela ?
+corpus_email_v1_126;test;1;;je | savoir | que | la | maman | égal | augmenter | malade;je sais que la maman est très malade.
+corpus_email_v1_127;test;1;;elle | égal | à | la | hôpital;elle est à l'hôpital, Marthe
+corpus_email_v1_128;test;1;;bonjour | devoirs | oublier | non;bonjour Jason, devoirs pas oubliés.
+corpus_email_v1_129;test;1;;au revoir | maître;salutations institutrice An
+corpus_email_v1_130;test;1;;au revoir | tes | parents | égal | encore une fois | venir | ?;salut Annick, est-ce que tes parents sont déjà venus ?
+corpus_email_v1_131;test;1;;bien que | ils | venir | encore une fois | au | visite scolaire | avant | que | ils | aller | à | la | mer;bien qu'ils viennent encore en visite avant qu'ils partent à la mer.
+corpus_email_v1_132;pool;1;;au revoir;salutations
+corpus_email_v1_135;test;1;;après | les | vacances | du | été | je | donner | non | moi non plus! | le mien | week-end | à | tu;après les vacances d'été je ne donne pas non plus mon weekend à toi.
+corpus_email_v1_136;test;1;;au revoir | à | la | école | !;à bientôt à l'école !
+corpus_email_v1_137;test;1;;au revoir;salutations, Peter.
+corpus_email_v1_138;test;1;;bonjour | non | mal | au revoir;bonjour Soefrijan pas mal salutations Salynka
+corpus_email_v1_140;test;0;contenu absent des pictos (« pokemon »);bonjour | maître | je | égal | triste | parce que | 5 | à | je | il y a | perdre;bonjour institutrice Martine je suis triste parce que cinq pokemon à moi ont disparu
