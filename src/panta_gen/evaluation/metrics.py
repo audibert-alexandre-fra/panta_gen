@@ -18,6 +18,10 @@ from unidecode import unidecode
 import os
 os.environ["HF_HUB_OFFLINE"] = "1"
 BERTSCORE_REFERENCE = 0.2675
+# Full local copy of camembert-base (with tokenizer.json): with transformers 5.0, a HF cache holding only
+# sentencepiece.bpe.model fails to build the CamemBERT tokenizer ("'str' object cannot be converted to 'PyTuple'")
+_LOCAL_CAMEMBERT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pre_trained_weights", "camembert-base")
+BERTSCORE_MODEL = _LOCAL_CAMEMBERT if os.path.isdir(_LOCAL_CAMEMBERT) else "camembert-base"
 nltk.download('punkt')
 nltk.download('wordnet')
 nltk.download('omw-1.4')
@@ -184,7 +188,7 @@ def evaluate_text_generation(
     _, _, f1 = bert_score(
         generated,
         refs,
-        model_type="camembert-base",
+        model_type=BERTSCORE_MODEL,
         num_layers=9,
     )
     average_bert_score = ((f1 - BERTSCORE_REFERENCE)/(1 - BERTSCORE_REFERENCE)).mean().item()

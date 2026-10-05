@@ -5,7 +5,8 @@ The base model can only produce text (no speech, no pictograms), so the two comb
 in an AAC (Communication Alternative et Améliorée) context:
     - text2textpictospeech: text question -> short and simple text answer
     - picto2textpictospeech: the input pictograms are given as their french ARASAAC lemmas, and the model answers
-      with a sequence of lemmas (one lemma per pictogram), as an AAC user would
+      twice: with a short and simple text answer (text output of the task), and with a sequence of lemmas (one lemma
+      per pictogram, picto output of the task), as an AAC user would
 
 Usage (from src/panta_gen/evaluation/):
     python eval_instruct_baseline_ministral.py --max_examples 5 --device cpu
@@ -34,7 +35,8 @@ from panta_gen.training.utils import get_available_device
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 CURRENT_PATH = Path(__file__).resolve().parent
-TOKENIZER_PATH = CURRENT_PATH.parent / "pre_trained_weights" / TEXT_MODEL_NAME
+# Downloaded with pre_trained_weights/download_ministral.py (compute nodes have no internet)
+MODEL_PATH = CURRENT_PATH.parent / "pre_trained_weights" / TEXT_MODEL_NAME
 # ARASAAC french lexicon: several entries per pictogram (synonyms, plurals...), the first one is the lemma
 LEXICON_JSON = CURRENT_PATH.parent.parent.parent / "process_data_training" / "arasaac-lexicon-multi.json"
 BASELINE_NAME = "baseline_ministral_3_8b_instruct"
@@ -51,6 +53,14 @@ SYSTEM_PROMPT_AAC = (
 PROMPT_TEXT_QUESTION_AAC = (
     "Réponds à la question suivante en une seule phrase courte (15 mots maximum), avec des mots simples "
     "et courants, sans mise en forme markdown, sans liste et sans retour à la ligne. "
+    "Question : "
+)
+
+PROMPT_PICTO_QUESTION_TEXT_AAC = (
+    "La question suivante a été écrite en pictogrammes. Chaque pictogramme est représenté par son lemme en français, "
+    f"les lemmes sont séparés par \"{LEMMA_SEPARATOR.strip()}\". Le pictogramme \"question\" indique que c'est une question.\n"
+    "Réponds à cette question en une seule phrase courte (15 mots maximum), en français correct, avec des mots simples "
+    "et courants, sans mise en forme markdown, sans liste et sans retour à la ligne.\n"
     "Question : "
 )
 
@@ -83,9 +93,10 @@ def to_lemmas(pictos_path: list[str], lemmas: dict[str, str]) -> list[str]:
 
 def load_baseline(device: torch.device) -> tuple[Mistral3ForConditionalGeneration, MistralCommonBackend]:
     """ Load the FP8 checkpoint dequantized in bfloat16 (same as PantaTextGenerator.init_from_pretrained) """
-    tokenizer = MistralCommonBackend.from_pretrained(str(TOKENIZER_PATH), local_files_only=True)
+    tokenizer = MistralCommonBackend.from_pretrained(str(MODEL_PATH), local_files_only=True)
     model = Mistral3ForConditionalGeneration.from_pretrained(
-        TEXT_MODEL_NAME,
+        str(MODEL_PATH),
+        local_files_only=True,
         quantization_config=FineGrainedFP8Config(dequantize=True),
         dtype=torch.bfloat16,
         device_map=device,
@@ -136,7 +147,7 @@ def load_panta_results(checkpoint_name: str | None) -> list[dict] | None:
 def main(max_examples: int | None = None, device: torch.device | None = None, panta_checkpoint: str | None = None) -> Path:
     """ Run the baseline on both rephrased combo tasks and return the path of results.jsonl """
     device = device if device is not None else get_available_device()
-    logging.info(f"Loading {TEXT_MODEL_NAME} on {device}")
+    logging.info(f"Loading {MODEL_PATH} on {device}")
     model, tokenizer = load_baseline(device)
     lemmas = load_lemmas()
     panta_results = load_panta_results(panta_checkpoint)
@@ -151,6 +162,7 @@ def main(max_examples: int | None = None, device: torch.device | None = None, pa
     for index, sample in enumerate(tqdm(dataset)):
         question_lemmas = to_lemmas(sample["pictos_path_input"], lemmas)
         answer_text = generate(model, tokenizer, PROMPT_TEXT_QUESTION_AAC + sample["text_input"], device)
+        answer_picto_text = generate(model, tokenizer, PROMPT_PICTO_QUESTION_TEXT_AAC + LEMMA_SEPARATOR.join(question_lemmas), device)
         answer_picto = generate(model, tokenizer, PROMPT_PICTO_QUESTION_AAC + LEMMA_SEPARATOR.join(question_lemmas), device)
         result = {
             "ground_question_text": sample["text_input"],
@@ -160,6 +172,7 @@ def main(max_examples: int | None = None, device: torch.device | None = None, pa
             "ground_true_answere_picto": sample["pictos_path_output"],
             "ground_true_answere_lemmas": to_lemmas(sample["pictos_path_output"], lemmas),
             "baseline_text_answere_text": answer_text,
+            "baseline_picto_answere_text": answer_picto_text,
             "baseline_picto_answere_lemmas": [lemma.strip() for lemma in answer_picto.split(LEMMA_SEPARATOR.strip()) if lemma.strip()],
             "baseline_picto_answere_raw": answer_picto,
         }
