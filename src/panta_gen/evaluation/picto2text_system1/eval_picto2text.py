@@ -1,33 +1,40 @@
-""" Picto -> text few-shot evaluation on corpus_medical_v2.json: Ministral-3-8B-Instruct (prompting) vs Panta checkpoints,
-0 to 10 shots, averaged over several seeds.
+""" Picto -> text few-shot evaluation: Ministral-3-8B-Instruct (prompting) vs Panta checkpoints, 0 to 10 shots,
+averaged over several seeds, on one of the CORPORA (--corpus):
+  - medical : picto2text_system1/corpus_medical_v2.json (250 sentences, caregiver -> patient)
+  - email   : picto2text_system2/corpus_email_v1.json (140 personal emails, translated WAI-NOT style)
 
-Data: corpus_medical_v2.json (250 sentences, reference = "src", input = "pictos" ARASAAC ids). A fixed split
-(SPLIT_SEED) puts N_POOL sentences aside as the few-shot pool, the rest is the test set (the same for every seed and
-model). For a seed s, the pool is shuffled with random.Random(s) and k-shot = the first k examples of that order, so the
-seeds change which examples are chosen and in which order; the orders are the same for every model.
+Data: reference = "src", input = "pictos" ARASAAC ids. Entries without pictos or with more than max_pictos pictos (out
+of the use case and of the training distribution) are dropped. A fixed split (SPLIT_SEED) puts N_POOL sentences aside
+as the few-shot pool, the rest is the test set (the same for every seed and model). For a seed s, the pool is
+shuffled with random.Random(s) and k-shot = the first k examples of that order, so the seeds change which examples
+are chosen and in which order; the orders are the same for every model.
 
 Models:
   - mistral : Ministral-3-8B-Instruct-2512 without training, pictos given as their french ARASAAC lemmas joined by " | ",
               [plain] system prompt, few-shot = previous user / assistant turns.
   - Panta checkpoints : pictos given as images, [plain] prompt repeated in each user turn, after the pictos when k >= 1
-              and before them in 0-shot. The training prompt PROMPT_INSTRUCT_PICTO2TEXT in 0-shot is also reported.
+              and before them in 0-shot. [train] = the training prompt PROMPT_INSTRUCT_PICTO2TEXT before the pictos in
+              every turn (exactly the training format), and [before] = [plain] prompt kept before the pictos in every
+              turn for k >= 1. --prompts restricts the computed configs.
 Beam search 4 and 80 new tokens max for everyone, same post-processing (clean_answer).
 
-Outputs (in OUTPUT_FOLDER):
+Outputs (in the folder of the corpus):
   - <model>/seed<s>/<config>.json : config, scores and outputs sentence by sentence (already existing files are skipped,
     so a job can be relaunched after a timeout)
   - rapport.txt : one table per seed, then the mean and std over seeds
 
 Usage (from the repo root):
-    python src/panta_gen/evaluation/picto2text_system1/eval_picto2text.py                # 3 models, 5 seeds
+    python src/panta_gen/evaluation/picto2text_system1/eval_picto2text.py                # all models, 5 seeds
     python src/panta_gen/evaluation/picto2text_system1/eval_picto2text.py --models mistral
     python src/panta_gen/evaluation/picto2text_system1/eval_picto2text.py --report_only
+    python src/panta_gen/evaluation/picto2text_system1/eval_picto2text.py --corpus email   # -> picto2text_system2/
     python src/panta_gen/evaluation/picto2text_system1/eval_picto2text.py --download_only  # Ministral in pre_trained_weights
 """
 import argparse
 import gc
 import json
 import logging
+import os
 import random
 import re
 import statistics
@@ -36,20 +43,37 @@ from pathlib import Path
 import torch
 
 CURRENT_PATH = Path(__file__).resolve().parent
-CORPUS_JSON = CURRENT_PATH / "corpus_medical_v2.json"
-OUTPUT_FOLDER = CURRENT_PATH / "results"
-REPORT_TXT = CURRENT_PATH / "rapport.txt"
+CORPORA = {
+    "medical": {"json": CURRENT_PATH / "corpus_medical_v2.json", "max_pictos": None},  # at most 11 pictos
+    # 24 / 137 sentences have more than 15 pictos (up to 80) vs 2.8 % of the picto2text training sequences
+    "email": {"json": CURRENT_PATH.parent / "picto2text_system2" / "corpus_email_v1.json", "max_pictos": 15},
+}
+# Set by set_corpus() (medical by default): corpus json, results and report in the folder of the corpus
+CORPUS_JSON = OUTPUT_FOLDER = REPORT_TXT = None
+MAX_PICTOS = None
+CORPUS_NAME = None
 
 MISTRAL = "mistral"
 MISTRAL_REPO = "mistralai/Ministral-3-8B-Instruct-2512"
 # Local copy of the HF repo (compute nodes of Jean Zay have no internet): filled by --download_only on a login node
 MISTRAL_PATH = CURRENT_PATH.parent.parent / "pre_trained_weights" / MISTRAL_REPO
 MISTRAL_IGNORE = ["consolidated.safetensors", "params.json"]  # mistral-format duplicate of the HF weights
-PANTA_CHECKPOINTS = ["instruct_full_model_fsdp_lr1e6_lrdec1e5", "picto_to_text_ft_instruct_7e6"]
+PANTA_CHECKPOINTS = ["instruct_full_model_fsdp_lr1e6_lrdec1e5", "picto_to_text_ft_instruct_7e6",
+                     # same training as lr1e6_lrdec1e5 with the varied multi-turn picto2text data
+                     # (jean_zay_instruct/build_picto2text_multiturn.py)
+                     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn",
+                     # same data with the explicit transcription prompt (build_picto2text_multiturn_transcrire.py)
+                     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire"]
+# [train] prompt = the picto2text prompt the checkpoint was trained with (default: PROMPT_INSTRUCT_PICTO2TEXT)
+TRAIN_PROMPT_NAME = {
+    "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire": "PROMPT_INSTRUCT_PICTO2TEXT_TRANSCRIBE",
+}
 MODEL_LABELS = {
     MISTRAL: "Mistral (lemmes)",
     "instruct_full_model_fsdp_lr1e6_lrdec1e5": "Panta lr1e6_lrdec1e5",
     "picto_to_text_ft_instruct_7e6": "Panta picto_to_text_ft_7e6",
+    "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn": "Panta lr1e6 p2t_multiturn",
+    "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire": "Panta p2t_multi transcrire",
 }
 SPLIT_SEED = 42
 N_POOL = 10
@@ -76,6 +100,70 @@ PROMPT_PLAIN_IMAGES = (
     + "Si le dernier pictogramme est un point d'interrogation, c'est une question.\nRéponds uniquement avec la phrase."
 )
 
+# Analysis appended at the end of rapport.txt
+REPORT_NOTES = {}
+# checks done on the 2026-10-01 results
+REPORT_NOTES["medical"] = """\
+ANALYSE
+  Vérifications :
+  - Pas de fuite : aucune des 248 séquences de pictos du corpus n'apparaît dans les données d'entraînement picto2text
+    de Panta (jean_zay_ptt/data/*.parquet : arasaac-lexicon, cosmo, gutenberg, propicto-commonvoice, viki, wikihow,
+    ~1,8 M séquences).
+  - Pas de lemme manquant pour Mistral : les 1216 pictos du corpus ont tous un lemme dans arasaac-lexicon-multi.json.
+
+  Équité de la comparaison : globalement équitable.
+  - Même corps de prompt, mêmes exemples few-shot dans le même ordre, même décodage, même post-traitement.
+  - Le format est le plus naturel pour chaque modèle (prompt system + tours lemmes pour Mistral, prompt dans le tour
+    user comme à l'entraînement pour Panta).
+  - L'écart Panta > Mistral vient surtout de l'ambiguïté des lemmes : Mistral lit "égal", "manger" (pour prendre un
+    médicament), "combien y en a-t-il ?"... et produit par ex. "mangez-vous trois fois plus de médicaments", alors
+    que Panta, entraîné sur les images ARASAAC, interprète mieux le sens des pictos.
+
+  Réserves :
+  - Position du prompt Panta : AVANT les pictos à l'entraînement et en 0-shot, APRÈS en few-shot. Ce décalage
+    défavoriserait plutôt Panta (n'explique pas son avance) ; testé par les lignes [before] (prompt avant les pictos
+    en few-shot) à comparer aux lignes [plain].
+  - Registre : aucun prompt n'indique qu'un soignant parle au patient. En 0-shot, le picto "tu" donne du tutoiement
+    ("as-tu de la fièvre ?") alors que les références vouvoient ("avez-vous de la fièvre ?"). Une bonne partie du gain
+    0 -> few-shot vient de l'apprentissage du style (vouvoiement), pas seulement de la lecture des pictos.
+  - Casse et ponctuation : sans effet sur les scores, les métriques sont calculées après metrics.normalize
+    (minuscules, ponctuation supprimée, tirets remplacés par des espaces).
+  - Domaine : corpus 100 % médical, phrases courtes et répétitives, pool few-shot tiré du même corpus (exemples
+    in-domain). Les scores ne sont pas comparables à l'ancienne évaluation picto2text_system1_archive
+    (ranking_with_scores.json, origines variées, Panta en 0-shot seulement).
+  - Écart entre les deux checkpoints Panta (~0,01-0,02) du même ordre que l'écart-type entre seeds : non significatif.
+"""
+
+# checks done on the corpus before the evaluation (2026-10-02)
+REPORT_NOTES["email"] = """\
+NOTES SUR LE CORPUS
+  - Registre opposé au corpus médical : ~50 % des références tutoient, 1 % vouvoient, 16 % de questions ; messages
+    personnels (salutations, école, famille), probablement des emails WAI-NOT traduits du néerlandais (français parfois
+    peu naturel : "je peux Wai-Not", "dois-je jeter une assiette de spaghetti sur le sol").
+  - Nettoyage : 3 entrées sans pictos retirées ("S7", "Mar", "s10") et les 24 phrases de plus de 15 pictos (jusqu'à
+    80 pictos / 86 mots, souvent plusieurs phrases collées) : hors du cas d'usage (messages courts) et de la
+    distribution d'entraînement (moyenne 7,7 pictos, 99 % <= 18, 2,8 % > 15). Reste 113 phrases (19 mots max).
+    Un premier lancement avec des exemples few-shot jusqu'à 30 pictos faisait recopier mot pour mot à Panta un
+    exemple de 26 pictos dans ses sorties.
+  - Pas de fuite : 3 séquences sur 137 (avant filtrage) apparaissent dans les données d'entraînement picto2text de Panta, ce sont des
+    pictos isolés du lexique ARASAAC ("où habites-tu ?", "10 heures", "salutations, Peter."), pas des phrases.
+  - Pas de lemme manquant pour Mistral : les 1376 pictos du corpus ont tous un lemme dans arasaac-lexicon-multi.json.
+  - Noms propres : ~59 phrases sur 140 contiennent un prénom (Annick, Julie, Tim De Bock...) sans picto : impossible à
+    générer, pénalise tous les modèles de la même façon (40 phrases sur 113 après filtrage). 17 phrases ont 2 pictos ou moins ("salutations Sven").
+  - Corpus petit (103 phrases de test) : écart-type entre seeds attendu plus grand que sur le corpus médical.
+"""
+
+
+def set_corpus(name: str) -> None:
+    global CORPUS_NAME, CORPUS_JSON, OUTPUT_FOLDER, REPORT_TXT, MAX_PICTOS
+    corpus = CORPORA[name]
+    CORPUS_NAME, CORPUS_JSON = name, corpus["json"]
+    OUTPUT_FOLDER, REPORT_TXT = CORPUS_JSON.parent / "results", CORPUS_JSON.parent / "rapport.txt"
+    MAX_PICTOS = corpus["max_pictos"]
+
+
+set_corpus("medical")
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 
@@ -88,6 +176,8 @@ def load_data() -> tuple[list[dict], list[dict]]:
     lemmas = load_lemmas()
     samples = []
     for entry in json.load(open(CORPUS_JSON)):
+        if not entry["pictos"] or (MAX_PICTOS and len(entry["pictos"]) > MAX_PICTOS):
+            continue
         pictos = to_picto_path(entry["pictos"])
         samples.append({"id": entry["id"], "sentence": entry["src"], "pictos_path_input": pictos,
                         "lemmas": to_lemmas(pictos, lemmas)})
@@ -118,10 +208,23 @@ def clean_answer(answer: str) -> str:
     return answer.strip().strip('"«» ').strip()
 
 
-def configs_of(model_name: str, shots_list: list[int]) -> dict[str, dict]:
-    configs = {} if model_name == MISTRAL else {"train_0shot": {"prompt": "train", "k": 0, "prompt_after": False}}
+def configs_of(model_name: str, shots_list: list[int], prompts: list[str] | None = None) -> dict[str, dict]:
+    """ All the configs of a model, or only those of the given prompts (train / plain / before) """
+    configs = {}
+    if model_name != MISTRAL:
+        # Training prompt PROMPT_INSTRUCT_PICTO2TEXT BEFORE the pictos in every turn: exactly the training format
+        # (multi-turn for the p2t_multiturn checkpoint)
+        for k in shots_list:
+            configs[f"train_{k}shot"] = {"prompt": "train", "k": k, "prompt_after": False}
     for k in shots_list:
         configs[f"plain_{k}shot"] = {"prompt": "plain", "k": k, "prompt_after": k > 0}
+    if model_name != MISTRAL:
+        # Same [plain] prompt but kept BEFORE the pictos in every turn, as in training (new result files only)
+        for k in shots_list:
+            if k >= 1:
+                configs[f"before_{k}shot"] = {"prompt": "plain", "k": k, "prompt_after": False}
+    if prompts:
+        configs = {name: config for name, config in configs.items() if name.split("_")[0] in prompts}
     return configs
 
 
@@ -137,11 +240,14 @@ def score_and_save(path: Path, model_name: str, config: dict, data: list[dict], 
     scores = evaluate_text_generation(refs, hyps)
     logging.info(f"{model_name} {path.parent.name} {path.stem} {({k: round(v, 4) for k, v in scores.items()})}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as f:
+    # Atomic write (temporary file + rename): parallel jobs on the same model never read a half-written file
+    tmp_path = path.with_name(f"{path.name}.tmp{os.getpid()}")
+    with open(tmp_path, "w") as f:
         json.dump({"model": model_name, "config": config, "scores": scores, "outputs": [
             {"id": s["id"], "lemmas": lemmas_str(s), "ref": r, "hyp": h, "raw": raw}
             for s, r, h, raw in zip(data, refs, hyps, raws)
         ]}, f, ensure_ascii=False, indent=1)
+    os.replace(tmp_path, path)
 
 
 # -------------------------------------------------------------------------------------------------------------- mistral
@@ -204,12 +310,14 @@ def panta_messages(sample: dict, shots: list[dict], prompt: str, prompt_after: b
 
 
 def load_panta(checkpoint: str, device: str, processor):
-    from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_PICTO2TEXT
+    from panta_gen.data_processing import prompt_instruct
     from panta_gen.evaluation.eval_text_to_text_picto_speech_interactive import load_model_instruct
 
     model = load_model_instruct(checkpoint_name=checkpoint, device=device).to(device).eval()
     dtype = next(model.parameters()).dtype
-    prompts = {"train": PROMPT_INSTRUCT_PICTO2TEXT, "plain": PROMPT_PLAIN_IMAGES}
+    train_prompt = getattr(prompt_instruct, TRAIN_PROMPT_NAME.get(checkpoint, "PROMPT_INSTRUCT_PICTO2TEXT"))
+    logging.info(f"{checkpoint}: [train] prompt {train_prompt!r}")
+    prompts = {"train": train_prompt, "plain": PROMPT_PLAIN_IMAGES}
 
     @torch.no_grad()
     def generate(sample: dict, shots: list[dict], config: dict) -> str:
@@ -237,9 +345,25 @@ def build_panta_processor(device: str):
 
 
 # ------------------------------------------------------------------------------------------------------------ inference
-def run_model(model_name: str, seeds: list[int], shots_list: list[int], device: str, processor=None) -> None:
+def run_model(model_name: str, seeds: list[int], shots_list: list[int], device: str, processor=None,
+              prompts: list[str] | None = None) -> None:
     pool, test = load_data()
-    configs = configs_of(model_name, shots_list)
+    configs = configs_of(model_name, shots_list, prompts)
+    if prompts is None:
+        # Default = the configs computed before the few-shot [train] ones were added: they are only computed with
+        # --prompts train, so that relaunching the existing slurm scripts does not compute them
+        configs = {name: config for name, config in configs.items() if name.startswith(("train_0shot", "plain_", "before_"))}
+    test_ids = [s["id"] for s in test]
+    for path in OUTPUT_FOLDER.glob(f"{model_name}/seed*/*.json"):
+        try:
+            outputs = json.load(open(path))["outputs"]
+        except json.JSONDecodeError:
+            # Truncated file of a job cancelled while writing (before the atomic writes): computed again below
+            logging.warning(f"{path} is unreadable (truncated): deleted, it will be computed again")
+            path.unlink(missing_ok=True)
+            continue
+        if [o["id"] for o in outputs] != test_ids:
+            raise RuntimeError(f"{path} was computed on another test split: delete {OUTPUT_FOLDER / model_name}")
     todo = [(seed, name) for seed in seeds for name in configs if not result_path(model_name, seed, name).exists()]
     if not todo:
         logging.info(f"{model_name}: all results already exist")
@@ -290,22 +414,55 @@ def config_label(name: str) -> str:
 
 def write_report(models: list[str], seeds: list[int], shots_list: list[int]) -> str:
     pool, test = load_data()
-    names = list(configs_of(PANTA_CHECKPOINTS[0], shots_list))  # train_0shot + plain_<k>shot
+    names = list(configs_of(PANTA_CHECKPOINTS[0], shots_list))  # train_<k>shot + plain_<k>shot + before_<k>shot
     shots_mean = [k for k in shots_list if k >= 1]
-    mean_label = f"moyenne {min(shots_mean)}-{max(shots_mean)}" if shots_mean else None
+    mean_labels = {"train": f"moy. train {min(shots_mean)}-{max(shots_mean)}",
+                   "plain": f"moyenne {min(shots_mean)}-{max(shots_mean)}",
+                   "before": f"moy. bef. {min(shots_mean)}-{max(shots_mean)}"} if shots_mean else {}
 
     def add_mean_over_shots(rows: dict) -> dict:
-        if mean_label:
-            rows[mean_label] = {m: mean_vectors([rows[config_label(f"plain_{k}shot")].get(m) for k in shots_mean])
-                                for m in models}
+        for prompt, label in mean_labels.items():
+            rows[label] = {m: mean_vectors([rows[config_label(f"{prompt}_{k}shot")].get(m) for k in shots_mean])
+                           for m in models}
         return rows
 
+    from panta_gen.data_processing import prompt_instruct
+    from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_PICTO2TEXT
+
+    def indent(text: str) -> list[str]:
+        return ["    " + line for line in text.split("\n")]
+
+    example = get_shots(pool, seeds[0], 2)  # 2-shot example of the report = the first seed
     per_seed = {seed: {name: {m: load_scores(m, seed, name) for m in models} for name in names} for seed in seeds}
     out = [
-        "Picto -> texte, corpus_medical_v2 : Ministral-3-8B-Instruct (lemmes, prompting) vs Panta (images)",
+        f"Picto -> texte, {CORPUS_JSON.stem} : Ministral-3-8B-Instruct (lemmes, prompting) vs Panta (images)",
         f"Test : {len(test)} phrases (référence = src). Pool few-shot : {N_POOL} phrases (split graine {SPLIT_SEED}).",
         "Pour chaque seed, le pool est mélangé avec random.Random(seed) et k-shot = les k premiers exemples.",
-        "Métriques : BERTScore, BLEU (corpus), METEOR, WER (corpus). Beam search 4.",
+        "Métriques : BERTScore, BLEU (corpus), METEOR, WER (corpus), après normalisation (minuscules, sans ponctuation). "
+        f"Beam search {NUM_BEAMS}, {MAX_NEW_TOKENS} tokens max, même post-traitement (clean_answer) pour tous les modèles.",
+        "",
+        "PROMPTS",
+        f"  Mistral ({MISTRAL_REPO}, sans entraînement, FP8 déquantifié en bf16) : config [plain] uniquement.",
+        "  Pictos donnés par leur lemme français ARASAAC (premier lemme de arasaac-lexicon-multi.json, tous les pictos",
+        "  du corpus en ont un). Prompt donné une seule fois en system, les tours user ne contiennent que les lemmes :",
+        *indent(PROMPT_PLAIN_LEMMAS),
+        "  Exemple (2-shot) :",
+        "    [system]    <prompt>",
+        *[f"    [user]      {lemmas_str(s):<28} [assistant] {s['sentence']}" for s in example],
+        "    [user]      <lemmes de la phrase test>   [assistant] -> génération",
+        "",
+        "  Panta : pictos donnés en images (4 tokens [IMG] par picto), pas de prompt system, le prompt est répété dans",
+        "  chaque tour user. 0-shot : prompt AVANT les pictos (comme à l'entraînement) ; k >= 1 : prompt APRÈS les pictos.",
+        "  [train] = prompt d'entraînement (PROMPT_INSTRUCT_PICTO2TEXT), AVANT les pictos dans chaque tour (format exact de l'entraînement) :",
+        *indent(PROMPT_INSTRUCT_PICTO2TEXT),
+        *[f"    sauf {MODEL_LABELS.get(m, m)} ({name}) : {getattr(prompt_instruct, name)}"
+          for m, name in TRAIN_PROMPT_NAME.items() if m in models],
+        "  [plain] = même corps que le prompt Mistral, adapté aux images :",
+        *indent(PROMPT_PLAIN_IMAGES),
+        "  [before] = même prompt [plain], mais AVANT les pictos dans chaque tour (comme à l'entraînement), k >= 1.",
+        "  Exemple [plain] (2-shot) :",
+        *[f"    [user]      <pictos ex. {i}> <prompt>      [assistant] {s['sentence']}" for i, s in enumerate(example, 1)],
+        "    [user]      <pictos test>  <prompt>      [assistant] -> génération",
         "",
         "Exemples du pool few-shot :",
     ]
@@ -321,24 +478,32 @@ def write_report(models: list[str], seeds: list[int], shots_list: list[int]) -> 
         std_rows[config_label(n)] = {m: mean_vectors([per_seed[s][n][m] for s in seeds], statistics.pstdev)
                                      for m in models}
     out += [f"MOYENNE sur les {len(seeds)} seeds {seeds}", format_table(add_mean_over_shots(mean_rows), models), "",
-            f"ÉCART-TYPE (population) sur les {len(seeds)} seeds", format_table(std_rows, models), ""]
+            f"ÉCART-TYPE (population) sur les {len(seeds)} seeds", format_table(std_rows, models), "", REPORT_NOTES[CORPUS_NAME]]
     report = "\n".join(out)
-    REPORT_TXT.write_text(report)
+    tmp_report = REPORT_TXT.with_name(f"{REPORT_TXT.name}.tmp{os.getpid()}")
+    tmp_report.write_text(report)
+    os.replace(tmp_report, REPORT_TXT)
     logging.info(f"Report written to {REPORT_TXT}")
     return report
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--corpus", choices=list(CORPORA), default="medical",
+                        help="results and rapport.txt are written in the folder of the corpus json")
     parser.add_argument("--models", nargs="+", default=[MISTRAL] + PANTA_CHECKPOINTS,
                         help="'mistral' and/or Panta checkpoint names (training/checkpoints/<name>.safetensors)")
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     parser.add_argument("--shots", nargs="+", type=int, default=list(range(MAX_SHOTS + 1)))
+    parser.add_argument("--prompts", nargs="+", choices=["train", "plain", "before"], default=None,
+                        help="only compute the configs of these prompts (default: train 0-shot, plain, before, as "
+                             "before; the few-shot train configs need --prompts train); the report shows all of them")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--report_only", action="store_true", help="only (re)write rapport.txt from existing results")
     parser.add_argument("--download_only", action="store_true",
                         help=f"only download {MISTRAL_REPO} in {MISTRAL_PATH} (Jean Zay: on a login node)")
     args = parser.parse_args()
+    set_corpus(args.corpus)
     if args.download_only:
         download_mistral()
         return
@@ -350,8 +515,8 @@ def main() -> None:
         for model_name in args.models:
             if model_name != MISTRAL and processor is None:
                 processor = build_panta_processor(args.device)
-            run_model(model_name, args.seeds, args.shots, args.device, processor)
-    # The report always includes the 3 models (results of other jobs, "-" when missing)
+            run_model(model_name, args.seeds, args.shots, args.device, processor, args.prompts)
+    # The report always includes all the models (results of other jobs, "-" when missing)
     models = list(dict.fromkeys([MISTRAL] + PANTA_CHECKPOINTS + args.models))
     print(write_report(models, args.seeds, args.shots))
 
