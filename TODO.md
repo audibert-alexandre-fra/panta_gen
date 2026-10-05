@@ -1,0 +1,2 @@
+- [] Remettre le bon pre-trained weights au bon endroit
+- [] Dans la boucle d'entrainement, importer panta_v1 en local

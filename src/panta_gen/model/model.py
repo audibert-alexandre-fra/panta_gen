@@ -41,7 +41,8 @@ def build_config_model(config: dict, processor) -> dict:
         vocab_size_picto=processor.vocab_size_picto,
         pad_token_id_audio=processor.pad_token_id_audio,
         pad_token_id_picto=processor.pad_token_id_picto,
-        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
+        picto_input_mode=processor.picto_input_mode
     )
     return config_model
 
@@ -95,7 +96,8 @@ def build_config(
         pad_token_id_audio: int=0,
         pad_token_id_picto: int=0,
         pad_token_id: int = 11,
-        nb_tokens_per_picto: int = 4
+        nb_tokens_per_picto: int = 4,
+        picto_input_mode: str = "latent"
         ) -> Ministral3Config:
     """ Build config file for our modèle
 
@@ -110,6 +112,7 @@ def build_config(
         nb_start_layer_picto_decoder (int, optional): At which layer to start the picto decoder. Defaults to -4.
         text_token_id_audio (int, optional): Text token for the audio domain. Defaults to 11.
         text_token_id_picto (int, optional): Text token for the picto domain. Defaults to 12.
+        picto_input_mode (str, optional): "latent" (vision tower) or "lemma" (french lemmas as text). Defaults to "latent".
 
     Returns:
         Any: MistralConfig
@@ -144,6 +147,7 @@ def build_config(
     setattr(config, "pad_token_id_picto", pad_token_id_picto)
     setattr(config, "pad_token_id", pad_token_id)
     setattr(config, "nb_tokens_per_picto", nb_tokens_per_picto)
+    setattr(config, "picto_input_mode", picto_input_mode)
     return config
 
 

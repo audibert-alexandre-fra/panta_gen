@@ -101,7 +101,8 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"]
+        text_model_name=config["model"]["text_model"]["name"],
+        picto_input_mode=config["model"].get("picto_input_mode", "latent")
     )
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)
@@ -129,6 +130,9 @@ def trainer_dpp(config: dict) -> None:
         model.load_model_safetensors(name_to_load=str(folder_to_save / config["training"]["init_model"]["name"]))
     else:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
+    # Record how input pictograms are given to the LLM, so saved checkpoints know which processor to use
+    model.config.picto_input_mode = processor.picto_input_mode
+    display_string_log_multi_gpu(f"Picto input mode: {processor.picto_input_mode}", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
     # Master weights stay in fp32 (optimizer updates of ~lr are lost in bf16), the compute is done in bf16 (FSDP MixedPrecisionPolicy + autocast)
     model.to(device=local_device, dtype=torch.float32)

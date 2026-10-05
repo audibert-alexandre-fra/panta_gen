@@ -63,12 +63,13 @@ class PictoToaAllInfer:
         """
         # In Mistral Model we need to add special token. Remove it if not needed
         # We add special token to have in text decoding [IMG][TEXT][TEXT][TEXT]
+        self.processor.check_latent_picto_mode(type(self).__name__)
         batch_enc = self.processor(
             text=[
                 "[IMG]"* len(single_input["pictos_path"])*self.processor.nb_tokens_per_picto
                 for single_input in batch
             ],
-            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            images=self.processor.picto_images([single_input["pictos_path"] for single_input in batch]), # images_inputs, None in lemma mode
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -181,7 +182,7 @@ class PictoToaAllInferInstruct:
                     )[0]
                 for single_input in batch
             ],
-            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            images=self.processor.picto_images([single_input["pictos_path"] for single_input in batch]), # images_inputs, None in lemma mode
             return_tensors="pt",
             truncation=True,
             max_length=self.processor.model_max_length,
@@ -364,7 +365,7 @@ class PictoToaAllInferInstructGenerate:
                     )[0]
                 for single_input in batch
             ],
-            images=[single_input["pictos_path"] for single_input in batch], # images_inputs,
+            images=self.processor.picto_images([single_input["pictos_path"] for single_input in batch]), # images_inputs, None in lemma mode
             return_tensors="pt",
             truncation=True,
             max_length=self.processor.model_max_length,

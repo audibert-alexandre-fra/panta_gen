@@ -36,7 +36,8 @@ def trainer(config: dict) -> None:
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"],
-        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
+        picto_input_mode=config["model"].get("picto_input_mode", "latent")
     )
     display_string_log("Create dataset")
     dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)

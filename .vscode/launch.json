@@ -9,7 +9,7 @@
             "name": "Python Debugger: Current File",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/src/panta_gen/eval_tts/build_text_to_speech_generation.py",
+            "program": "${workspaceFolder}/process_data_training/process_dataset_benoit_test.py",
             "console": "integratedTerminal",
             "justMyCode": false
         }

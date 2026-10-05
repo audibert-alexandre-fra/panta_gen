@@ -217,6 +217,8 @@ class CollatePreTokenizeInstructFunction(PantaCollate):
             elif "task" == key:
                 inputs[key] = batch[0][key]
             elif "pictos_path_input" == key:
+                if processor.picto_input_mode == "lemma": # lemmas are already in input_ids, no image to load
+                    continue
                 batch_enc = processor(
                         images=[image
                             for single_input in batch
@@ -229,6 +231,11 @@ class CollatePreTokenizeInstructFunction(PantaCollate):
                 inputs.update(batch_enc)
             else:
                 raise ValueError(f"{key} not  in collate pre_tokenized")
+        if processor.picto_input_mode == "lemma" and "input_ids" in inputs:
+            # A dataset pre-tokenized in latent mode would silently feed raw [IMG] embeddings to the LLM
+            img_token_id = processor.tokenizer(["[IMG]"])["input_ids"][0][1]
+            if (inputs["input_ids"] == img_token_id).any():
+                raise ValueError("[IMG] tokens found with picto_input_mode='lemma': dataset was pre-tokenized in latent mode")
         return inputs
 
 

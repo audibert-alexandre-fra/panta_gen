@@ -99,6 +99,7 @@ class PictoToTextCollatePreTokenize(PantaCollate):
             dict[InputModel, Tensor]: Depends on the task
         """
         # Pre-tokenize
+        processor.check_latent_picto_mode(type(self).__name__)
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
             text=[ "[IMG]"* len(single_input["pictos_path_input"])*processor.nb_tokens_per_picto + single_input["text_output"] + eos for single_input in batch],

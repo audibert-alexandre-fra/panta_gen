@@ -98,7 +98,8 @@ def process_all_dataset(config: dict, instruct: bool=False) -> None:
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
-        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"]
+        nb_tokens_per_picto=config["model"]["nb_tokens_per_picto"],
+        picto_input_mode=config["model"].get("picto_input_mode", "latent")
     )
     names_dataset = list(config["datasets"]['datasets'].keys())
     if len(names_dataset) != len(set(names_dataset)):

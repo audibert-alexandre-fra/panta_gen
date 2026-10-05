@@ -1,4 +1,5 @@
 """ Base class for Panata Processor"""
+import json
 import os
 from pathlib import Path
 from typing import Literal
@@ -12,6 +13,10 @@ from torch import nn
 from transformers import DacModel
 
 
+PictoInputMode = Literal["latent", "lemma"]
+LEMMA_SEPARATOR = " | "
+
+
 class PantaProcessor(ProcessorMixin):
     add_attributes = ["tokenizer", "image_processor"] # Add attributes for constructor processor
     def __init__(
@@ -20,14 +25,20 @@ class PantaProcessor(ProcessorMixin):
             model_max_length: int = 2048,
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512", "mistralai/Ministral-3-3B-Instruct-2512"]="mistralai/Ministral-3-3B-Base-2512",
             compress_audio_ration: int = 2, #TODO changer le nom
-            nb_tokens_per_picto: int = 4
+            nb_tokens_per_picto: int = 4,
+            picto_input_mode: PictoInputMode = "latent"
         ) -> None:
         """ Constructor for panta processor
 
         Args:
             model_max_length (int, optional): _Maximum length of the model for each modalities. Defaults to 2048.
             text_model_name (Literal[&quot;mistralai, optional): LLM model head. Defaults to "mistralai/Ministral-3-8B-Base-2512".
+            picto_input_mode (PictoInputMode, optional): How input pictograms are given to the LLM.
+                "latent": images encoded by the vision tower ([IMG] tokens + pixel_values).
+                "lemma": french lemma of each pictogram as plain text, no image. Defaults to "latent".
         """
+        if picto_input_mode not in ("latent", "lemma"):
+            raise ValueError(f"Unknown picto_input_mode {picto_input_mode}, expected 'latent' or 'lemma'")
         current_path = Path(__file__).resolve().parent
         self.model_max_length = model_max_length
         # Load tokenizer
@@ -46,6 +57,11 @@ class PantaProcessor(ProcessorMixin):
         # Call constructor
         self.compress_audio_ration = compress_audio_ration
         self.nb_tokens_per_picto = nb_tokens_per_picto
+        self.picto_input_mode = picto_input_mode
+        self.picto2lemma: dict[str, str] | None = None
+        if picto_input_mode == "lemma":
+            with open(current_path / "lemma_picto_fr.json") as f:
+                self.picto2lemma = json.load(f)
         super().__init__(tokenizer=tokenizer, image_processor=image_processor, audio_tokenizer=audio_tokenizer)
     
     def decode_picto(self,
@@ -100,6 +116,38 @@ class PantaProcessor(ProcessorMixin):
             add_special_text_token=add_special_text_token
         )
     
+    def format_pictos_input(self, pictos_path: list[str]) -> str:
+        """ Text inserted in the prompt in place of the input pictograms
+
+        Args:
+            pictos_path (list[str]): Pictograms of one sample ("1234.png" or 1234)
+
+        Returns:
+            str: [IMG] placeholders in latent mode, french lemmas separated by LEMMA_SEPARATOR in lemma mode
+        """
+        if self.picto_input_mode == "latent":
+            return "[IMG]" * len(pictos_path) * self.nb_tokens_per_picto + "[IMG_END]"
+        lemmas = []
+        for picto in pictos_path:
+            name = Path(str(picto)).name
+            if not name.endswith(".png"):
+                name += ".png"
+            if name not in self.picto2lemma:
+                raise KeyError(f"No lemma for pictogram {picto}")
+            lemmas.append(self.picto2lemma[name])
+        return LEMMA_SEPARATOR.join(lemmas)
+
+    def picto_images(self, pictos_path: list[list[str]]) -> list[list[str]] | None:
+        """ Images to give to the processor for the input pictograms, None in lemma mode (no vision tower) """
+        if self.picto_input_mode == "lemma":
+            return None
+        return pictos_path
+
+    def check_latent_picto_mode(self, collate_name: str) -> None:
+        """ Raise for collates building [IMG] tokens by hand, they do not support the lemma mode """
+        if self.picto_input_mode != "latent":
+            raise NotImplementedError(f"{collate_name} only supports picto_input_mode='latent'")
+
     def encode_audio(self, paths: list[str]) -> tuple[torch.Tensor, torch.Tensor]:
         """ Warning it is add token shifting
         """
@@ -207,7 +255,7 @@ class PantaProcessor(ProcessorMixin):
                 if content_part["type"] == "text":
                     formatted_inputs += content_part["text"]
                 elif content_part["type"] == "pictos":
-                    formatted_inputs += "[IMG]" * len(content_part["pictos_path"]) * self.nb_tokens_per_picto + "[IMG_END]"
+                    formatted_inputs += self.format_pictos_input(content_part["pictos_path"])
                 else:
                     raise ValueError(f"Unknown content type {content_part['type']}")
             if role == "user":

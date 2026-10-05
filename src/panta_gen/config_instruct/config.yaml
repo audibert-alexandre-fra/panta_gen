@@ -8,6 +8,7 @@ model:
   nb_start_layer_picto_decoder: -4
   dtype: "float32"
   nb_tokens_per_picto: 4
+  picto_input_mode: "latent" # "latent": pictos images through the vision tower, "lemma": french lemmas as text
 
 
 training:
