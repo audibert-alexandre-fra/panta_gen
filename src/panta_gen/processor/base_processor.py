@@ -1,5 +1,4 @@
 """ Base class for Panata Processor"""
-import json
 import os
 from pathlib import Path
 from typing import Literal
@@ -9,12 +8,12 @@ from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
+from panta_gen.model.panta_encoder import PICTO_ID_TOKEN_INDEX
 from torch import nn
 from transformers import DacModel
 
 
-PictoInputMode = Literal["latent", "lemma"]
-LEMMA_SEPARATOR = " | "
+PictoInputMode = Literal["latent", "id"]
 
 
 class PantaProcessor(ProcessorMixin):
@@ -35,10 +34,11 @@ class PantaProcessor(ProcessorMixin):
             text_model_name (Literal[&quot;mistralai, optional): LLM model head. Defaults to "mistralai/Ministral-3-8B-Base-2512".
             picto_input_mode (PictoInputMode, optional): How input pictograms are given to the LLM.
                 "latent": images encoded by the vision tower ([IMG] tokens + pixel_values).
-                "lemma": french lemma of each pictogram as plain text, no image. Defaults to "latent".
+                "id": one placeholder token per pictogram, replaced by a learned picto id embedding
+                (picto_ids_input), no image. Defaults to "latent".
         """
-        if picto_input_mode not in ("latent", "lemma"):
-            raise ValueError(f"Unknown picto_input_mode {picto_input_mode}, expected 'latent' or 'lemma'")
+        if picto_input_mode not in ("latent", "id"):
+            raise ValueError(f"Unknown picto_input_mode {picto_input_mode}, expected 'latent' or 'id'")
         current_path = Path(__file__).resolve().parent
         self.model_max_length = model_max_length
         # Load tokenizer
@@ -58,10 +58,6 @@ class PantaProcessor(ProcessorMixin):
         self.compress_audio_ration = compress_audio_ration
         self.nb_tokens_per_picto = nb_tokens_per_picto
         self.picto_input_mode = picto_input_mode
-        self.picto2lemma: dict[str, str] | None = None
-        if picto_input_mode == "lemma":
-            with open(current_path / "lemma_picto_fr.json") as f:
-                self.picto2lemma = json.load(f)
         super().__init__(tokenizer=tokenizer, image_processor=image_processor, audio_tokenizer=audio_tokenizer)
     
     def decode_picto(self,
@@ -123,28 +119,40 @@ class PantaProcessor(ProcessorMixin):
             pictos_path (list[str]): Pictograms of one sample ("1234.png" or 1234)
 
         Returns:
-            str: [IMG] placeholders in latent mode, french lemmas separated by LEMMA_SEPARATOR in lemma mode
+            str: nb_tokens_per_picto [IMG] + [IMG_END] per picto in latent mode, one picto id placeholder per picto in id mode
         """
         if self.picto_input_mode == "latent":
-            return "[IMG]" * len(pictos_path) * self.nb_tokens_per_picto + "[IMG_END]"
-        lemmas = []
-        for picto in pictos_path:
-            name = Path(str(picto)).name
-            if not name.endswith(".png"):
-                name += ".png"
-            if name not in self.picto2lemma:
-                raise KeyError(f"No lemma for pictogram {picto}")
-            lemmas.append(self.picto2lemma[name])
-        return LEMMA_SEPARATOR.join(lemmas)
+            # One [IMG_END] after each picto: separates the pictos, as Pixtral ends each image with [IMG_END]
+            return ("[IMG]" * self.nb_tokens_per_picto + "[IMG_END]") * len(pictos_path)
+        return self.picto_id_token * len(pictos_path)
 
-    def picto_images(self, pictos_path: list[list[str]]) -> list[list[str]] | None:
-        """ Images to give to the processor for the input pictograms, None in lemma mode (no vision tower) """
-        if self.picto_input_mode == "lemma":
-            return None
-        return pictos_path
+    @property
+    def picto_id_token(self) -> str:
+        """ Placeholder token of one picto in id mode """
+        return self.tokenizer.convert_ids_to_tokens(PICTO_ID_TOKEN_INDEX)
+
+    def encode_picto_ids_input(self, pictos_path: list[list[str]]) -> torch.Tensor:
+        """ Picto ids (picto vocabulary) of all the input pictos of the batch, flattened in order (id mode) """
+        ids = []
+        for pictos in pictos_path:
+            for picto in pictos:
+                name = Path(str(picto)).name
+                ids.append(self.image_processor.picto2id[name if name.endswith(".png") else name + ".png"])
+        return torch.tensor(ids, dtype=torch.long)
+
+    @override
+    def __call__(self, *args, pictos_input: list[list[str]] | None = None, **kwargs):
+        """ Same as ProcessorMixin, pictos_input are the input pictos of each sample: given as images in latent mode,
+        as picto_ids_input in id mode """
+        if pictos_input is not None and self.picto_input_mode == "latent":
+            kwargs["images"] = pictos_input
+        batch_enc = super().__call__(*args, **kwargs)
+        if pictos_input is not None and self.picto_input_mode == "id":
+            batch_enc["picto_ids_input"] = self.encode_picto_ids_input(pictos_input)
+        return batch_enc
 
     def check_latent_picto_mode(self, collate_name: str) -> None:
-        """ Raise for collates building [IMG] tokens by hand, they do not support the lemma mode """
+        """ Raise for collates building [IMG] tokens by hand, they do not support the id mode """
         if self.picto_input_mode != "latent":
             raise NotImplementedError(f"{collate_name} only supports picto_input_mode='latent'")
 

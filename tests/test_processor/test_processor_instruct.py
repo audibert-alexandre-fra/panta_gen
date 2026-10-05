@@ -71,7 +71,8 @@ def test_chat_template_picto(processor):
     ]
 
     tokenized = processor.apply_chat_template(messages)
-    assert tokenized[0] == '[INST]Hello, how are you?[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]'
+    # nb_tokens_per_picto [IMG] then [IMG_END] for each of the 10 pictos
+    assert tokenized[0] == "[INST]Hello, how are you?" + ("[IMG]" * 4 + "[IMG_END]") * 10 + "[/INST]"
 
 
 if __name__ == "__main__":

@@ -4,27 +4,66 @@ import torch
 from typing_extensions import override
 from transformers import  AutoModel, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
 from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
+from transformers import initialization as init
 from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
+import torch.nn.functional as F
 from typing import Any
 from typing import Optional
 
+# Reserved (unused) Mistral special token standing for one input picto in "id" mode
+PICTO_ID_TOKEN_INDEX = 20  # <SPECIAL_20>
 
-class AttentionPoolSimple(nn.Module):
-    """ Able to pool all image tokens with simple attention layer, to 
-    have global image features."""
-    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int) -> None:
-        """ Intialize the attention pooling module"""
+
+class PerceiverPooling(nn.Module):
+    """ One perceiver layer: nb_tokens_per_picto learned latents cross-attend to the image tokens of each picto,
+    then a residual MLP """
+    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int, num_heads: int = 32, mlp_ratio: int = 2) -> None:
         super().__init__()
-        # Vector of attention for pooling
+        assert hidden_dim % num_heads == 0, "hidden_dim must be divisible by num_heads"
         self.hidden = hidden_dim
-        self.attn: nn.Linear = nn.Linear(hidden_dim, nb_tokens_per_picto, bias=False)
+        self.num_heads = num_heads
+        self.latents = nn.Parameter(torch.empty(nb_tokens_per_picto, hidden_dim))
+        self.norm_latents = nn.LayerNorm(hidden_dim)
+        self.norm_inputs = nn.LayerNorm(hidden_dim)
+        self.q_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.k_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        # Values are taken from the raw (not normalized) image tokens to stay in the projector output space
+        self.v_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.o_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.norm_mlp = nn.LayerNorm(hidden_dim)
+        self.mlp = nn.Sequential(
+            nn.Linear(hidden_dim, mlp_ratio * hidden_dim, bias=False),
+            nn.GELU(),
+            nn.Linear(mlp_ratio * hidden_dim, hidden_dim, bias=False),
+        )
 
-    def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D)
-        scores = self.attn(x)          # (B, num_tokens, 4)
-        weights = torch.softmax(scores, dim=1).transpose(1, 2)  # softmax sur les tokens (B, num_tokens, 4)
-        pooled = (weights @ x)
-        return pooled.reshape(-1, self.hidden)
+    def reset_parameters(self, std: float) -> None:
+        """ Gentle init: identity values/output and zero MLP output, so at init the pooling is a
+        softmax-weighted mean of the image tokens, in the space the LLM already knows """
+        init.normal_(self.latents, mean=0.0, std=std)
+        for norm in (self.norm_latents, self.norm_inputs, self.norm_mlp):
+            init.ones_(norm.weight)
+            init.zeros_(norm.bias)
+        init.normal_(self.q_proj.weight, mean=0.0, std=std)
+        init.normal_(self.k_proj.weight, mean=0.0, std=std)
+        init.eye_(self.v_proj.weight)
+        init.eye_(self.o_proj.weight)
+        init.normal_(self.mlp[0].weight, mean=0.0, std=std)
+        init.zeros_(self.mlp[2].weight)
+
+    def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D) -> (B * nb_tokens_per_picto, D)
+        B, N, D = x.shape
+        L = self.latents.shape[0]
+        head_dim = D // self.num_heads
+        latents = self.latents.unsqueeze(0).expand(B, -1, -1).to(x.dtype)
+        q = self.q_proj(self.norm_latents(latents)).view(B, L, self.num_heads, head_dim).transpose(1, 2)
+        k = self.k_proj(self.norm_inputs(x)).view(B, N, self.num_heads, head_dim).transpose(1, 2)
+        v = self.v_proj(x).view(B, N, self.num_heads, head_dim).transpose(1, 2)
+        # The latents are only queries: the output is the attended content
+        h = self.o_proj(F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, L, D))
+        h = h + self.mlp(self.norm_mlp(h))
+        return h.reshape(-1, self.hidden)
 
 
 def position_ids_in_meshgrid(height, width, max_width, device):
@@ -94,14 +133,27 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         )
         # Explicite tied
         #self.lm_head.weight = self.language_model.embed_tokens.weight
-        # Pooling layer for image features
-        self.pooling_image: AttentionPoolSimple =  AttentionPoolSimple(
+        # Pooling layer for image features: nb_tokens_per_picto latents per picto
+        self.pooling_image: PerceiverPooling = PerceiverPooling(
             hidden_dim=config.text_config.hidden_size,
             nb_tokens_per_picto=config.nb_tokens_per_picto
         )
         self.nb_tokens_per_picto = config.nb_tokens_per_picto
+        # "id" input mode: one learned embedding per picto of the vocabulary (same ids as the picto decoder),
+        # scattered on the PICTO_ID_TOKEN_INDEX placeholders. Initialized from the french lemmas (build_instruct_picto.py)
+        config_picto_decoder = config.config_picto_decoder  # a dict when the config is not a PantaMultiModalConfig
+        vocab_size_picto = config_picto_decoder["vocab_size"] if isinstance(config_picto_decoder, dict) else config_picto_decoder.vocab_size
+        self.picto_id_embedding: nn.Embedding = nn.Embedding(vocab_size_picto, config.text_config.hidden_size)
         # Post init to initialize weights of new modules
         self.post_init()
+
+    @override
+    def _init_weights(self, module: nn.Module) -> None:
+        """ Default init, then the gentle init of the perceiver (applied after its children: see smart_apply).
+        Checkpoints saved before the perceiver have no pooling weights: the perceiver is initialized here """
+        super()._init_weights(module)
+        if isinstance(module, PerceiverPooling):
+            module.reset_parameters(std=getattr(self.config.text_config, "initializer_range", 0.02))
     
     def init_from_pretrained(self, name_text_model: str) -> None:
         """ Initialise the model with the correct pre-trained weights """
@@ -184,6 +236,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         attention_mask: LongTensor | None = None,
         pixel_values: FloatTensor | None = None,
         image_sizes: LongTensor | None = None,
+        picto_ids_input: LongTensor | None = None,
         labels: LongTensor | None = None,
         vision_feature_layer: None | int | list[int] = None,
         output_attentions : bool | None = None,
@@ -220,6 +273,15 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             )
             # Replace the image token embeddings by the image features
             inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, image_features.to(inputs_embeds.dtype))
+        # Replace the picto id placeholders by the picto id embeddings ("id" input mode)
+        if picto_ids_input is not None:
+            picto_features = self.picto_id_embedding(picto_ids_input)
+            special_picto_mask = (input_ids == PICTO_ID_TOKEN_INDEX).unsqueeze(-1).expand_as(inputs_embeds)
+            if inputs_embeds[special_picto_mask].numel() != picto_features.numel():
+                raise ValueError(
+                    f"Picto id tokens and picto ids do not match: tokens: {(input_ids == PICTO_ID_TOKEN_INDEX).sum()}, ids {picto_ids_input.shape}"
+                )
+            inputs_embeds = inputs_embeds.masked_scatter(special_picto_mask, picto_features.to(inputs_embeds.dtype))
 
         outputs = self.language_model(
             attention_mask=attention_mask,
@@ -257,6 +319,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         past_key_values=None,
         inputs_embeds=None,
         pixel_values=None,
+        picto_ids_input=None,
         attention_mask=None,
         cache_position=None,
         logits_to_keep=None,
@@ -278,6 +341,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             # If we're in cached decoding stage, pixel values should be None because input ids do not contain special image token anymore
             # Otherwise we need pixel values to be passed to model
             model_inputs["pixel_values"] = pixel_values
+            model_inputs["picto_ids_input"] = picto_ids_input
         return model_inputs
 
     def _expand_inputs_for_generation(
@@ -289,6 +353,8 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
     ):
         nb_element_per_batch_picto_token = ((input_ids == self.config.image_token_index).sum(dim=1) / self.nb_tokens_per_picto).long()
         pixel_values = model_kwargs.pop("pixel_values", None)
+        nb_picto_ids_per_batch = (input_ids == PICTO_ID_TOKEN_INDEX).sum(dim=1)
+        picto_ids_input = model_kwargs.pop("picto_ids_input", None)
         input_ids, model_kwargs = super()._expand_inputs_for_generation(
             expand_size=expand_size,
             is_encoder_decoder=is_encoder_decoder,
@@ -301,4 +367,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 [chunk for chunk in chunks for _ in range(expand_size)], dim=0
             )
             model_kwargs["pixel_values"] = pixel_values
+        if picto_ids_input is not None:
+            chunks = torch.split(picto_ids_input, nb_picto_ids_per_batch.tolist(), dim=0)
+            model_kwargs["picto_ids_input"] = torch.cat([chunk for chunk in chunks for _ in range(expand_size)], dim=0)
         return input_ids, model_kwargs

@@ -64,12 +64,14 @@ def shard_model(model: PantaMultiModal) -> PantaMultiModal:
         fully_shard(layer, mp_policy=mp_policy)
     # Picto encoder (frozen)
     fully_shard(model.text_model.vision_tower, mp_policy=mp_policy)
+    # Pooling image (frozen, large with the perceiver)
+    fully_shard(model.text_model.pooling_image, mp_policy=mp_policy)
     # Decoders: the tied embed_tokens / lm_head stay in the same unit (the ArDecoder)
     for decoder in (model.decoder_audio, model.decoder_picto):
         for layer in decoder.model.layers:
             fully_shard(layer, mp_policy=mp_policy)
         fully_shard(decoder, mp_policy=mp_policy)
-    # Root: embed_tokens, norm and lm_head of the llm, projector and pooling image
+    # Root: embed_tokens, norm and lm_head of the llm, projector
     fully_shard(model, mp_policy=mp_policy)
     return model
 

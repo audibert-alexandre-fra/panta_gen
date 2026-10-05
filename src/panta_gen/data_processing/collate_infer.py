@@ -69,7 +69,7 @@ class PictoToaAllInfer:
                 "[IMG]"* len(single_input["pictos_path"])*self.processor.nb_tokens_per_picto
                 for single_input in batch
             ],
-            images=self.processor.picto_images([single_input["pictos_path"] for single_input in batch]), # images_inputs, None in lemma mode
+            pictos_input=[single_input["pictos_path"] for single_input in batch], # images (latent) or picto ids (id mode)
             return_tensors="pt",
             truncation=True,
             padding=True
@@ -182,7 +182,7 @@ class PictoToaAllInferInstruct:
                     )[0]
                 for single_input in batch
             ],
-            images=self.processor.picto_images([single_input["pictos_path"] for single_input in batch]), # images_inputs, None in lemma mode
+            pictos_input=[single_input["pictos_path"] for single_input in batch], # images (latent) or picto ids (id mode)
             return_tensors="pt",
             truncation=True,
             max_length=self.processor.model_max_length,
@@ -365,7 +365,7 @@ class PictoToaAllInferInstructGenerate:
                     )[0]
                 for single_input in batch
             ],
-            images=self.processor.picto_images([single_input["pictos_path"] for single_input in batch]), # images_inputs, None in lemma mode
+            pictos_input=[single_input["pictos_path"] for single_input in batch], # images (latent) or picto ids (id mode)
             return_tensors="pt",
             truncation=True,
             max_length=self.processor.model_max_length,

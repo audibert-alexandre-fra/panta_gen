@@ -112,7 +112,7 @@ def build_config(
         nb_start_layer_picto_decoder (int, optional): At which layer to start the picto decoder. Defaults to -4.
         text_token_id_audio (int, optional): Text token for the audio domain. Defaults to 11.
         text_token_id_picto (int, optional): Text token for the picto domain. Defaults to 12.
-        picto_input_mode (str, optional): "latent" (vision tower) or "lemma" (french lemmas as text). Defaults to "latent".
+        picto_input_mode (str, optional): "latent" (vision tower) or "id" (picto id embedding). Defaults to "latent".
 
     Returns:
         Any: MistralConfig
@@ -252,8 +252,11 @@ class PantaMultiModal(PreTrainedModel):
         self.tie_weights_hand()
     
     def get_parameter_vision_adapter(self) -> Iterator[nn.parameter.Parameter]:
-        """ Return parameters for audio adapter, which links the vision encoder and the text decoder"""
-        # It is composed of two part: 1) Multi-modal projector 2) Pooling image
+        """ Return parameters of the picto input adapter (only those with requires_grad)"""
+        # Latent mode: 1) Multi-modal projector 2) Pooling image. Id mode: picto id embedding
+        for param in self.text_model.picto_id_embedding.parameters():
+            if param.requires_grad:
+                yield param
         for param in self.text_model.pooling_image.parameters():
             if param.requires_grad:
                 yield param
@@ -503,6 +506,7 @@ class PantaMultiModal(PreTrainedModel):
         attention_mask: LongTensor | None = None,
         pixel_values: FloatTensor | None = None,
         image_sizes: LongTensor | None = None,
+        picto_ids_input: LongTensor | None = None,
         labels: LongTensor | None = None,
         input_ids_picto: LongTensor | None = None,
         attention_mask_picto: LongTensor | None = None,
@@ -521,6 +525,7 @@ class PantaMultiModal(PreTrainedModel):
                     attention_mask=attention_mask,
                     pixel_values=pixel_values,
                     image_sizes=image_sizes,
+                    picto_ids_input=picto_ids_input,
                     labels=labels,
                     vision_feature_layer=vision_feature_layer,
                     **kwargs
@@ -532,6 +537,7 @@ class PantaMultiModal(PreTrainedModel):
                 attention_mask=attention_mask,
                 pixel_values=pixel_values,
                 image_sizes=image_sizes,
+                picto_ids_input=picto_ids_input,
                 labels=labels,
                 vision_feature_layer=vision_feature_layer,
                 **kwargs
@@ -612,6 +618,11 @@ class PantaMultiModal(PreTrainedModel):
         logging.info(f"Number of trainable parameters audio decoder: {param_audio_decoder:.2f}M")
         logging.info(f"Number of trainable parameters picto decoder: {param_picto_decoder:.2f}M")
     
+    @property
+    def picto_input_mode(self) -> str:
+        """ How input pictos are given to the LLM: "latent" (images) or "id" (picto id embedding) """
+        return getattr(self.config, "picto_input_mode", "latent")
+
     def manage_grad(self, training_type: Training_type, tasks_list: list[AvailableTasks]):
         if training_type == 'adapter_decoder':
             # Text 1
@@ -621,13 +632,12 @@ class PantaMultiModal(PreTrainedModel):
                 self.decoder_audio.requires_grad_(True)
             else:
                 self.decoder_audio.requires_grad_(False)
-            # Picto encoder 3
-            if AvailableTasks.PICTO2TEXT in tasks_list:
-                self.text_model.multi_modal_projector.requires_grad_(True)
-                self.text_model.pooling_image.requires_grad_(True)
-            else:
-                self.text_model.multi_modal_projector.requires_grad_(False)
-                self.text_model.pooling_image.requires_grad_(False)       
+            # Picto encoder 3: the adapter of the picto input mode (latent: projector + pooling, id: picto id embedding)
+            train_picto_adapter = AvailableTasks.PICTO2TEXT in tasks_list
+            latent_mode = self.picto_input_mode == "latent"
+            self.text_model.multi_modal_projector.requires_grad_(train_picto_adapter and latent_mode)
+            self.text_model.pooling_image.requires_grad_(train_picto_adapter and latent_mode)
+            self.text_model.picto_id_embedding.requires_grad_(train_picto_adapter and not latent_mode)
             self.text_model.vision_tower.requires_grad_(False)
             # Picto decoder 1
             if  AvailableTasks.TEXT2PICTO in tasks_list:
@@ -645,15 +655,13 @@ class PantaMultiModal(PreTrainedModel):
             else:
                 self.decoder_audio.requires_grad_(False)
 
-            # Picto encoder 2
-            if AvailableTasks.PICTO2TEXT in tasks_list:
-                self.text_model.multi_modal_projector.requires_grad_(True)
-                self.text_model.pooling_image.requires_grad_(True)
-                self.text_model.vision_tower.requires_grad_(True)
-            else:
-                self.text_model.multi_modal_projector.requires_grad_(False)
-                self.text_model.pooling_image.requires_grad_(False)
-                self.text_model.vision_tower.requires_grad_(False)       
+            # Picto encoder 2: latent mode trains the whole vision path, id mode the picto id embedding
+            train_picto_adapter = AvailableTasks.PICTO2TEXT in tasks_list
+            latent_mode = self.picto_input_mode == "latent"
+            self.text_model.multi_modal_projector.requires_grad_(train_picto_adapter and latent_mode)
+            self.text_model.pooling_image.requires_grad_(train_picto_adapter and latent_mode)
+            self.text_model.vision_tower.requires_grad_(train_picto_adapter and latent_mode)
+            self.text_model.picto_id_embedding.requires_grad_(train_picto_adapter and not latent_mode)
 
             # Picto decoder 1
             if  AvailableTasks.TEXT2PICTO in tasks_list:
@@ -662,12 +670,13 @@ class PantaMultiModal(PreTrainedModel):
                 self.decoder_picto.requires_grad_(False)
 
         elif training_type == 'full_model':
-            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter).
-            # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
+            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter,
+            # or picto id embedding). The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
             self.text_model.language_model.requires_grad_(True)
             self.text_model.lm_head.requires_grad_(True)
             self.text_model.multi_modal_projector.requires_grad_(False)
             self.text_model.pooling_image.requires_grad_(False)
+            self.text_model.picto_id_embedding.requires_grad_(False)
             self.text_model.vision_tower.requires_grad_(False)
             self.decoder_audio.requires_grad_(True)
             self.decoder_picto.requires_grad_(True)
@@ -696,6 +705,7 @@ class PantaMultiModal(PreTrainedModel):
         attention_mask: torch.Tensor | None=None,
         pixel_values: torch.Tensor | None = None,
         image_sizes: torch.Tensor | None = None,
+        picto_ids_input: torch.Tensor | None = None,
         output_picto: bool = True,
         output_speech: bool = True,
         global_tokens: torch.Tensor = None,
@@ -713,6 +723,7 @@ class PantaMultiModal(PreTrainedModel):
                 attention_mask=attention_mask,
                 pixel_values=pixel_values,
                 image_sizes=image_sizes,
+                picto_ids_input=picto_ids_input,
                 use_cache=True,    
                 return_dict_in_generate=True,
                 output_scores=True,
@@ -735,6 +746,7 @@ class PantaMultiModal(PreTrainedModel):
                     attention_mask=attention_mask_full,
                     pixel_values=pixel_values,
                     image_sizes=image_sizes,
+                    picto_ids_input=picto_ids_input,
                     use_cache=False,
                     output_hidden_states=True,
                     return_dict=True,
@@ -757,6 +769,9 @@ class PantaMultiModal(PreTrainedModel):
             hidden_states_text = self.text_model(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
+                pixel_values=pixel_values,
+                image_sizes=image_sizes,
+                picto_ids_input=picto_ids_input,
             ).hidden_states
             sequences = input_ids
             if labels is  None:

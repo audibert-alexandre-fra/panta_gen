@@ -10,6 +10,7 @@ from timm.scheduler.cosine_lr import CosineLRScheduler
 from panta_gen.data_processing import sampler
 from panta_gen.data_processing.base_collate import GroupedPantaCollate, GroupedPantaCollateInstruct
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
+from panta_gen.model.panta_encoder import PICTO_ID_TOKEN_INDEX
 from panta_gen.data_processing.collate_tokenize import CollateTrainingTokenize
 from panta_gen.data_processing.dataset import PantaDataset, ParquetPantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
@@ -271,6 +272,7 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
         ]
     else:
         index_accumulation_picto = 0
+        index_accumulation_picto_id = 0
         sub_batch_output = []
         for sb_idx in range(total_batch_size // sub_batch_size):
             start = sb_idx * sub_batch_size
@@ -284,6 +286,8 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
             nb_picto = (
                 batch["input_ids"][start:end] == id_img
             ).sum().item() // nb_tokens_per_picto
+            # Id mode: one placeholder token per picto
+            nb_picto_id = (batch["input_ids"][start:end] == PICTO_ID_TOKEN_INDEX).sum().item()
 
             sub_batch = {}
 
@@ -292,11 +296,14 @@ def build_sub_batch(total_batch_size: int, sub_batch_size: int, batch, task: Ava
                     sub_batch[k] = v[
                         index_accumulation_picto : index_accumulation_picto + nb_picto
                     ]
+                elif k == "picto_ids_input":
+                    sub_batch[k] = v[index_accumulation_picto_id : index_accumulation_picto_id + nb_picto_id]
                 else:
                     sub_batch[k] = v[start:end]
 
             sub_batch_output.append(sub_batch)
             index_accumulation_picto += nb_picto
+            index_accumulation_picto_id += nb_picto_id
 
         return sub_batch_output
 

@@ -77,7 +77,7 @@ class PictoToTextCollate(PantaCollate):
         eos = processor.tokenizer.eos_token
         batch_enc = processor(
             text=[ "[IMG]" * len(single_input["pictos_path_input"]) * processor.nb_tokens_per_picto + single_input["text_output"] + eos for single_input in batch],
-            images=processor.picto_images([single_input["pictos_path_input"] for single_input in batch]), # images_inputs, None in lemma mode
+            pictos_input=[single_input["pictos_path_input"] for single_input in batch], # images (latent) or picto ids (id mode)
             return_tensors="pt",
             truncation=True,
             max_length=processor.model_max_length,
@@ -235,7 +235,7 @@ class PictoToTextInstructCollate(PantaCollate):
                     )[0]
                 for single_input in batch
             ],
-            images=processor.picto_images([single_input["pictos_path_input"] for single_input in batch]), # images_inputs, None in lemma mode
+            pictos_input=[single_input["pictos_path_input"] for single_input in batch], # images (latent) or picto ids (id mode)
             return_tensors="pt",
             truncation=True,
             max_length=processor.model_max_length,
@@ -501,7 +501,7 @@ class PictoToTextPictoSpeechInstructCollate(PantaCollate):
                     )[0]
                 for single_input in batch
             ],
-            images=processor.picto_images([single_input["pictos_path_input"] for single_input in batch]), # take pictograms image as input, None in lemma mode
+            pictos_input=[single_input["pictos_path_input"] for single_input in batch], # images (latent) or picto ids (id mode)
             return_tensors="pt",
             truncation=True,
             max_length=processor.model_max_length,

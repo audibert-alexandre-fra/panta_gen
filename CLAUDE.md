@@ -95,6 +95,20 @@ note) so this file stays the single source of truth for where the migration stan
       récupérer la voix)
 - [ ] Collate d'inférence
 - [ ] Nettoyage du git
+- [ ] Encodage des pictos en entrée (branche `feat_instuct_better_encoding`) : comparer deux méthodes
+      partant du même modèle de base `pre_trained_weights/instruct_picto` (construit par
+      `model/build_instruct_picto.py` : instruct + perceiver figé (graine 50) + embedding par ID initialisé
+      depuis les lemmes) — `config/config_instruct_fsdp_latent.yaml` (full_model) vs
+      `config/config_instruct_fsdp_id.yaml` (adapter_decoder).
+    - [x] Option `model.picto_input_mode` (`"latent"` | `"id"`) dans `PantaProcessor`, passée aux collates via
+          `processor(..., pictos_input=...)` ; enregistrée dans la config du modèle.
+    - [x] Mode latent : `[IMG]×4` + `[IMG_END]` par picto ; `PerceiverPooling` (4 latents, une couche, init
+          identité/zéro) remplace `AttentionPoolSimple`, gelé en `full_model`.
+    - [x] Mode id : un token `<SPECIAL_20>` par picto, remplacé par `picto_id_embedding[id]` (`picto_ids_input`,
+          ids du vocabulaire picto) ; entraîné seulement en `adapter_decoder` (tâche picto2text).
+    - [x] Pré-tokenisation picto2text : `process_data_training/pretokenized_picto2text_{latent,id}/`
+          (`build_dataset.py --task picto2text --picto-input-mode ...`).
+    - [ ] Lancer les deux entraînements et comparer
 
 ## Setup
 
@@ -156,8 +170,9 @@ local weights already being present.
 `PantaMultiModal` (`model.py`) is a `PreTrainedModel` composed of:
 
 - `text_model` (`panta_encoder.py`, `PantaTextGenerator`) — the Mistral3 LLM backbone plus a vision
-  tower/multi-modal projector for pictogram *input* and an audio encoder (Whisper) + adapter for speech
-  *input*. This is the shared trunk all tasks pass through.
+  tower/multi-modal projector and a `PerceiverPooling` (`nb_tokens_per_picto` latents per picto) for
+  pictogram *input*. This is the shared trunk all tasks pass through. With `picto_input_mode: "lemma"`
+  the pictos are given as french lemmas in the text instead, and the vision path is unused.
 - `decoder_audio` and `decoder_picto` (`ar_decoder.py`, `ArDecoder`) — small autoregressive decoder heads
   that consume a slice of the text model's hidden states (taken from layer
   `config.nb_start_layer_{audio,picto}_decoder`) to produce speech tokens / pictogram tokens as *output*.

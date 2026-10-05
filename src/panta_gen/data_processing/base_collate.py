@@ -14,6 +14,7 @@ InputModel: TypeAlias = Literal[
     "attention_mask", #
     "pixel_values",
     "image_sizes", 
+    "picto_ids_input",
     "input_ids_picto",#
     "attention_mask_picto",#
     "labels",#
