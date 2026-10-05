@@ -608,12 +608,19 @@ class PantaMultiModal(PreTrainedModel):
 
     def log_nb_trainable_param_model(self):
         param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters() if p.requires_grad) / 1e6
+        param_picto_adapter = sum(
+            p.numel()
+            for module in (self.text_model.multi_modal_projector, self.text_model.pooling_image, self.text_model.picto_id_embedding)
+            for p in module.parameters() if p.requires_grad
+        ) / 1e6
         param_llm = sum(p.numel() for p in self.text_model.language_model.parameters() if p.requires_grad) / 1e6
+        param_llm += sum(p.numel() for p in self.text_model.lm_head.parameters() if p.requires_grad) / 1e6
         param_audio_decoder = sum(p.numel() for p in self.decoder_audio.parameters() if p.requires_grad) / 1e6
         param_picto_decoder = sum(p.numel() for p in self.decoder_picto.parameters() if p.requires_grad) / 1e6
-        all_param = param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
+        all_param = param_picto_encoder + param_picto_adapter + param_llm + param_audio_decoder + param_picto_decoder
         logging.info(f"Number of trainable parameters: {all_param:.2f}M")
         logging.info(f"Number of trainable parameters picto encoder: {param_picto_encoder:.2f}M")
+        logging.info(f"Number of trainable parameters picto adapter (projector, pooling, id embedding): {param_picto_adapter:.2f}M")
         logging.info(f"Number of trainable parameters llm: {param_llm:.2f}M")
         logging.info(f"Number of trainable parameters audio decoder: {param_audio_decoder:.2f}M")
         logging.info(f"Number of trainable parameters picto decoder: {param_picto_decoder:.2f}M")
@@ -625,8 +632,10 @@ class PantaMultiModal(PreTrainedModel):
 
     def manage_grad(self, training_type: Training_type, tasks_list: list[AvailableTasks]):
         if training_type == 'adapter_decoder':
-            # Text 1
+            # Text 1: lm_head is outside language_model, it must be frozen too (otherwise it gets never-zeroed
+            # gradients that grow the clip_grad_norm_ total norm and shrink the adapter/decoder updates)
             self.text_model.language_model.requires_grad_(False)
+            self.text_model.lm_head.requires_grad_(False)
             # Audio decoder 1
             if AvailableTasks.TEXT2SPEECH in tasks_list:
                 self.decoder_audio.requires_grad_(True)
@@ -646,8 +655,10 @@ class PantaMultiModal(PreTrainedModel):
                 self.decoder_picto.requires_grad_(False)
 
         elif training_type == 'encoder_decoder':
-            # Text 1
+            # Text 1: lm_head is outside language_model, it must be frozen too (otherwise it gets never-zeroed
+            # gradients that grow the clip_grad_norm_ total norm and shrink the adapter/decoder updates)
             self.text_model.language_model.requires_grad_(False)
+            self.text_model.lm_head.requires_grad_(False)
 
             # Audio decoder 1
             if AvailableTasks.TEXT2SPEECH in tasks_list:

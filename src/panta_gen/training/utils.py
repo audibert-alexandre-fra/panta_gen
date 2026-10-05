@@ -11,7 +11,7 @@ from panta_gen.data_processing import sampler
 from panta_gen.data_processing.base_collate import GroupedPantaCollate, GroupedPantaCollateInstruct
 from panta_gen.data_processing.base_dataset import AvailableTasks, Modalities, TaskName, dict_task_name_available_task
 from panta_gen.model.panta_encoder import PICTO_ID_TOKEN_INDEX
-from panta_gen.data_processing.collate_tokenize import CollateTrainingTokenize
+from panta_gen.data_processing.collate_tokenize_instruct import CollateTrainingTokenizeInstruct
 from panta_gen.data_processing.dataset import PantaDataset, ParquetPantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.data_processing.utils import resolve_path
@@ -111,7 +111,8 @@ def build_dataloader_pre_tokenize(
     ) -> tuple[DataLoader, DataLoader]:
     """
     """
-    collate_fn = CollateTrainingTokenize(processor=processor, sampling_speaker_token=config["training"]["sampling_speaker_token"])
+    # Pre-tokenized datasets are instruct; only the instruct collate handles picto_input_mode="id"
+    collate_fn = CollateTrainingTokenizeInstruct(processor=processor, sampling_speaker_token=config["training"]["sampling_speaker_token"])
     sampler_train = GlobalTaskDistributedSampler(
         datasets=dataset_training, # Dataset Training
         batch_size=config["training"]["batch_size"], 

@@ -4,11 +4,14 @@ Usage:
     python build_dataset.py                      # all datasets
     python build_dataset.py --datasets gute_...  # only some datasets (names from the yaml)
     python build_dataset.py --task picto2text --picto-input-mode id  # picto2text datasets, pictos as picto id placeholders
+    python build_dataset.py --task picto2text --split-largest 4  # the largest dataset is built as 4 shards in parallel, then merged
 
 Environment variables: MAX_WORKERS (default 11), OUTPUT_DIR (default ./pretokenized).
 """
 import argparse
+import json
 import os
+import shutil
 import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -51,6 +54,39 @@ def build_one(dataset_name: str, dataset_info: dict, model_config: dict, instruc
     return dataset_name, time.time() - start
 
 
+def split_dataset(name: str, dataset_info: dict, nb_shards: int) -> list[tuple[str, dict]]:
+    """ Split the json samples of a dataset in nb_shards contiguous shards (order kept for the merge) """
+    samples = [sample for path in list(set(dataset_info["paths"])) for sample in json.load(open(path))]
+    shard_dir = OUTPUT_DIR / f"_shards_{name}"
+    shard_dir.mkdir(parents=True, exist_ok=True)
+    shard_size = -(-len(samples) // nb_shards)  # ceil
+    shards = []
+    for k in range(nb_shards):
+        shard_path = shard_dir / f"shard{k}.json"
+        json.dump(samples[k * shard_size:(k + 1) * shard_size], open(shard_path, "w"), ensure_ascii=False)
+        shards.append((f"{name}__shard{k}", {**dataset_info, "paths": [str(shard_path)]}))
+    print(f"{name}: {len(samples)} samples split in {nb_shards} shards of {shard_size}", flush=True)
+    return shards
+
+
+def merge_shards(name: str, nb_shards: int) -> None:
+    """ Concatenate the shard parquets in order into <name>.parquet, then remove the shards """
+    import pyarrow.parquet as pq
+
+    shard_paths = [OUTPUT_DIR / f"{name}__shard{k}.parquet" for k in range(nb_shards)]
+    schema = pq.read_schema(shard_paths[0])
+    nb_rows = 0
+    with pq.ParquetWriter(OUTPUT_DIR / f"{name}.parquet", schema) as writer:
+        for shard_path in shard_paths:
+            table = pq.read_table(shard_path)
+            writer.write_table(table.cast(schema))
+            nb_rows += table.num_rows
+    for shard_path in shard_paths:
+        shard_path.unlink()
+    shutil.rmtree(OUTPUT_DIR / f"_shards_{name}")
+    print(f"[MERGED] {name} ({nb_rows} rows)", flush=True)
+
+
 def main() -> None:
     from panta_gen.read_config import read_config
 
@@ -59,6 +95,8 @@ def main() -> None:
     parser.add_argument("--task", default=None, help="Only build the datasets of this task (e.g. picto2text)")
     parser.add_argument("--picto-input-mode", default="latent", choices=["latent", "id"],
                         help="Input pictos as images ([IMG] tokens) or as picto id placeholders (picto id embedding)")
+    parser.add_argument("--split-largest", type=int, default=1,
+                        help="Build the largest dataset (json size) as N shards in parallel, merged at the end")
     args = parser.parse_args()
 
     config = read_config(str(current_path / "config_data.yaml"))
@@ -73,11 +111,18 @@ def main() -> None:
         if not names:
             raise ValueError(f"No dataset for task {args.task}")
 
-    print(f"{len(names)} datasets, {min(MAX_WORKERS, len(names))} workers, picto input mode {args.picto_input_mode}, output in {OUTPUT_DIR}", flush=True)
+    jobs = [(name, datasets[name]) for name in names]
+    largest = None
+    if args.split_largest > 1:
+        largest = max(names, key=lambda n: sum(os.path.getsize(p) for p in set(datasets[n]["paths"])))
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        jobs = [job for job in jobs if job[0] != largest] + split_dataset(largest, datasets[largest], args.split_largest)
+
+    print(f"{len(jobs)} jobs, {min(MAX_WORKERS, len(jobs))} workers, picto input mode {args.picto_input_mode}, output in {OUTPUT_DIR}", flush=True)
     failures = []
     with ProcessPoolExecutor(max_workers=MAX_WORKERS, mp_context=get_context("spawn")) as pool:
         futures = {
-            pool.submit(build_one, name, datasets[name], config["model"], True, args.picto_input_mode): name for name in names
+            pool.submit(build_one, name, info, config["model"], True, args.picto_input_mode): name for name, info in jobs
         }
         for future in as_completed(futures):
             name = futures[future]
@@ -89,6 +134,8 @@ def main() -> None:
                 print(f"[FAIL] {name}\n{traceback.format_exc()}", flush=True)
     if failures:
         raise SystemExit(f"Failed: {failures}")
+    if largest is not None:
+        merge_shards(largest, args.split_largest)
 
 
 if __name__ == "__main__":

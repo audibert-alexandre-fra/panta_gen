@@ -9,6 +9,7 @@ from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate import TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate, TextToTextPictoSpeechInstructCollate
 from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_PICTO2TEXT
+from panta_gen.model.panta_encoder import PICTO_ID_TOKEN_INDEX
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
@@ -234,12 +235,33 @@ class CollatePreTokenizeInstructFunction(PantaCollate):
                 inputs.update(batch_enc)
             else:
                 raise ValueError(f"{key} not  in collate pre_tokenized")
-        if processor.picto_input_mode == "id" and "input_ids" in inputs:
-            # A dataset pre-tokenized in latent mode would silently feed raw [IMG] embeddings to the LLM
-            img_token_id = processor.tokenizer(["[IMG]"])["input_ids"][0][1]
-            if (inputs["input_ids"] == img_token_id).any():
-                raise ValueError("[IMG] tokens found with picto_input_mode='id': dataset was pre-tokenized in latent mode")
+        if "input_ids" in inputs:
+            self.check_picto_placeholders(inputs, processor)
         return inputs
+
+    @staticmethod
+    def check_picto_placeholders(inputs: dict[str, Tensor], processor: PantaProcessor) -> None:
+        """ The input pictos must match their placeholders in input_ids, otherwise a dataset pre-tokenized with
+        another picto_input_mode would train silently on nothing (build_sub_batch slices pictos by placeholders) """
+        img_token_id = processor.tokenizer(["[IMG]"])["input_ids"][0][1]
+        nb_img_tokens = (inputs["input_ids"] == img_token_id).sum().item()
+        nb_id_tokens = (inputs["input_ids"] == PICTO_ID_TOKEN_INDEX).sum().item()
+        if processor.picto_input_mode == "id":
+            if nb_img_tokens > 0:
+                raise ValueError("[IMG] tokens found with picto_input_mode='id': dataset was pre-tokenized in latent mode")
+            nb_pictos = len(inputs["picto_ids_input"]) if "picto_ids_input" in inputs else 0
+            if nb_id_tokens != nb_pictos:
+                raise ValueError(
+                    f"picto_input_mode='id': {nb_id_tokens} picto id tokens for {nb_pictos} input pictos, "
+                    "dataset was not pre-tokenized in id mode"
+                )
+        else:
+            nb_pictos = len(inputs["pixel_values"]) if "pixel_values" in inputs else 0
+            if nb_img_tokens != nb_pictos * processor.nb_tokens_per_picto:
+                raise ValueError(
+                    f"picto_input_mode='latent': {nb_img_tokens} [IMG] tokens for {nb_pictos} input pictos "
+                    f"({processor.nb_tokens_per_picto} per picto), dataset was not pre-tokenized in latent mode"
+                )
 
 
 class PictoToTextPictoSpeechInstructCollatePreTokenize(PantaCollate):

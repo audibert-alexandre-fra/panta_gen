@@ -1,3 +1,4 @@
+from collections import defaultdict
 import argparse
 import contextlib
 from pathlib import Path
@@ -173,6 +174,7 @@ def trainer_dpp(config: dict) -> None:
                 optimizer.zero_grad() # set the gradient optimizer to zeros
             batch = {k: v.to(device=local_device) for k, v in batch.items()}
             sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.module.config, nb_tokens_per_picto=processor.nb_tokens_per_picto)
+            sum_metrics = defaultdict(float) # metrics summed over the sub batches, logged as a mean
             for i, sub_batch in enumerate(sub_batches):
                 is_last = (i == len(sub_batches) - 1)
                 # no_sync sur tous sauf le dernier
@@ -187,6 +189,9 @@ def trainer_dpp(config: dict) -> None:
                         loss = output.compute_loss(task=task, training_type=config["training"]["training_type"])
                     # Correct gradient scaling for accumulation
                     (loss / config["training"]["gradient_accumulation_steps"]).backward()
+                    for k, v in output.to_dict().items():
+                        if k != "nb_tasks":
+                            sum_metrics[k] += v.detach().float() # no .item(): avoid a GPU sync per sub batch
                     del output
                     del loss
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float(config["training"]["gradient_clip"]))
@@ -196,11 +201,7 @@ def trainer_dpp(config: dict) -> None:
             for scheduler in schedulers[task]:
                 scheduler.step()
             if config["training"]["log_training_steps"] and is_main_process:
-                dict_log = {}
-                dict_output = output.to_dict()
-                for k, v in dict_output.items():
-                    if k != "nb_tasks":
-                        dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
+                dict_log = {"training_" + task.value.name + "_" + k: (v / len(sub_batches)).item() for k, v in sum_metrics.items()}
                 mlflow.log_metrics(dict_log, step=steps)
                 print(dict_log)
             # Stop Training
