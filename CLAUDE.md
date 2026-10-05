@@ -45,11 +45,45 @@ note) so this file stays the single source of truth for where the migration stan
       fields `text_input`/`text_output`/`pictos_path_input`/`pictos_path_output`, new
       `PICTO2TEXTPICTOSPEECH`/`TEXT2TEXTPICTOSPEECH` tasks and their instruct collates)
 - [x] Mise à jour du Sampler
-- [ ] Pré-tokenisation des jeux de données avec les nouvelles tâches
-- [ ] Rebuild du bon modèle si possible pour le decoder audio
-- [ ] Mise à jour du modèle : suppression de la partie encoder speech (on ne prend plus cette modalité en
-      entrée)
+- [x] Pré-tokenisation des jeux de données avec les nouvelles tâches (`collate_tokenize_instruct.py`:
+      `PictoToTextPictoSpeechInstructCollatePreTokenize` + `TEXT2TEXTPICTOSPEECH`/`PICTO2TEXTPICTOSPEECH`
+      wired into `CollatePreTokenizeInstruct`; verified byte-identical output between the pre-tokenized
+      (parquet) path and the standard on-the-fly collate path — see
+      `tests/test_pre_tokenized_instruct/test_dataset_pre_tokenize.py::test_build_compare_pre_tokenize_combo_tasks`).
+      Only the instruct pre-tokenize path exists, matching the fact only `collate_instruct` is defined
+      for these two tasks. The non-instruct path (`collate_tokenize.py`) intentionally does not support
+      them, same as the base (non-instruct) collates in `base_dataset.py`.
+- [ ] Rebuild du bon modèle si possible pour le decoder audio (les poids locaux
+      `pre_trained_weights/test_panta_multimodal` et `.../instruct` sont encore des
+      checkpoints antérieurs à cette suppression — leur `config.json` contient toujours
+      `audio_config` — et le `state_dict` sauvegardé semble rompre le tying
+      `decoder_audio.lm_head.weight`/`decoder_audio.model.embed_tokens.weight` au
+      chargement ; à confirmer une fois le modèle réentraîné/resauvegardé)
+- [x] Mise à jour du modèle : suppression de la partie encoder speech (on ne prend plus cette modalité en
+      entrée) — `model.py`/`panta_encoder.py` : retrait de `audio_encoder`/`audio_adapter`
+      (`WhisperTimeDownsamplerGLU`), de `input_features`/`attention_mask_audio_encoder` du
+      forward/generate, de `get_placeholder_mask_audio`, `get_parameter_audio_encoder`,
+      `get_parameter_audio_adapter`, `unfreeze_last_layers_audio_encoder`, et de la branche
+      SPEECH2TEXT dans `manage_grad`/`_get_optimizers_schedulers`/`compute_loss`;
+      `AvailableTasks.SPEECH2TEXT` retiré de `base_dataset.py`; `base_processor.py` : plus
+      de `feature_extractor` (suppression de `processor/feature_extractor.py`), plus de
+      branche `{"type": "audio", ...}` dans `apply_chat_template`; collates
+      `SpeechToText(Instruct)(CollatePreTokenize)`/`SpeechToAllInfer(Instruct)` retirés de
+      `collate.py`/`collate_tokenize.py`/`collate_tokenize_instruct.py`/`collate_infer.py`.
+      Tests Whisper/SPEECH2TEXT obsolètes supprimés (`test_model(_instruct)/test_audio.py`,
+      `test_speech_to_text.py`, `test_val_speech_to_text.py`, `test_feature_extractor.py`,
+      `test_chat_template_audio`). `src/panta_gen/evaluation/` non repris (hors périmètre)
+      à l'exception d'un retrait d'imports morts strictement nécessaire pour que
+      `pytest tests` puisse encore collecter les tests d'inférence qui l'importent — le
+      reste du dossier référence encore `AvailableTasks.SPEECH2TEXT`/`SpeechToAllInfer*`
+      et plantera à l'exécution. Voir `tests/rapport_claude_test_v1.txt` pour le détail.
 - [ ] Mise à jour de la boucle d'entraînement :
+    - Note : `UnifiedPantaDataset.modality_ratio()`, `PantaMultiModal._get_optimizers_schedulers` et
+      `build_sub_batch` (`training/utils.py`) utilisaient encore les anciens `Modalities.TEXT`/`PICTO` →
+      migrés vers `TEXT_INPUT`/`PICTO_INPUT`/`PICTO_OUTPUT`/`SPEECH` (test :
+      `tests/test_datasets/test_modality_ratio.py`). Restent à traiter pour les deux tâches combo :
+      `optimizers_tasks`/`schedulers_tasks`, `manage_grad` et `PantaMultiModalOutput.compute_loss`
+      (`model.py`) ne connaissent que `TEXT2SPEECH`/`TEXT2PICTO`/`PICTO2TEXT`.
     - [ ] Évaluer s'il faut mettre à jour le sampler ou non
     - [ ] Mettre à jour la fonction de perte combinée (texte + picto + speech)
     - [ ] Scheduler : à quel point le lr du modèle devra être bas
@@ -145,8 +179,10 @@ often each modality appears in the training mix (`ModalityInfo` from `dataset_tr
 
 ### Tasks & modalities (`src/panta_gen/data_processing/base_dataset.py`)
 
-`AvailableTasks` is the central enum tying everything together: each task (`TEXT2SPEECH`, `SPEECH2TEXT`,
-`TEXT2PICTO`, `PICTO2TEXT`) declares its input/output `Modalities` and which collate class handles it —
+`AvailableTasks` is the central enum tying everything together: each task (`TEXT2SPEECH`, `TEXT2PICTO`,
+`PICTO2TEXT`, `PICTO2TEXTPICTOSPEECH`, `TEXT2TEXTPICTOSPEECH`) declares its input/output `Modalities`
+(`SPEECH`, `TEXT_INPUT`, `TEXT_OUTPUT`, `PICTO_INPUT`, `PICTO_OUTPUT` — input and output sides are distinct
+members, there is no generic `TEXT`/`PICTO`; speech is output-only) and which collate class handles it —
 both a plain and an `_instruct` variant (chat/instruction-formatted prompts, see
 `data_processing/prompt_instruct.py` for the French prompt templates). When adding a new task or modality,
 this is the file to extend first.

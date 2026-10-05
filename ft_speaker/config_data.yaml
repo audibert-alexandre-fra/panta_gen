@@ -15,9 +15,9 @@ datasets:
       importance: 1
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/data_ft_final_short.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/data_ft_final_short_processed.json"
     nadine_long:
       importance: 1
       task: text2speech
       paths:
-        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/speech2text_long_ft.json"
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/ft_speaker/speech2text_long_ft_processed.json"
