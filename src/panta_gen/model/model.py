@@ -17,6 +17,7 @@ from panta_gen.model.ar_decoder import ArDecoder
 from panta_gen.model.panta_encoder import PantaTextGenerator
 from torch import LongTensor, FloatTensor
 from typing import Any
+from safetensors import safe_open
 from safetensors.torch import _remove_duplicate_names, load_model, save_file
 from panta_gen.training.utils import optimizer_constructor, scheduler_constructor
 from typing_extensions import override
@@ -590,9 +591,19 @@ class PantaMultiModal(PreTrainedModel):
         }
         save_file(state_dict, Path(f"{name_to_save}.safetensors"))
     
-    def load_model_safetensors(self, name_to_load: str) -> tuple[list[str], list[str]]:
-        """ Load a checkpoint (not strict: the tied lm_head of the decoders are not saved). Returns (missing, unexpected) keys """
-        return load_model(self, Path(f"{name_to_load}.safetensors"), strict=False)
+    def load_model_safetensors(self, name_to_load: str, prefixes: tuple[str, ...] | None = None) -> tuple[list[str], list[str]]:
+        """ Load a checkpoint (not strict: the tied lm_head of the decoders are not saved). Returns (missing, unexpected) keys.
+        With prefixes, only the weights starting with one of them are loaded (and missing is restricted to them) """
+        path = Path(f"{name_to_load}.safetensors")
+        if prefixes is None:
+            return load_model(self, path, strict=False)
+        with safe_open(str(path), "pt") as f:
+            state_dict = {k: f.get_tensor(k) for k in f.keys() if k.startswith(prefixes)}
+        missing, unexpected = self.load_state_dict(state_dict, strict=False)
+        # A tied weight is loaded through its partner (lm_head <-> embed_tokens of the decoders)
+        tied = {**self._tied_weights_keys, **{v: k for k, v in self._tied_weights_keys.items()}}
+        missing = [k for k in missing if k.startswith(prefixes) and tied.get(k) not in state_dict]
+        return missing, list(unexpected)
     
     def log_nb_param_model(self):
         param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters()) / 1e6 
