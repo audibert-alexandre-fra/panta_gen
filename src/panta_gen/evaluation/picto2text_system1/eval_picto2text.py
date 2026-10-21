@@ -63,7 +63,21 @@ PANTA_CHECKPOINTS = ["instruct_full_model_fsdp_lr1e6_lrdec1e5", "picto_to_text_f
                      # (jean_zay_instruct/build_picto2text_multiturn.py)
                      "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn",
                      # same data with the explicit transcription prompt (build_picto2text_multiturn_transcrire.py)
-                     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire"]
+                     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire",
+                     # picto2text adapter only (LLM frozen), pictos given by id: one <SPECIAL_20> per picto replaced by
+                     # a picto id embedding initialized from the french lemmas, best lr of jean_zay_ptt_lemma (final step)
+                     "ptt_id_lr5e-3",
+                     # picto2text adapter only (LLM frozen), pictos given as images (latent: frozen vision tower +
+                     # projector + perceiver pooling), best lr of jean_zay_ptt_latent (final step), same base as ptt_id
+                     "ptt_latent_lr5e-5",
+                     # reference checkpoint of the latent instruct grid search (full_model, base pantagruel_v2,
+                     # jean_zay_instruct/launch_latent_lr1e6_lrdec5e6.slurm)
+                     "instruct_latent_lr1e6_lrdec5e6"]
+# Base weights (pre_trained_weights/<name>, training_load_init) and picto_input_mode of the checkpoints that differ
+# from the default (instruct, latent = pictos given as images)
+BASE_WEIGHTS = {"ptt_id_lr5e-3": "instruct_picto", "ptt_latent_lr5e-5": "instruct_picto",
+                "instruct_latent_lr1e6_lrdec5e6": "pantagruel_v2"}
+PICTO_INPUT_MODE = {"ptt_id_lr5e-3": "id"}
 # [train] prompt = the picto2text prompt the checkpoint was trained with (default: PROMPT_INSTRUCT_PICTO2TEXT)
 TRAIN_PROMPT_NAME = {
     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire": "PROMPT_INSTRUCT_PICTO2TEXT_TRANSCRIBE",
@@ -74,6 +88,9 @@ MODEL_LABELS = {
     "picto_to_text_ft_instruct_7e6": "Panta picto_to_text_ft_7e6",
     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn": "Panta lr1e6 p2t_multiturn",
     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn_transcrire": "Panta p2t_multi transcrire",
+    "ptt_id_lr5e-3": "Panta id lemmes lr5e-3",
+    "ptt_latent_lr5e-5": "Panta latent lr5e-5",
+    "instruct_latent_lr1e6_lrdec5e6": "Panta instruct latent lr1e6",
 }
 SPLIT_SEED = 42
 N_POOL = 10
@@ -313,7 +330,9 @@ def load_panta(checkpoint: str, device: str, processor):
     from panta_gen.data_processing import prompt_instruct
     from panta_gen.evaluation.eval_text_to_text_picto_speech_interactive import load_model_instruct
 
-    model = load_model_instruct(checkpoint_name=checkpoint, device=device).to(device).eval()
+    model = load_model_instruct(checkpoint_name=checkpoint, device=device,
+                                base_weights=BASE_WEIGHTS.get(checkpoint, "instruct")).to(device).eval()
+    model.config.picto_input_mode = processor.picto_input_mode
     dtype = next(model.parameters()).dtype
     train_prompt = getattr(prompt_instruct, TRAIN_PROMPT_NAME.get(checkpoint, "PROMPT_INSTRUCT_PICTO2TEXT"))
     logging.info(f"{checkpoint}: [train] prompt {train_prompt!r}")
@@ -322,7 +341,8 @@ def load_panta(checkpoint: str, device: str, processor):
     @torch.no_grad()
     def generate(sample: dict, shots: list[dict], config: dict) -> str:
         messages, pictos = panta_messages(sample, shots, prompts[config["prompt"]], config["prompt_after"])
-        inputs = processor(text=[processor.apply_chat_template(inputs=messages)[0]], images=[pictos],
+        # pictos_input: images in latent mode, picto_ids_input in id mode
+        inputs = processor(text=[processor.apply_chat_template(inputs=messages)[0]], pictos_input=[pictos],
                            return_tensors="pt")
         if inputs["input_ids"].shape[1] > processor.model_max_length:
             raise ValueError(f"Prompt too long: {inputs['input_ids'].shape[1]} tokens")
@@ -335,13 +355,13 @@ def load_panta(checkpoint: str, device: str, processor):
     return model, generate
 
 
-def build_panta_processor(device: str):
+def build_panta_processor(device: str, picto_input_mode: str = "latent"):
     from panta_gen.evaluation.eval_text_to_text_picto_speech_interactive import NB_TOKENS_PER_PICTO, TEXT_MODEL_NAME
     from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
     from panta_gen.processor.base_processor import PantaProcessor
 
     return PantaProcessor(audio_tokenizer=BiCodecPantaTokenizer(device=device), text_model_name=TEXT_MODEL_NAME,
-                          nb_tokens_per_picto=NB_TOKENS_PER_PICTO)
+                          nb_tokens_per_picto=NB_TOKENS_PER_PICTO, picto_input_mode=picto_input_mode)
 
 
 # ------------------------------------------------------------------------------------------------------------ inference
@@ -453,6 +473,8 @@ def write_report(models: list[str], seeds: list[int], shots_list: list[int]) -> 
         "",
         "  Panta : pictos donnés en images (4 tokens [IMG] par picto), pas de prompt system, le prompt est répété dans",
         "  chaque tour user. 0-shot : prompt AVANT les pictos (comme à l'entraînement) ; k >= 1 : prompt APRÈS les pictos.",
+        *[f"  Sauf {MODEL_LABELS.get(m, m)} : pictos donnés par id ({PICTO_INPUT_MODE[m]}, un token par picto remplacé "
+          "par un embedding initialisé depuis les lemmes), même format de prompt." for m in PICTO_INPUT_MODE if m in models],
         "  [train] = prompt d'entraînement (PROMPT_INSTRUCT_PICTO2TEXT), AVANT les pictos dans chaque tour (format exact de l'entraînement) :",
         *indent(PROMPT_INSTRUCT_PICTO2TEXT),
         *[f"    sauf {MODEL_LABELS.get(m, m)} ({name}) : {getattr(prompt_instruct, name)}"
@@ -511,10 +533,14 @@ def main() -> None:
         raise ValueError(f"At most {N_POOL} shots (size of the few-shot pool)")
 
     if not args.report_only:
-        processor = None
+        processors = {}  # one per picto_input_mode
         for model_name in args.models:
-            if model_name != MISTRAL and processor is None:
-                processor = build_panta_processor(args.device)
+            processor = None
+            if model_name != MISTRAL:
+                mode = PICTO_INPUT_MODE.get(model_name, "latent")
+                if mode not in processors:
+                    processors[mode] = build_panta_processor(args.device, mode)
+                processor = processors[mode]
             run_model(model_name, args.seeds, args.shots, args.device, processor, args.prompts)
     # The report always includes all the models (results of other jobs, "-" when missing)
     models = list(dict.fromkeys([MISTRAL] + PANTA_CHECKPOINTS + args.models))

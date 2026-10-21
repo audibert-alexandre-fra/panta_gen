@@ -1,0 +1,88 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+  # LATENT encoding: picto images -> vision tower + projector + perceiver pooling (all frozen in full_model)
+  picto_input_mode: "latent"
+
+
+training:
+  seed: 50
+  # batch_size is per GPU: global batch = batch_size * nb_gpus = 8 * 8 = 64
+  batch_size: 8
+  gradient_accumulation_steps: 2
+  batch_size_val: 4
+  experiment_name: "instruct_latent_grid_lr"
+  run_name: "instruct_latent_lr1e6_lrdec5e6"
+  # Everything trained except the picto encoder, the llm is frozen on the fly for text2speech / text2picto
+  training_type: "full_model"
+  # llm (language model + lm_head): low lr for a full fine-tuning of the 8B (grid: 2e-6, 1e-6, 7e-7)
+  learning_rate: 0.000001
+  learning_rate_adapter: 0.00001 # not used in full_model (picto adapter is frozen)
+  # audio and picto decoders (grid: 1e-5, 5e-6, 2e-6)
+  learning_rate_decoder: 0.000005
+  # Each scheduler only steps when its module is updated: nb_steps is scaled by the ratio of tasks training the module
+  nb_steps: 1600
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 80
+  gradient_clip: 1.0
+  min_learning_rate: 0.0000001
+  init_model:
+    from_scratch: false
+    name: null
+  steps_evaluate_model: 250
+  apply_upsampling: true
+  steps_save_model: 250
+  log_training_steps: true
+  sampling_speaker_token: 0
+  # pantagruel_v1 + trained latent picto encoder (projector + perceiver pooling)
+  training_load_init: "pantagruel_v2"
+  type_ddp: "jeanzay"
+
+datasets:
+  nb_samples_val: 256
+  datasets:
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/cosmo_diverse_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/gute_diverse_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/propicto_commonvoice_diverse_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/viki_diverse_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/wikihow_diverse_picto2text.parquet"
+    text2picto:
+      importance: 1
+      task: text2picto
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block0picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block1picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block2picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block3picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block4picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block5picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block6picto_final_processed.parquet"
+    text2speech:
+      importance: 1
+      task: text2speech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_tts/nadine_long.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_tts/nadine_short.parquet"
+    picto2textpictospeech:
+      importance: 1
+      task: picto2textpictospeech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/panta_instruct_picto2textpictospeech.parquet"
+    text2textpictospeech:
+      importance: 1
+      task: text2textpictospeech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_instruct/data_instruct/panta_instruct_text2textpictospeech.parquet"

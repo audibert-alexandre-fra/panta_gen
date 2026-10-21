@@ -31,12 +31,14 @@ TEXT_MODEL_NAME = "mistralai/Ministral-3-8B-Instruct-2512"
 NB_TOKENS_PER_PICTO = 4
 
 
-def load_model_instruct(checkpoint_name: str, device: torch.device) -> PantaMultiModal:
+def load_model_instruct(checkpoint_name: str, device: torch.device, base_weights: str = "instruct") -> PantaMultiModal:
     """ Build the instruct architecture and load the weights of a training checkpoint (training/checkpoints/<name>.safetensors)
 
     Args:
         checkpoint_name (str): Name of the checkpoint without the .safetensors extension
         device (torch.device): Device to use
+        base_weights (str, optional): Folder of pre_trained_weights the checkpoint was trained from
+            (its training_load_init). Defaults to "instruct".
 
     Returns:
         PantaMultiModal: Model in eval mode
@@ -45,12 +47,12 @@ def load_model_instruct(checkpoint_name: str, device: torch.device) -> PantaMult
     checkpoint_path = current_path.parent / "training" / "checkpoints" / checkpoint_name
     if not checkpoint_path.with_suffix(".safetensors").exists():
         raise FileNotFoundError(f"Checkpoint {checkpoint_path}.safetensors not found")
-    model = PantaMultiModal.from_pretrained(str(current_path.parent / "pre_trained_weights" / "instruct"), local_files_only=True)
+    model = PantaMultiModal.from_pretrained(str(current_path.parent / "pre_trained_weights" / base_weights), local_files_only=True)
     # Tied weights (lm_head of the decoders) are not saved by save_model_fsdp: they are shared with embed_tokens
     missing, unexpected = model.load_model_safetensors(str(checkpoint_path))
     missing = [key for key in missing if key not in model._tied_weights_keys]
     if missing:
-        logging.warning(f"{len(missing)} missing keys in the checkpoint (kept from pre_trained_weights/instruct): {missing[:10]}")
+        logging.warning(f"{len(missing)} missing keys in the checkpoint (kept from pre_trained_weights/{base_weights}): {missing[:10]}")
     if unexpected:
         logging.warning(f"{len(unexpected)} unexpected keys in the checkpoint (ignored): {unexpected[:10]}")
     model.to(device)

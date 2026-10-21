@@ -349,6 +349,67 @@ def set_seed(seed: int=42) -> None:
     torch.backends.cudnn.benchmark = False
 
 
+# Instruct tasks: text, picto and speech outputs in the same forward
+INSTRUCT_TASKS = (AvailableTasks.PICTO2TEXTPICTOSPEECH, AvailableTasks.TEXT2TEXTPICTOSPEECH)
+
+
+def clip_grad_norm_per_module(model: nn.Module, task: AvailableTasks, max_norm: float) -> dict[str, torch.Tensor]:
+    """ Clip the gradient norm, independently per module for the instruct tasks.
+
+    For an instruct task, the text model (llm + lm_head), the audio decoder and the picto decoder are clipped
+    separately: the norm of one module (e.g. the large norm of the audio decoder) does not shrink the update of the
+    others. For the other tasks, the gradient norm is clipped globally over the whole model.
+
+    Collective with FSDP (DTensor gradients): every rank must call it, with the same task.
+
+    Returns:
+        dict[str, torch.Tensor]: norm of the gradients before clipping, per module ("total" for the non-instruct tasks)
+    """
+    if task in INSTRUCT_TASKS:
+        groups = {
+            "text": model.text_model.parameters(),
+            "audio": model.decoder_audio.parameters(),
+            "picto": model.decoder_picto.parameters(),
+        }
+    else:
+        groups = {"total": model.parameters()}
+    # The parameters without gradient (frozen, or not used by the task) are ignored by clip_grad_norm_
+    return {name: torch.nn.utils.clip_grad_norm_(params, max_norm=max_norm) for name, params in groups.items()}
+
+
+class EmaLossNormalizer:
+    """ Dynamic normalization of the losses of the instruct tasks by an exponential moving average (EMA) of each loss.
+
+    w_k = K * (1 / ema_k) / sum_i (1 / ema_i), with K the number of losses of the task: the weights sum to K, so the
+    scale of the step stays the one of the plain mean (the llm optimizer is shared with the non-instruct tasks).
+    Since the EMA is not in the graph, the gradient of w_k * L_k is ~ grad(log L_k): each modality counts by its
+    relative progress, whatever the scale of its loss (e.g. audio ~5 vs text ~0.6).
+
+    The EMA is kept per task and updated once per step of the task. The losses given to update must be averaged over
+    the ranks, so that the weights are the same on every rank.
+    """
+    def __init__(self, beta: float = 0.9) -> None:
+        self.beta = beta
+        self.ema: dict[AvailableTasks, dict[str, float]] = defaultdict(dict)
+
+    def weights(self, task: AvailableTasks) -> dict[str, float] | None:
+        """ Weights of the losses of the task, None (= plain mean) for a non-instruct task or before its first step"""
+        if task not in INSTRUCT_TASKS or not self.ema[task]:
+            return None
+        inverse = {k: 1.0 / v for k, v in self.ema[task].items()}
+        total = sum(inverse.values())
+        return {k: len(inverse) * v / total for k, v in inverse.items()}
+
+    def update(self, task: AvailableTasks, losses: dict[str, float]) -> None:
+        """ Update the EMA of the losses of an instruct task with the losses of the current step"""
+        if task not in INSTRUCT_TASKS:
+            return
+        ema = self.ema[task]
+        for k, v in losses.items():
+            # First step of the task: the EMA starts at the current loss
+            ema[k] = v if k not in ema else self.beta * ema[k] + (1 - self.beta) * v
+
+
 def display_learning_rate(dict_optimizers: dict[str, list[torch.optim.Optimizer]]) -> dict:
     """Displays the learning rate of the optimizers."""
     output_dict = {}
