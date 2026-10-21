@@ -4,9 +4,10 @@ for the two combo tasks:
     - picto2textpictospeech: picto question -> text, pictograms and speech
 
 Usage (from src/panta_gen/evaluation/):
-    python eval_instruct_test.py <checkpoint_name>
+    python eval_instruct_test.py <checkpoint_name> [--base_weights pantagruel_v2]
 
 <checkpoint_name> is the name of the checkpoint in training/checkpoints, without .safetensors.
+--base_weights is the pre_trained_weights folder the checkpoint was trained from (its training_load_init), default instruct.
 
 Outputs in eval_instruct_test/<checkpoint_name>/:
     - audio/: flat folder with <n>.wav / <n>.txt pairs for text2textpictospeech, <n> is the index of the sample in the
@@ -140,7 +141,12 @@ def save_audio(
     (folder / f"{index}.txt").write_text(output["text"])
 
 
-def main(checkpoint_name: str, max_examples: int | None = None, device: torch.device | None = None) -> Path:
+def main(
+        checkpoint_name: str,
+        max_examples: int | None = None,
+        device: torch.device | None = None,
+        base_weights: str = "instruct"
+    ) -> Path:
     """ Run both combo tasks on the test set and return the path of results.jsonl """
     device = device if device is not None else get_available_device()
     processor = PantaProcessor(
@@ -149,7 +155,7 @@ def main(checkpoint_name: str, max_examples: int | None = None, device: torch.de
         nb_tokens_per_picto=NB_TOKENS_PER_PICTO,
     )
     logging.info(f"Loading checkpoint {checkpoint_name} on {device}")
-    model = load_model_instruct(checkpoint_name=checkpoint_name, device=device)
+    model = load_model_instruct(checkpoint_name=checkpoint_name, device=device, base_weights=base_weights)
     # SPEAKER_TOKENS are the raw BiCodec codes (nadine voice), shifted by speaker_offset as in process_input at training
     global_tokens = (SPEAKER_TOKENS + processor.audio_tokenizer.speaker_offset).reshape(1, -1).to(device)
 
@@ -194,5 +200,7 @@ def main(checkpoint_name: str, max_examples: int | None = None, device: torch.de
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Inference of both combo tasks on the french_instruct test set")
     parser.add_argument("checkpoint", type=str, help="Name of the checkpoint in training/checkpoints, without .safetensors")
+    parser.add_argument("--base_weights", type=str, default="instruct",
+                        help="Folder of pre_trained_weights the checkpoint was trained from (its training_load_init)")
     args = parser.parse_args()
-    main(checkpoint_name=args.checkpoint)
+    main(checkpoint_name=args.checkpoint, base_weights=args.base_weights)

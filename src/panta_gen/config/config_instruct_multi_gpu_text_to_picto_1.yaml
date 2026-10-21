@@ -22,19 +22,19 @@ training:
   learning_rate: 0.0005
   learning_rate_adapter: 0.0005
   learning_rate_decoder: 0.00002
-  nb_steps: 50000
+  nb_steps: 20000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 5000
+  nb_warmup_steps: 2000
   gradient_clip: 1.0
   min_learning_rate: 0.0000005
   init_model:
     from_scratch: true
     name: null
-  steps_evaluate_model: 5000
+  steps_evaluate_model: 2000
   apply_upsampling: true
-  steps_save_model: 5000
+  steps_save_model: 2000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
@@ -44,15 +44,23 @@ training:
   single_task: true
 
 datasets:
-  nb_samples_val: 128
+  nb_samples_val: 258
   datasets:
     text2picto:
       importance: 1
       task: text2picto
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/cosmopedia_picto.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/gutenberg_picto.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/vikidia_picto.parquet"
         - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/arasaac-lexicon-multi_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_picto.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/cosmo_annotated_chunk_block0picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/cosmo_annotated_chunk_block1picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/gute_annotated_chunkpicto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/viki_annotated_chunkpicto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block0picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block1picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block2picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block3picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block4picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block5picto_final_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ttp/data/wikihow_annotated_chunk_block6picto_final_processed.parquet"
+  
   

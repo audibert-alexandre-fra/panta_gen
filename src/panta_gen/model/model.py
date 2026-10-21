@@ -172,7 +172,13 @@ class PantaMultiModalOutput:
         assert len(self.to_dict()) != self.nb_tasks, " The length of the dict should be equal to the numbers of tasks"
         return sum(value for value in self.to_dict().values()) / len(self.to_dict())
     
-    def compute_loss(self, task: AvailableTasks, training_type: Training_type) -> float:
+    def compute_loss(self, task: AvailableTasks, training_type: Training_type, weights: dict[str, float] | None = None) -> float:
+        """ Loss of the task. In full_model, (weighted) mean of the losses of the output modalities of the task.
+
+        Args:
+            weights (dict[str, float] | None): weight per loss ("text_loss", "audio_loss", "picto_loss"), only used in
+                full_model. None = plain mean.
+        """
         if training_type == "adapter_decoder" or training_type == "encoder_decoder":
             if task == AvailableTasks.PICTO2TEXT:
                 return self.compute_avg_loss()
@@ -186,19 +192,21 @@ class PantaMultiModalOutput:
                 raise NotImplementedError(f" The current training {task} is not implemented")
         elif training_type == "full_model":
             # One loss per output modality of the task (the llm is trained through text_loss only for text outputs)
-            losses = []
+            losses = {}
             if Modalities.TEXT_OUTPUT in task.value.outputs:
                 assert self.text_loss is not None
-                losses.append(self.text_loss)
+                losses["text_loss"] = self.text_loss
             if Modalities.SPEECH in task.value.outputs:
                 assert self.audio_loss is not None
-                losses.append(self.audio_loss)
+                losses["audio_loss"] = self.audio_loss
             if Modalities.PICTO_OUTPUT in task.value.outputs:
                 assert self.picto_loss is not None
-                losses.append(self.picto_loss)
+                losses["picto_loss"] = self.picto_loss
             if len(losses) == 0:
                 raise NotImplementedError(f" The current training {task} is not implemented")
-            return sum(losses) / len(losses)
+            if weights is None:
+                weights = {k: 1.0 for k in losses}
+            return sum(weights[k] * v for k, v in losses.items()) / len(losses)
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
 

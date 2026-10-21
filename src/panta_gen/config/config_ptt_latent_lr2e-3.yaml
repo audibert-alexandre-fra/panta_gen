@@ -1,0 +1,70 @@
+model:
+  text_model:
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+  # LATENT encoding: picto images -> vision tower (frozen) + projector + perceiver pooling (trained)
+  picto_input_mode: "latent"
+
+
+training:
+  seed: 50
+  batch_size: 64
+  gradient_accumulation_steps: 16
+  batch_size_val: 4
+  model_text: "mistralai/Ministral-3-8B-Instruct-2512"
+  experiment_name: "ptt_latent_lr2e-3"
+  run_name: "ptt_latent_lr2e-3"
+  training_type: "adapter_decoder"
+  learning_rate: 0.002 # lr search: 2e-3
+  learning_rate_adapter: 0.002
+  learning_rate_decoder: 0.002
+  nb_steps: 24000
+  weight_decay: 0.01
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 2000
+  gradient_clip: 1.0
+  min_learning_rate: 0.0000005
+  init_model:
+    from_scratch: true
+    name: null
+  steps_evaluate_model: 2000
+  apply_upsampling: false
+  steps_save_model: 2000
+  log_training_steps: false
+  sampling_speaker_token: 0
+  instruct_tuning: true
+  training_load_init: "instruct_picto" # same base model for latent and id
+  type_ddp: "jeanzay"
+  continue_training: false
+  single_task: true
+
+datasets:
+  nb_samples_val: 256
+  datasets:
+    picto2text:
+      importance: 1
+      task: picto2text
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/arasaac-lexicon-multi_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/cosmo_annotated_chunk_block0picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/cosmo_annotated_chunk_block1picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/gute_annotated_chunkpicto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/propicto-commonvoice_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/viki_annotated_chunkpicto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block0picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block1picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block2picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block3picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block4picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block5picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt_latent/pretokenized_picto2text_latent/wikihow_annotated_chunk_block6picto_final_processed_picto2text.parquet"
+
+
+  

@@ -13,28 +13,28 @@ model:
 training:
   seed: 50
   batch_size: 64
-  gradient_accumulation_steps: 8
+  gradient_accumulation_steps: 32
   batch_size_val: 4
   model_text: "mistralai/Ministral-3-8B-Instruct-2512"
-  experiment_name: "picto_to_text_ft_instruct5e6"
-  run_name: "picto_to_text_ft_instruct_fina5e6"
+  experiment_name: "picto_to_text_ft_instruct_7e6"
+  run_name: "picto_to_text_ft_instruct_7e6"
   training_type: "encoder_decoder"
-  learning_rate: 0.000005
-  learning_rate_adapter: 0.000005
-  learning_rate_decoder: 0.000005
+  learning_rate: 0.000007
+  learning_rate_adapter: 0.000007
+  learning_rate_decoder: 0.000007
   nb_steps: 10000
   weight_decay: 0.01
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
-  nb_warmup_steps: 500
+  nb_warmup_steps: 1000
   gradient_clip: 1.0
-  min_learning_rate: 0.0000001
+  min_learning_rate: 0.0000005
   init_model:
-    from_scratch: false
-    name: "picto_to_text_ft_instruct_final"
-  steps_evaluate_model: 2000
-  apply_upsampling: false
-  steps_save_model: 2000
+    from_scratch: true
+    name: picto_to_text_adapter_instruct_4e5
+  steps_evaluate_model: 1000
+  apply_upsampling: true
+  steps_save_model: 1000
   log_training_steps: false
   sampling_speaker_token: 0
   instruct_tuning: true
@@ -50,12 +50,19 @@ datasets:
       importance: 1
       task: picto2text
       paths:
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data_parquet/arasaac-lexicon-multi_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data_parquet/panta_picto_vikidia_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data_parquet/panta_picto_cosmopedia_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data_parquet/panta_picto_gutenberg_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data_parquet/propicto-commonvoice_processed.parquet"
-        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data_parquet/panta_picto_wikihow_processed.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/arasaac-lexicon-multi_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/cosmo_annotated_chunk_block0picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/cosmo_annotated_chunk_block1picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/gute_annotated_chunkpicto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/propicto-commonvoice_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/viki_annotated_chunkpicto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block0picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block1picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block2picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block3picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block4picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block5picto_final_processed_picto2text.parquet"
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ptt/data/wikihow_annotated_chunk_block6picto_final_processed_picto2text.parquet"
 
 
   
