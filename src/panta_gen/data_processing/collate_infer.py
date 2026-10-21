@@ -38,8 +38,8 @@ class TextToAllInfer:
             padding=True
         )
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
@@ -76,8 +76,8 @@ class PictoToaAllInfer:
             padding=True
         )
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
@@ -106,8 +106,8 @@ class SpeechToAllInfer:
         sampling_rate = self.processor.feature_extractor.sampling_rate
         # Preprocess the audio to obtain the desire sampling rate for our model
         audio = [
-            audio_preprocess(audio_path=single_input["speech_path"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path"], list) else
-            audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
+            audio_preprocess(audio_path=single_input["speech_path_input"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path_input"], list) else
+            audio_preprocess(audio_path=single_input["speech_path_input"][1], tar_path=single_input["speech_path_input"][0], sample_rate_expected=sampling_rate)
             for single_input in batch
         ]
         # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
@@ -125,8 +125,8 @@ class SpeechToAllInfer:
         batch_enc['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
         batch_enc['input_features'] = audio_process['input_features']
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
@@ -188,8 +188,8 @@ class Text2PictoInstruct:
         batch_enc["labels"] = labels
 
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path_output", None) is not None:
             ground_truth["pictos_path_output"] = [single_input["pictos_path_output"] for single_input in batch]
         if batch[0].get("text_input", None) is not None:
@@ -239,8 +239,8 @@ class PictoToaAllInferInstruct:
             padding=True
         )
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
@@ -273,7 +273,7 @@ class SpeechToAllInferInstruct:
                         {"role": "user", 
                             "content": [
                                 {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
-                                {"type": "audio", "speech_path": single_input["speech_path"]}
+                                {"type": "audio", "speech_path": single_input["speech_path_input"]}
                             ]
                         },
                     ]
@@ -294,8 +294,8 @@ class SpeechToAllInferInstruct:
         batch_enc.update(dict_audio_features)
 
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
@@ -360,8 +360,8 @@ class Text2SpeechInstruct:
         batch_enc["labels"] = labels
 
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:
@@ -479,8 +479,8 @@ class PictoToaAllInferInstructGenerate:
             padding=True
         )
         ground_truth = {}
-        if batch[0].get("speech_path", None) is not None:
-            ground_truth["speech"] = [single_input["speech_path"] for single_input in batch]
+        if batch[0].get("speech_path_output", None) is not None:
+            ground_truth["speech"] = [single_input["speech_path_output"] for single_input in batch]
         if batch[0].get("pictos_path", None) is not None:
             ground_truth["pictos_path"] = [single_input["pictos_path"] for single_input in batch]
         if batch[0].get("text", None) is not None:

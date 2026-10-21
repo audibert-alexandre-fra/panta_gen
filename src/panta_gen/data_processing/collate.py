@@ -7,7 +7,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_SPEECH_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 
@@ -111,8 +111,8 @@ class SpeechToTextCollate(PantaCollate):
         sampling_rate = processor.feature_extractor.sampling_rate
         # Preprocess the audio to obtain the desire sampling rate for our model
         audio = [
-            audio_preprocess(audio_path=single_input["speech_path"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path"], list) else
-            audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
+            audio_preprocess(audio_path=single_input["speech_path_input"], sample_rate_expected=sampling_rate) if not isinstance(single_input["speech_path_input"], list) else
+            audio_preprocess(audio_path=single_input["speech_path_input"][1], tar_path=single_input["speech_path_input"][0], sample_rate_expected=sampling_rate)
             for single_input in batch
         ]
         # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
@@ -175,7 +175,7 @@ class TextToSpeechCollate(PantaCollate):
         # We use our audio tokenizer to process the speech input for our decoder
         tokens = processor.audio_tokenizer.process_input(
             nb_text_token=(labels["labels"] != -100).sum(dim=1), # Text the number of real text token for each sample in the batch
-            audio_paths=[single_input["speech_path"] for single_input in batch]
+            audio_paths=[single_input["speech_path_output"] for single_input in batch]
         )
         # Truncate to the maximum length
         tokens = tokens[:, :processor.model_max_length]
@@ -221,7 +221,7 @@ class TextToSpeechCollateFT(PantaCollate):
         # We use our audio tokenizer to process the speech input for our decoder
         tokens = self.processor.audio_tokenizer.process_input(
             nb_text_token=batch_enc["attention_mask"].sum(dim=1),
-            audio_paths=[single_input["speech_path"] for single_input in batch],
+            audio_paths=[single_input["speech_path_output"] for single_input in batch],
             global_tokens_conditioning=self.audio_token
         )
         # Truncate to the maximum length
@@ -324,7 +324,7 @@ class SpeechToTextInstructCollate(PantaCollate):
                         {"role": "user", 
                             "content": [
                                 {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
-                                {"type": "audio", "speech_path": single_input["speech_path"]}
+                                {"type": "audio", "speech_path": single_input["speech_path_input"]}
                         ]
                         },
                         {"role": "assistant", 
@@ -409,7 +409,7 @@ class TextToSpeechInstructCollate(PantaCollate):
         # We use our audio tokenizer to process the speech input for our decoder need to build te
         tokens = processor.audio_tokenizer.process_input(
             nb_text_token=(labels != -100).int().sum(dim=1),
-            audio_paths=[single_input["speech_path"] for single_input in batch]
+            audio_paths=[single_input["speech_path_output"] for single_input in batch]
         )
         # Truncate to the maximum length
         tokens = tokens[:, :processor.model_max_length]
@@ -553,7 +553,7 @@ class TextToSpeechInstructCollateStaticSpeaker(PantaCollate):
         # We use our audio tokenizer to process the speech input for our decoder need to build te
         tokens = self.processor.audio_tokenizer.process_input(
             nb_text_token=(labels != -100).int().sum(dim=1),
-            audio_paths=[single_input["speech_path"] for single_input in batch],
+            audio_paths=[single_input["speech_path_output"] for single_input in batch],
             global_tokens_conditioning=self.tokens_speaker
         )
         # Truncate to the maximum length
@@ -645,7 +645,7 @@ class PictoToTextPictoSpeechInstructCollate(PantaCollate):
         # We use our audio tokenizer to process the speech input for our decoder
         tokens = processor.audio_tokenizer.process_input(
             nb_text_token=(labels["labels"] != -100).sum(dim=1), # Text the number of real text token for each sample in the batch
-            audio_paths=[single_input["speech_path"] for single_input in batch]
+            audio_paths=[single_input["speech_path_output"] for single_input in batch]
         )
         # Truncate to the maximum length
         tokens = tokens[:, :processor.model_max_length]
@@ -735,7 +735,7 @@ class TextToTextPictoSpeechInstructCollate(PantaCollate):
         # We use our audio tokenizer to process the speech input for our decoder
         tokens = processor.audio_tokenizer.process_input(
             nb_text_token=(labels["labels"] != -100).sum(dim=1), # Text the number of real text token for each sample in the batch
-            audio_paths=[single_input["speech_path"] for single_input in batch]
+            audio_paths=[single_input["speech_path_output"] for single_input in batch]
         )
         # Truncate to the maximum length
         tokens = tokens[:, :processor.model_max_length]
@@ -743,6 +743,101 @@ class TextToTextPictoSpeechInstructCollate(PantaCollate):
         batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
         batch_enc["input_ids_speech"] = tokens
 
+
+        #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
+        # and tokens for accoustic representation
+        labels_speech = torch.clone(tokens)
+        labels_speech[
+            (labels_speech < processor.audio_tokenizer.min_index_to_predict) &
+            (labels_speech != processor.audio_tokenizer.special_token.EOS_SEM)
+        ] = -100
+        labels["labels_speech"] = labels_speech
+        batch_enc.update(labels)
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc
+
+
+class SpeechToTextPictoSpeechInstructCollate(PantaCollate):
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ The collate takes as input a speech question, and try to answere it in all modalities
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        # We add special token to have in text decoding [AUDIO][TEXT][TEXT][TEXT]
+        ##### Input Speech, and Output text #####
+        all_text = []
+        all_audio_features = []
+        for single_input in batch:
+            text, audio_feature = processor.apply_chat_template(
+                    inputs = [
+                        {"role": "user",
+                            "content": [
+                                {"type": "text", "text": PROMPT_ANSWER_SPEECH_QUESTION},
+                                {"type": "audio", "speech_path": single_input["speech_path_input"]}
+                        ]
+                        },
+                        {"role": "assistant",
+                            "content": [
+                                {"type": "text", "text": single_input["text_output"]},
+                            ]
+                        }
+                    ]
+                )
+            all_text.append(text)
+            all_audio_features.append(audio_feature)
+        batch_enc = processor(
+            text=all_text,
+            return_tensors="pt",
+            truncation=True,
+            max_length=processor.model_max_length,
+            padding=True
+        )
+        # merge input features for the audio and mask
+        batch_enc['input_features'] = torch.cat([audio_feature[0]['input_features'] for audio_feature in all_audio_features], dim=0)
+        batch_enc['attention_mask_audio_encoder'] = torch.cat([audio_feature[0]['attention_mask'] for audio_feature in all_audio_features], dim=0)
+        labels = {}
+        labels["labels"] = torch.clone(batch_enc["input_ids"]) # catch inputs ids
+        # catch the end of instruct position due to the fact that it is an instruct model and that we do not want to train
+        # The llm model on the instruction
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels["labels"]):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels["labels"][i, :inst_end_pos + 1] = -100
+
+        ##### Output Picto #####
+        # Produce only
+        picto_output_encoding = processor.encode_picto(
+            images=[single_input["pictos_path_output"] for single_input in batch],
+            add_special_text_token=(labels["labels"] != -100).sum(dim=1).tolist()
+        )
+        batch_enc.update(picto_output_encoding)
+        labels_pictos = torch.clone(batch_enc["input_ids_picto"])
+        labels_pictos[
+            (labels_pictos == processor.image_processor.pad_token_id) |
+            (labels_pictos == processor.image_processor.text_token_id) |
+            (labels_pictos == processor.image_processor.bos_token_id)
+        ] = -100
+        # Ignore padding and text tokens
+        labels["labels_picto"] = labels_pictos
+
+        ##### Output Speech #####
+        # We use our audio tokenizer to process the speech output for our decoder
+        tokens = processor.audio_tokenizer.process_input(
+            nb_text_token=(labels["labels"] != -100).sum(dim=1), # Text the number of real text token for each sample in the batch
+            audio_paths=[single_input["speech_path_output"] for single_input in batch]
+        )
+        # Truncate to the maximum length
+        tokens = tokens[:, :processor.model_max_length]
+        # In our model everything is left padding (or at least should be) the only token for attention is pad
+        batch_enc["attention_mask_audio"] = (tokens != processor.pad_token_id_audio).long()
+        batch_enc["input_ids_speech"] = tokens
 
         #  Add labels for speech. We should remove all index below are threshold which should correspond to special tokens
         # and tokens for accoustic representation

@@ -117,7 +117,8 @@ def test_type(model):
     assert model.dtype == torch.bfloat16
 
 def test_type(model_instruct):
-    assert model_instruct.dtype == torch.bfloat16
+    # The test model is the float32 checkpoint (conftest.py)
+    assert model_instruct.dtype == torch.float32
 
 
 

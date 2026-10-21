@@ -31,9 +31,9 @@ def test_dataset_getitem(dataset):
     sample = dataset[0]
     assert isinstance(sample, dict)
     assert "text_output" in sample
-    assert "speech_path" in sample
+    assert "speech_path_input" in sample
     assert isinstance(sample["text_output"], str)
-    assert isinstance(sample["speech_path"], (str, Path))
+    assert isinstance(sample["speech_path_input"], (str, Path))
 
 
 def test_dataset_getitem_all_indices(dataset):

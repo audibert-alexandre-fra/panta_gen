@@ -41,7 +41,8 @@ def test_compare_initiale_backbone_audio(dataloader, model_instruct):
     name_model = "openai/whisper-large-v3"
     audio_projector_ref = AutoModelForSpeechSeq2Seq.from_pretrained(name_model, local_files_only=True)
     audio_projector_ref = audio_projector_ref.model.encoder
-    audio_projector_ref.to(dtype=torch.bfloat16).to(dtype=torch.float32)
+    # The test model is in float32: the whisper weights (fp16) are exact, no rounding of the reference
+    audio_projector_ref.to(dtype=torch.float32)
     audio_projector_ref.eval()
     model_instruct.to(dtype=torch.float32)
     model_instruct.eval()

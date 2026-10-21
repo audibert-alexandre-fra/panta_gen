@@ -82,7 +82,7 @@ def process_json(json_path: str, processor: PantaProcessor, name_json: str) -> N
                 if not process_text(single_data[key]):
                     valide = False
                     continue
-            elif key == "speech_path":
+            elif key in ("speech_path", "speech_path_input", "speech_path_output"):
                 if not process_speech(single_data[key]):
                     valide = False
                     continue

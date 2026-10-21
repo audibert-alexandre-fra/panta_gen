@@ -9,6 +9,7 @@ from transformers import AutoProcessor, WhisperFeatureExtractor
 from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
+from panta_gen.data_processing.prompt_instruct import SYSTEM_PROMPT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
 from torch import nn
@@ -195,16 +196,28 @@ class PantaProcessor(ProcessorMixin):
 
     def apply_chat_template(self, inputs: list[dict]) -> str:
         """ Apply chat template to the inputs
-        
+
+        Mistral instruct template: [SYSTEM_PROMPT]...[/SYSTEM_PROMPT][INST]...[/INST]answer</s>, the bos token is added
+        by the tokenizer.
+
+        By definition, our SYSTEM_PROMPT (panta_gen.data_processing.prompt_instruct) is ALWAYS used: it is added by
+        default at the beginning of every conversation, for all the tasks, in training and in inference. There is no
+        choice: a "system" message in inputs is refused, the system prompt can only be changed in prompt_instruct.py.
+        It is masked in the labels (everything up to the last [/INST] is ignored by the collates).
+
         Args:
-            inputs (list[dict]): List of dict with keys "role" and "content"
+            inputs (list[dict]): List of dict with keys "role" ("user" or "assistant") and "content"
+
+        Raises:
+            ValueError: Unknown role, "system" role, or more than one audio / pictos list in a message
 
         Returns:
             str: Formatted string with chat template
         """
-        formatted_inputs = ""
+        # Our system prompt is imposed for every conversation
+        formatted_inputs = "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT]"
         audio_outputs = []
-        
+
         for input in inputs:
             role = input["role"]
             content = input["content"]
@@ -216,6 +229,8 @@ class PantaProcessor(ProcessorMixin):
                 raise ValueError("Only one audio per message is supported")
             if pictos_count > 1:
                 raise ValueError("Only one pictos list per message is supported")
+            if role == "system":
+                raise ValueError("The system prompt is imposed (SYSTEM_PROMPT in prompt_instruct.py), it can not be given in inputs")
             if role not in ["user", "assistant"]:
                 raise ValueError(f"Unknown role {role}")
             ###

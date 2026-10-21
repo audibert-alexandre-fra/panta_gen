@@ -10,10 +10,11 @@ output).
 
 **Target objective (branch `feat/training_instruct`, in progress):** an instruct model that takes text,
 pictograms or speech as input and produces text, speech and pictograms simultaneously, still through the
-thinker/talker architecture. Training revolves around two main "combo" tasks:
+thinker/talker architecture. Training revolves around three main "combo" tasks:
 
 - `picto2textpictospeech` — pictograms in, {text, pictograms, speech} out
 - `text2textpictospeech` — text in, {text, pictograms, speech} out
+- `speech2textpictospeech` — speech in, {text, pictograms, speech} out
 
 The four original single-output tasks remain as auxiliary training tasks:
 
@@ -22,10 +23,10 @@ The four original single-output tasks remain as auxiliary training tasks:
 - `text2picto` (text → pictogram/AAC symbol sequence)
 - `picto2text`
 
-For the two combo tasks, the whole model (LLM + both decoder heads) is trained except the pictogram
-*encoder*, which stays frozen. For `text2picto` and `text2speech`, the LLM is frozen and only the relevant
+For the combo tasks, the whole model (LLM + both decoder heads) is trained except the pictogram
+*encoder* and the speech *encoder* (Whisper, only its `audio_adapter` is trained), which stay frozen. For `text2picto` and `text2speech`, the LLM is frozen and only the relevant
 decoder head is trained. Speech is both an *input* modality (Whisper encoder + `audio_adapter`, used by
-`speech2text`) and an *output* modality produced by `decoder_audio`. The speech input encoder was removed
+`speech2text` / `speech2textpictospeech`) and an *output* modality produced by `decoder_audio`. The speech input encoder was removed
 for a while (commit `9b089cb5`) and then restored on top of the current pipeline (see roadmap).
 
 This is a significant architectural change, not an incremental feature: it touches the data pipeline
@@ -76,6 +77,15 @@ note) so this file stays the single source of truth for where the migration stan
       config `openai/whisper-large-v3` et `PantaMultiModal.from_pretrained` y charge les poids
       Whisper pré-entraînés (l'adapter reste aléatoire). Les collates d'inférence speech gardent les
       anciennes clés (`text`, `pictos_path`) comme leurs voisins (cf. item « Collate d'inférence »).
+- [x] Ajout de la tâche `speech2textpictospeech` (question orale → texte + pictos + parole) :
+      `Modalities.SPEECH` séparé en `SPEECH_INPUT` (`speech_path_input`) / `SPEECH_OUTPUT`
+      (`speech_path_output`) dans tout le pipeline (collates, pré-tokenisation, inférence,
+      `process_json`, `model.py`) ; collates `SpeechToTextPictoSpeechInstructCollate(PreTokenize)`,
+      prompt `PROMPT_ANSWER_SPEECH_QUESTION` ; données d'exemple
+      `data_exemples/speech_to_text_picto_speech.json` (les JSON d'exemple gardent aussi l'ancienne
+      clé `speech_path`). **Les JSON de données réels doivent être migrés** vers
+      `speech_path_input`/`speech_path_output` (et re-pré-tokenisés). Fixture de test `model_instruct`
+      → `pre_trained_weights/instruct_fp32` chargé en fp32 (`model/save_reload_model.py`).
 - [ ] Mise à jour de la boucle d'entraînement :
     - Note : `UnifiedPantaDataset.modality_ratio()`, `PantaMultiModal._get_optimizers_schedulers` et
       `build_sub_batch` (`training/utils.py`) utilisaient encore les anciens `Modalities.TEXT`/`PICTO` →
@@ -179,10 +189,11 @@ often each modality appears in the training mix (`ModalityInfo` from `dataset_tr
 ### Tasks & modalities (`src/panta_gen/data_processing/base_dataset.py`)
 
 `AvailableTasks` is the central enum tying everything together: each task (`TEXT2SPEECH`, `SPEECH2TEXT`, `TEXT2PICTO`,
-`PICTO2TEXT`, `PICTO2TEXTPICTOSPEECH`, `TEXT2TEXTPICTOSPEECH`) declares its input/output `Modalities`
-(`SPEECH`, `TEXT_INPUT`, `TEXT_OUTPUT`, `PICTO_INPUT`, `PICTO_OUTPUT` — input and output sides are distinct
-members, there is no generic `TEXT`/`PICTO`; `SPEECH` (`speech_path`) is used both as input by `speech2text` and
-as output) and which collate class handles it —
+`PICTO2TEXT`, `PICTO2TEXTPICTOSPEECH`, `TEXT2TEXTPICTOSPEECH`, `SPEECH2TEXTPICTOSPEECH`) declares its input/output
+`Modalities` (`SPEECH_INPUT`, `SPEECH_OUTPUT`, `TEXT_INPUT`, `TEXT_OUTPUT`, `PICTO_INPUT`, `PICTO_OUTPUT` — input and
+output sides are distinct members, there is no generic `TEXT`/`PICTO`/`SPEECH`; the JSON keys are `speech_path_input` /
+`speech_path_output`, `text_input` / `text_output`, `pictos_path_input` / `pictos_path_output`) and which collate class
+handles it —
 both a plain and an `_instruct` variant (chat/instruction-formatted prompts, see
 `data_processing/prompt_instruct.py` for the French prompt templates). When adding a new task or modality,
 this is the file to extend first.
@@ -192,8 +203,9 @@ this is the file to extend first.
 - `dataset.py` — `UnifiedPantaDataset`, mixes multiple JSON-described datasets/tasks with per-task
   `importance` weights (see the `datasets:` block in the YAML configs) and reports `modality_ratio()`
   used by the optimizer setup above.
-- `base_collate.py` / `collate.py` — per-task collate functions that batch raw JSON fields (`text`,
-  `speech_path`, `pictos_path`) into model-ready tensors via the processor.
+- `base_collate.py` / `collate.py` — per-task collate functions that batch raw JSON fields (`text_input`/`text_output`,
+  `speech_path_input`/`speech_path_output`, `pictos_path_input`/`pictos_path_output`) into model-ready tensors via the
+  processor. `PantaProcessor.apply_chat_template` always prepends `SYSTEM_PROMPT` (`prompt_instruct.py`).
 - `sampler.py`, `utils.py`, `process_json.py` — sampling/batching helpers and raw JSON dataset shaping.
 - `src/panta_gen/pre_tokenize/` — offline pre-tokenization path (produces the datasets consumed by the
   `*_pre_tokenize` training scripts, avoiding re-tokenizing audio/text/picto on every epoch).

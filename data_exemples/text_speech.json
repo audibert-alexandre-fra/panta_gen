@@ -3,60 +3,80 @@
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/100.wav",
     "text": "Les données sont importantes.",
     "text_input": "Les données sont importantes.",
-    "text_output": "Les données sont importantes."
+    "text_output": "Les données sont importantes.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/100.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/100.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/101.wav",
     "text": "Bonjour, comment allez-vous?",
     "text_input": "Bonjour, comment allez-vous?",
-    "text_output": "Bonjour, comment allez-vous?"
+    "text_output": "Bonjour, comment allez-vous?",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/101.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/101.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/102.wav",
     "text": "Merci pour votre attention.",
     "text_input": "Merci pour votre attention.",
-    "text_output": "Merci pour votre attention."
+    "text_output": "Merci pour votre attention.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/102.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/102.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/103.wav",
     "text": "Merci pour votre attention.",
     "text_input": "Merci pour votre attention.",
-    "text_output": "Merci pour votre attention."
+    "text_output": "Merci pour votre attention.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/103.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/103.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/104.wav",
     "text": "Python est très utile.",
     "text_input": "Python est très utile.",
-    "text_output": "Python est très utile."
+    "text_output": "Python est très utile.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/104.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/104.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/105.wav",
     "text": "L'audio est généré correctement.",
     "text_input": "L'audio est généré correctement.",
-    "text_output": "L'audio est généré correctement."
+    "text_output": "L'audio est généré correctement.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/105.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/105.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/106.wav",
     "text": "Bonjour, comment allez-vous?",
     "text_input": "Bonjour, comment allez-vous?",
-    "text_output": "Bonjour, comment allez-vous?"
+    "text_output": "Bonjour, comment allez-vous?",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/106.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/106.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/107.wav",
     "text": "L'audio est généré correctement.",
     "text_input": "L'audio est généré correctement.",
-    "text_output": "L'audio est généré correctement."
+    "text_output": "L'audio est généré correctement.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/107.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/107.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/108.wav",
     "text": "Merci pour votre attention.",
     "text_input": "Merci pour votre attention.",
-    "text_output": "Merci pour votre attention."
+    "text_output": "Merci pour votre attention.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/108.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/108.wav"
   },
   {
     "speech_path": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/109.wav",
     "text": "Merci pour votre attention.",
     "text_input": "Merci pour votre attention.",
-    "text_output": "Merci pour votre attention."
+    "text_output": "Merci pour votre attention.",
+    "speech_path_input": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/109.wav",
+    "speech_path_output": "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/audios/109.wav"
   }
 ]

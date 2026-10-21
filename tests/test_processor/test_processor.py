@@ -34,7 +34,7 @@ def test_decoding_encoding_picto_processor(processor):
 def test_decoding_encoding_speech_processor(processor):
     json_path = Path(__file__).resolve().parent.parent.parent / "data_exemples" / "text_speech.json"
     dataset = PantaDataset(jsons_path=[str(json_path)], task=AvailableTasks.TEXT2SPEECH)
-    data = [picto["speech_path"] for picto in dataset.dataset]
+    data = [picto["speech_path_output"] for picto in dataset.dataset]
     global_tokens, semantic_tokens = processor.encode_audio(data)
     decoding_audio = processor.decode_audio(global_tokens, semantic_tokens, save_audio=True)
 

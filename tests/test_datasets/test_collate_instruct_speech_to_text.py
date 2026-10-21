@@ -10,6 +10,10 @@ from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
+from panta_gen.data_processing.prompt_instruct import SYSTEM_PROMPT
+
+# Imposed by apply_chat_template at the beginning of every conversation
+SYSTEM_TEMPLATE = "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT]"
 
 
 def dataloader_standard():
@@ -139,7 +143,7 @@ def test_manual(dataloader):
         text_model_name=config["model"]["text_model"]["name"],
         speech_model_str=config["model"]["audio_model"]["name"]
     )
-    ground_trues =['<pad><pad><s>[INST]Peux-tu transcrire cet enregistrement ?[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Les données sont importantes.</s>', '<s>[INST]Peux-tu transcrire cet enregistrement ?[AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Bonjour, comment allez-vous?</s>']
+    ground_trues =['<pad><pad><s>' + SYSTEM_TEMPLATE + '[INST]Transcris cet enregistrement : [AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Les données sont importantes.</s>', '<s>' + SYSTEM_TEMPLATE + '[INST]Transcris cet enregistrement : [AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][AUDIO][/INST]Bonjour, comment allez-vous?</s>']
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))
         print(outputs)

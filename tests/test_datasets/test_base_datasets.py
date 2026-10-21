@@ -34,15 +34,20 @@ class TestModalities:
 
     def test_modalities_enum_has_required_members(self):
         """Test that Modalities enum contains all expected modalities."""
-        assert hasattr(Modalities, "SPEECH")
+        assert hasattr(Modalities, "SPEECH_INPUT")
+        assert hasattr(Modalities, "SPEECH_OUTPUT")
         assert hasattr(Modalities, "TEXT_INPUT")
         assert hasattr(Modalities, "TEXT_OUTPUT")
         assert hasattr(Modalities, "PICTO_INPUT")
         assert hasattr(Modalities, "PICTO_OUTPUT")
 
-    def test_modalities_speech_contains_speech_path(self):
-        """Test that SPEECH modality has speech_path processor."""
-        assert "speech_path" in Modalities.SPEECH.value
+    def test_modalities_speech_input_contains_speech_path(self):
+        """Test that SPEECH_INPUT modality has speech_path_input processor."""
+        assert "speech_path_input" in Modalities.SPEECH_INPUT.value
+
+    def test_modalities_speech_output_contains_speech_path(self):
+        """Test that SPEECH_OUTPUT modality has speech_path_output processor."""
+        assert "speech_path_output" in Modalities.SPEECH_OUTPUT.value
 
     def test_modalities_text_input_contains_text_processor(self):
         """Test that TEXT_INPUT modality has text_input processor using identity function."""
@@ -72,7 +77,7 @@ class TestTasks:
         task = Tasks(
             name="text2speech",
             inputs=(Modalities.TEXT_INPUT,),
-            outputs=(Modalities.SPEECH,),
+            outputs=(Modalities.SPEECH_OUTPUT,),
         )
         with pytest.raises(AttributeError):
             task.name = "speech2text"
@@ -83,7 +88,7 @@ class TestTasks:
         task = Tasks(
             name="text2speech",
             inputs=(Modalities.TEXT_INPUT,),
-            outputs=(Modalities.SPEECH,),
+            outputs=(Modalities.SPEECH_OUTPUT,),
             collate=custom_collate,
         )
         assert task.collate == custom_collate
@@ -99,20 +104,30 @@ class TestAvailableTasks:
         assert hasattr(AvailableTasks, "SPEECH2TEXT")
         assert hasattr(AvailableTasks, "TEXT2PICTO")
         assert hasattr(AvailableTasks, "PICTO2TEXT")
+        assert hasattr(AvailableTasks, "PICTO2TEXTPICTOSPEECH")
+        assert hasattr(AvailableTasks, "TEXT2TEXTPICTOSPEECH")
+        assert hasattr(AvailableTasks, "SPEECH2TEXTPICTOSPEECH")
 
     def test_text2speech_task_configuration(self):
         """Test TEXT2SPEECH task has correct inputs and outputs."""
         task = AvailableTasks.TEXT2SPEECH.value
         assert task.name == "text2speech"
         assert task.inputs == (Modalities.TEXT_INPUT,)
-        assert task.outputs == (Modalities.SPEECH,)
+        assert task.outputs == (Modalities.SPEECH_OUTPUT,)
 
     def test_speech2text_task_configuration(self):
         """Test SPEECH2TEXT task has correct inputs and outputs."""
         task = AvailableTasks.SPEECH2TEXT.value
         assert task.name == "speech2text"
-        assert task.inputs == (Modalities.SPEECH,)
+        assert task.inputs == (Modalities.SPEECH_INPUT,)
         assert task.outputs == (Modalities.TEXT_OUTPUT,)
+
+    def test_speech2textpictospeech_task_configuration(self):
+        """Test SPEECH2TEXTPICTOSPEECH task: speech question in, answer in text, pictos and speech"""
+        task = AvailableTasks.SPEECH2TEXTPICTOSPEECH.value
+        assert task.name == "speech2textpictospeech"
+        assert task.inputs == (Modalities.SPEECH_INPUT,)
+        assert task.outputs == (Modalities.TEXT_OUTPUT, Modalities.PICTO_OUTPUT, Modalities.SPEECH_OUTPUT)
 
     def test_text2picto_task_configuration(self):
         """Test TEXT2PICTO task has correct inputs and outputs."""

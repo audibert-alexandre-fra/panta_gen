@@ -198,7 +198,7 @@ class PantaMultiModalOutput:
             if Modalities.TEXT_OUTPUT in task.value.outputs:
                 assert self.text_loss is not None
                 losses.append(self.text_loss)
-            if Modalities.SPEECH in task.value.outputs:
+            if Modalities.SPEECH_OUTPUT in task.value.outputs:
                 assert self.audio_loss is not None
                 losses.append(self.audio_loss)
             if Modalities.PICTO_OUTPUT in task.value.outputs:
@@ -368,7 +368,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio, 
-                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH_INPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -398,7 +398,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio, 
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH_OUTPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -431,7 +431,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
                     optimizer_encoder_audio, 
-                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH_INPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -461,7 +461,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio, 
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH_OUTPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -513,12 +513,12 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio,
-                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH_INPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
                 for task in AvailableTasks:
-                    if Modalities.SPEECH in task.value.inputs:
+                    if Modalities.SPEECH_INPUT in task.value.inputs:
                         optimizers_tasks[task].append(optimizer_adapter_audio)
                         schedulers_tasks[task].append(scheduler_adapter_audio)
 
@@ -530,12 +530,12 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio,
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH]), 1),
+                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH_OUTPUT]), 1),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
                 for task in AvailableTasks:
-                    if Modalities.SPEECH in task.value.outputs:
+                    if Modalities.SPEECH_OUTPUT in task.value.outputs:
                         optimizers_tasks[task].append(optimizers_decoders_audio)
                         schedulers_tasks[task].append(scheduler_decoders_audio)
 
@@ -781,7 +781,7 @@ class PantaMultiModal(PreTrainedModel):
 
         elif training_type == 'full_model':
             # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter)
-            # and the speech encoder (only its adapter is trained, if a speech input task is used).
+            # and the speech encoder (only its adapter is trained, if a task with a speech input is used).
             # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
             self.text_model.language_model.requires_grad_(True)
             self.text_model.lm_head.requires_grad_(True)
@@ -789,7 +789,7 @@ class PantaMultiModal(PreTrainedModel):
             self.text_model.pooling_image.requires_grad_(False)
             self.text_model.vision_tower.requires_grad_(False)
             self.text_model.audio_encoder.requires_grad_(False)
-            self.text_model.audio_adapter.requires_grad_(AvailableTasks.SPEECH2TEXT in tasks_list)
+            self.text_model.audio_adapter.requires_grad_(any(Modalities.SPEECH_INPUT in task.value.inputs for task in tasks_list))
             self.decoder_audio.requires_grad_(True)
             self.decoder_picto.requires_grad_(True)
 

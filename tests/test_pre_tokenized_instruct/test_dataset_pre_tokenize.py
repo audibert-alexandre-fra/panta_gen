@@ -109,12 +109,14 @@ def test_build_compare_pre_tokenize(task: AvailableTasks):
     [
         (AvailableTasks.PICTO2TEXTPICTOSPEECH, "picto_to_text_picto_speech.json"),
         (AvailableTasks.TEXT2TEXTPICTOSPEECH, "text_to_text_picto_speech.json"),
+        (AvailableTasks.SPEECH2TEXTPICTOSPEECH, "speech_to_text_picto_speech.json"),
     ],
 )
 def test_build_compare_pre_tokenize_combo_tasks(task: AvailableTasks, json_name: str):
     """ The pre-tokenized (parquet) path and the standard on-the-fly path must produce
-    byte-identical batches for the new combo tasks: there is no randomness left in the
-    collates (sampling_speaker_token=0), so the comparison must be an exact match. """
+    identical batches for the combo tasks: there is no randomness left in the collates
+    (sampling_speaker_token=0), so the ids / labels must be an exact match (the speech
+    input features only differ by float rounding, see below). """
     batch_size = 4
     current_path = Path(__file__).resolve().parent
     config = read_config(current_path / "config_test_tokenized.yaml")
@@ -186,7 +188,11 @@ def test_build_compare_pre_tokenize_combo_tasks(task: AvailableTasks, json_name:
         for key in data_standard.keys():
             if isinstance(data_parquet[key], torch.Tensor):
                 assert data_parquet[key].shape == data_standard[key].shape, f"{key}: shape mismatch {data_parquet[key].shape} != {data_standard[key].shape}"
-                assert torch.all(data_parquet[key] == data_standard[key]), f"{key}: values differ between the pre-tokenized and the standard path"
+                if data_standard[key].is_floating_point():
+                    # Speech features: computed per sample (standard) or in batch (pre-tokenized), float rounding only
+                    assert torch.max(torch.abs(data_parquet[key] - data_standard[key])) < 1e-6, f"{key}: values differ between the pre-tokenized and the standard path"
+                else:
+                    assert torch.all(data_parquet[key] == data_standard[key]), f"{key}: values differ between the pre-tokenized and the standard path"
             else:
                 assert data_parquet[key] == data_standard[key], f"{key}: values differ between the pre-tokenized and the standard path"
         break

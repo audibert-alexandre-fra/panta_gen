@@ -20,7 +20,7 @@ def test_modality_ratio_single_output_tasks():
     info = dataset.modality_ratio()
     assert info.inputs[Modalities.TEXT_INPUT] == pytest.approx(1.0)
     assert info.inputs[Modalities.PICTO_INPUT] == pytest.approx(0.0)
-    assert info.outputs[Modalities.SPEECH] == pytest.approx(0.25)
+    assert info.outputs[Modalities.SPEECH_OUTPUT] == pytest.approx(0.25)
     assert info.outputs[Modalities.PICTO_OUTPUT] == pytest.approx(0.75)
     assert info.outputs[Modalities.TEXT_OUTPUT] == pytest.approx(0.0)
 
@@ -36,7 +36,7 @@ def test_modality_ratio_combo_tasks():
     assert info.inputs[Modalities.TEXT_INPUT] == pytest.approx(0.25)
     assert info.outputs[Modalities.TEXT_OUTPUT] == pytest.approx(1.0)
     assert info.outputs[Modalities.PICTO_OUTPUT] == pytest.approx(0.5)
-    assert info.outputs[Modalities.SPEECH] == pytest.approx(0.5)
+    assert info.outputs[Modalities.SPEECH_OUTPUT] == pytest.approx(0.5)
 
 
 def test_modality_ratio_speech_input():
@@ -47,8 +47,21 @@ def test_modality_ratio_speech_input():
         _dataset("text_to_text_picto_speech.json", AvailableTasks.TEXT2TEXTPICTOSPEECH, importance=2),
     ])
     info = dataset.modality_ratio()
-    assert info.inputs[Modalities.SPEECH] == pytest.approx(0.25)
+    assert info.inputs[Modalities.SPEECH_INPUT] == pytest.approx(0.25)
     assert info.inputs[Modalities.TEXT_INPUT] == pytest.approx(0.75)
-    assert info.outputs[Modalities.SPEECH] == pytest.approx(0.75)
+    assert info.outputs[Modalities.SPEECH_OUTPUT] == pytest.approx(0.75)
     assert info.outputs[Modalities.TEXT_OUTPUT] == pytest.approx(0.75)
     assert info.outputs[Modalities.PICTO_OUTPUT] == pytest.approx(0.5)
+
+
+def test_modality_ratio_speech_combo_task():
+    dataset = UnifiedPantaDataset(datasets=[
+        _dataset("speech_to_text_picto_speech.json", AvailableTasks.SPEECH2TEXTPICTOSPEECH),
+        _dataset("picto_to_text_picto_speech.json", AvailableTasks.PICTO2TEXTPICTOSPEECH),
+    ])
+    info = dataset.modality_ratio()
+    assert info.inputs[Modalities.SPEECH_INPUT] == pytest.approx(0.5)
+    assert info.inputs[Modalities.PICTO_INPUT] == pytest.approx(0.5)
+    assert info.outputs[Modalities.TEXT_OUTPUT] == pytest.approx(1.0)
+    assert info.outputs[Modalities.PICTO_OUTPUT] == pytest.approx(1.0)
+    assert info.outputs[Modalities.SPEECH_OUTPUT] == pytest.approx(1.0)
