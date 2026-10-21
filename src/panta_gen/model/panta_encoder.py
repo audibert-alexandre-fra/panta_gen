@@ -124,7 +124,8 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         Mistral3PreTrainedModel.__init__(self, config=config)
         self.vision_tower = PixtralImageEncoder(config.vision_config)
         self.multi_modal_projector = Mistral3MultiModalProjector(config)
-        self.language_model = AutoModel.from_config(config.text_config)
+        # dtype: follow the requested dtype (fp32 by default, dtype of from_pretrained) and not the one of the text config (bf16)
+        self.language_model = AutoModel.from_config(config.text_config, dtype=torch.get_default_dtype())
 
         self.lm_head: nn.Linear = nn.Linear(
             config.text_config.hidden_size,
