@@ -9,5 +9,6 @@
 #SBATCH --output=%x_%j.out
 
 module purge
-# The parquet files are written in the current directory (one per dataset in the config)
+# Run from jean_zay_instruct/: the parquet files are written in the current directory (one per dataset in the config),
+# pictos in latent mode ([IMG] x 4 + [IMG_END] per picto), checked at the end of build_dataset.py
 uv run python -u build_dataset.py config_instruct_pre_tokenize.yaml

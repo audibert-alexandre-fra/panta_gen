@@ -8,6 +8,8 @@ model:
   nb_start_layer_picto_decoder: -4
   dtype: "float32"
   nb_tokens_per_picto: 4
+  # Input pictos as images: [IMG] x nb_tokens_per_picto + [IMG_END] per picto
+  picto_input_mode: "latent"
 
 # Same JSON (french_instruct removed, see prepare_hf_dataset.py) pre-tokenized for the two combo tasks.
 # Relative paths are resolved against this folder (see build_dataset.py).

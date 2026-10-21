@@ -5,6 +5,7 @@ Usage:
     python build_dataset.py --datasets gute_...  # only some datasets (names from the yaml)
     python build_dataset.py --task picto2text --picto-input-mode id  # picto2text datasets, pictos as picto id placeholders
     python build_dataset.py --task picto2text --split-largest 4  # the largest dataset is built as 4 shards in parallel, then merged
+    python build_dataset.py --config config_data_diverse.yaml  # another dataset config (default config_data.yaml)
 
 Environment variables: MAX_WORKERS (default 11), OUTPUT_DIR (default ./pretokenized).
 """
@@ -91,6 +92,7 @@ def main() -> None:
     from panta_gen.read_config import read_config
 
     parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="config_data.yaml", help="Dataset config, relative to this folder")
     parser.add_argument("--datasets", nargs="*", default=None, help="Subset of dataset names to build")
     parser.add_argument("--task", default=None, help="Only build the datasets of this task (e.g. picto2text)")
     parser.add_argument("--picto-input-mode", default="latent", choices=["latent", "id"],
@@ -99,7 +101,7 @@ def main() -> None:
                         help="Build the largest dataset (json size) as N shards in parallel, merged at the end")
     args = parser.parse_args()
 
-    config = read_config(str(current_path / "config_data.yaml"))
+    config = read_config(str(current_path / args.config))
     assert config["model"]["nb_tokens_per_picto"] == 4
     datasets = config["datasets"]["datasets"]  # yaml keys are unique by construction
     names = args.datasets if args.datasets else list(datasets.keys())
