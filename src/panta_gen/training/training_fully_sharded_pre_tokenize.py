@@ -64,12 +64,16 @@ def shard_model(model: PantaMultiModal) -> PantaMultiModal:
         fully_shard(layer, mp_policy=mp_policy)
     # Picto encoder (frozen)
     fully_shard(model.text_model.vision_tower, mp_policy=mp_policy)
+    # Speech encoder (frozen), its adapter stays in the root unit
+    for layer in model.text_model.audio_encoder.layers:
+        fully_shard(layer, mp_policy=mp_policy)
+    fully_shard(model.text_model.audio_encoder, mp_policy=mp_policy)
     # Decoders: the tied embed_tokens / lm_head stay in the same unit (the ArDecoder)
     for decoder in (model.decoder_audio, model.decoder_picto):
         for layer in decoder.model.layers:
             fully_shard(layer, mp_policy=mp_policy)
         fully_shard(decoder, mp_policy=mp_policy)
-    # Root: embed_tokens, norm and lm_head of the llm, projector and pooling image
+    # Root: embed_tokens, norm and lm_head of the llm, projector, pooling image and audio adapter
     fully_shard(model, mp_policy=mp_policy)
     return model
 
@@ -101,7 +105,9 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"]
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)

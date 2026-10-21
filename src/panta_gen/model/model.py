@@ -9,12 +9,12 @@ from typing import Any, Iterator, Literal, TypeAlias
 from regex import F
 from torch import nn
 import torch
-from transformers import Ministral3Config, Mistral3Config, Mistral3ForConditionalGeneration, MistralConfig, PixtralVisionConfig, PreTrainedModel
+from transformers import AutoConfig, Ministral3Config, Mistral3Config, Mistral3ForConditionalGeneration, MistralConfig, PixtralVisionConfig, PreTrainedModel, WhisperConfig
 from transformers.models.mistral3.modeling_mistral3 import Mistral3CausalLMOutputWithPast
 from panta_gen.data_processing.base_dataset import AvailableTasks, ModalityInfo, Modalities, TaskName
 from panta_gen.data_processing.dataset import UnifiedPantaDataset
 from panta_gen.model.ar_decoder import ArDecoder
-from panta_gen.model.panta_encoder import PantaTextGenerator
+from panta_gen.model.panta_encoder import DEFAULT_AUDIO_MODEL, PantaTextGenerator
 from torch import LongTensor, FloatTensor
 from typing import Any
 from safetensors.torch import _remove_duplicate_names, load_model, save_file
@@ -31,6 +31,7 @@ Training_type: TypeAlias = Literal[
 def build_config_model(config: dict, processor) -> dict:
     config_model = build_config(
         name_text_model=config["model"]["text_model"]["name"],
+        name_audio_model=config["model"]["audio_model"]["name"],
         num_hidden_layers_audio=config["model"]["num_hidden_layers_audio"],
         num_hidden_layers_picto=config["model"]["num_hidden_layers_picto"],
         nb_start_layer_audio_decoder=config["model"]["nb_start_layer_audio_decoder"],
@@ -47,13 +48,18 @@ def build_config_model(config: dict, processor) -> dict:
 
 
 from copy import deepcopy
-from transformers import PretrainedConfig
+from transformers import PretrainedConfig, AutoConfig
 
 class PantaMultiModalConfig(MistralConfig):
     model_type = "panta_multimodal"
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+
+        # audio encoder
+        audio_config = kwargs.get("audio_config")
+        if audio_config is not None:
+            self.audio_config = WhisperConfig(**audio_config)
 
         # audio decoder
         audio_decoder = kwargs.get("config_audio_decoder")
@@ -83,6 +89,7 @@ class PantaMultiModalConfig(MistralConfig):
 
 def build_config(
         name_text_model: str,
+        name_audio_model: str,
         audio_id_token: int = 24,
         num_hidden_layers_audio: int = 6,
         num_hidden_layers_picto: int = 4,
@@ -101,6 +108,7 @@ def build_config(
 
     Args:
         name_text_model (str): Name for the text model, should be a mistral domaine
+        name_audio_model (str): Name for the audio model encoder, should be a model from the HuggingFace library
         audio_id_token (int, optional): Token id for the llm model. Defaults to 24.
         num_hidden_layers_audio (int, optional): Number of layers for the decoder of the audio domain. Defaults to 6.
         num_hidden_layers_picto (int, optional): Number of layers for the decoder of the picto domain. Defaults to 4.
@@ -134,7 +142,12 @@ def build_config(
     config_audio_decoder.num_hidden_layers = num_hidden_layers_audio
     setattr(config, "config_audio_decoder", config_audio_decoder)
 
+    # Add config audio encoder
+    audio_config = AutoConfig.from_pretrained(name_audio_model)
+    setattr(config, "audio_config", audio_config)
+
     # Needed attributes for the model
+    setattr(config, "audio_config", audio_config)
     setattr(config, "audio_token_id", audio_id_token)
     setattr(config, "nb_start_layer_audio_decoder", nb_start_layer_audio_decoder)
     setattr(config, "nb_start_layer_picto_decoder", nb_start_layer_picto_decoder)
@@ -169,7 +182,7 @@ class PantaMultiModalOutput:
     
     def compute_loss(self, task: AvailableTasks, training_type: Training_type) -> float:
         if training_type == "adapter_decoder" or training_type == "encoder_decoder":
-            if task == AvailableTasks.PICTO2TEXT:
+            if task == AvailableTasks.PICTO2TEXT or task == AvailableTasks.SPEECH2TEXT:
                 return self.compute_avg_loss()
             elif task == AvailableTasks.TEXT2SPEECH:
                 assert self.audio_loss is not None
@@ -198,7 +211,7 @@ class PantaMultiModalOutput:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
 
 class PantaMultiModal(PreTrainedModel):
-    """ Panta Multi Modal model, with text encoder, audio decoder and picto decoder"""
+    """ Panta Multi Modal model, with text encoder, audio encoder, audio decoder and picto decoder"""
     _supports_sdpa = True
     all_tied_weights_keys = {
         # "text_model.lm_head.weight": "text_model.language_model.embed_tokens.weight",
@@ -236,17 +249,33 @@ class PantaMultiModal(PreTrainedModel):
         # picto
         self.decoder_picto.lm_head.weight = self.decoder_picto.model.embed_tokens.weight
         
-    def init_from_pretrained(self, name_text_model: str) -> None:
+    def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
         """ Initialise model with weights of pre-trained model
 
         Args:
             name_text_model (str): Name of the llm
+            name_audio_model (str): Name of the audio encoder
         """
-        self.text_model.init_from_pretrained(name_text_model=name_text_model)
+        self.text_model.init_from_pretrained(name_text_model=name_text_model, name_audio_model=name_audio_model)
         self.decoder_audio.init_from_pretrained(name_text_model=name_text_model)
         self.decoder_picto.init_from_pretrained(name_text_model=name_text_model)
         self.tie_weights_hand()
     
+    @classmethod
+    def from_pretrained(cls, *args, **kwargs) -> "PantaMultiModal":
+        """ Same as PreTrainedModel.from_pretrained, but if the checkpoint has no speech encoder weights (saved while the
+        speech input was removed), the speech encoder is initialised with the pre-trained Whisper weights instead of random ones.
+        The audio adapter stays randomly initialised in this case. """
+        output_loading_info = kwargs.pop("output_loading_info", False)
+        model, loading_info = super().from_pretrained(*args, output_loading_info=True, **kwargs)
+        if any(key.startswith("text_model.audio_encoder.") for key in loading_info["missing_keys"]):
+            name_audio_model = getattr(model.config.audio_config, "_name_or_path", None) or DEFAULT_AUDIO_MODEL
+            logging.warning(f"No speech encoder weights in the checkpoint, load the pre-trained weights from {name_audio_model}")
+            model.text_model.init_audio_encoder_from_pretrained(name_audio_model=name_audio_model)
+        if any(key.startswith("text_model.audio_adapter.") for key in loading_info["missing_keys"]):
+            logging.warning("No audio adapter weights in the checkpoint, the audio adapter is randomly initialised")
+        return (model, loading_info) if output_loading_info else model
+
     def get_parameter_vision_adapter(self) -> Iterator[nn.parameter.Parameter]:
         """ Return parameters for audio adapter, which links the vision encoder and the text decoder"""
         # It is composed of two part: 1) Multi-modal projector 2) Pooling image
@@ -257,11 +286,23 @@ class PantaMultiModal(PreTrainedModel):
             if param.requires_grad:
                 yield param
 
+    def get_parameter_audio_adapter(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameter of the audio adapter which links audio encoder and text decoder"""
+        for param in self.text_model.audio_adapter.parameters():
+            if param.requires_grad:
+                yield param
+
     def get_parameter_vision_encoder(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the vision encoder"""
         for param in self.text_model.vision_tower.parameters():
             if param.requires_grad:
                 yield param
+
+    def get_parameter_audio_encoder(self) -> Iterator[nn.parameter.Parameter]:
+        """ Return the parameters of the audio encoder"""
+        for param in self.text_model.audio_encoder.parameters():
+            if param.requires_grad:
+                yield param            
 
     def get_parameter_llm(self) -> Iterator[nn.parameter.Parameter]:
         """ Return the parameters of the llm"""
@@ -317,8 +358,22 @@ class PantaMultiModal(PreTrainedModel):
         logging.debug("Initializing optimizers and schedulers")
         logging.debug(f" All hyperparamerts, lr={lr}, weight_decay={weight_decay}, name_optimizer={name_optimizer}, name_scheduler={name_scheduler}, nb_steps={nb_steps}, training_type={training_type}, min_learning_rate={min_learning_rate}, modality_info={modality_info}, nb_warmup_steps={nb_warmup_steps}")
         if training_type == "adapter_decoder":
+            # AUDIO INPUT part
             optimizers_tasks = {}
             schedulers_tasks = {}
+            params_audio_adapter = list(self.get_parameter_audio_adapter())
+            if params_audio_adapter:
+                optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
+                    params_audio_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
+                    optimizer_adapter_audio, 
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.SPEECH2TEXT] = [optimizer_adapter_audio]
+                schedulers_tasks[AvailableTasks.SPEECH2TEXT] = [scheduler_adapter_audio]
 
             # VISION INPUT Part
             params_vision_adapter = list(self.get_parameter_vision_adapter())
@@ -367,6 +422,21 @@ class PantaMultiModal(PreTrainedModel):
         elif training_type == "encoder_decoder":
             optimizers_tasks = {}
             schedulers_tasks = {}
+
+            # Audio encoder input
+            params_audio_encoder = list(self.get_parameter_audio_encoder())
+            if params_audio_encoder:
+                optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
+                    params_audio_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
+                    optimizer_encoder_audio, 
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                optimizers_tasks[AvailableTasks.SPEECH2TEXT] = [optimizer_encoder_audio]
+                schedulers_tasks[AvailableTasks.SPEECH2TEXT] = [scheduler_encoder_audio]
 
             # Vision encoder input
             params_vision_encoder = list(self.get_parameter_vision_encoder())
@@ -435,6 +505,23 @@ class PantaMultiModal(PreTrainedModel):
                         optimizers_tasks[task].append(optimizer_llm)
                         schedulers_tasks[task].append(scheduler_llm)
 
+            # Audio adapter (speech input): trained by every task with a speech input, the speech encoder stays frozen
+            params_audio_adapter = list(self.get_parameter_audio_adapter())
+            if params_audio_adapter:
+                optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
+                    params_audio_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                )
+                scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
+                    optimizer_adapter_audio,
+                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH]), 1),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                for task in AvailableTasks:
+                    if Modalities.SPEECH in task.value.inputs:
+                        optimizers_tasks[task].append(optimizer_adapter_audio)
+                        schedulers_tasks[task].append(scheduler_adapter_audio)
+
             # Decoder audio output
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
@@ -500,6 +587,8 @@ class PantaMultiModal(PreTrainedModel):
         pixel_values: FloatTensor | None = None,
         image_sizes: LongTensor | None = None,
         labels: LongTensor | None = None,
+        input_features: FloatTensor | None = None,
+        attention_mask_audio_encoder: LongTensor | None = None,
         input_ids_picto: LongTensor | None = None,
         attention_mask_picto: LongTensor | None = None,
         labels_picto: LongTensor | None = None,
@@ -519,6 +608,8 @@ class PantaMultiModal(PreTrainedModel):
                     image_sizes=image_sizes,
                     labels=labels,
                     vision_feature_layer=vision_feature_layer,
+                    input_features=input_features,
+                    attention_mask_audio_encoder=attention_mask_audio_encoder,
                     **kwargs
                 )
         else:
@@ -530,6 +621,8 @@ class PantaMultiModal(PreTrainedModel):
                 image_sizes=image_sizes,
                 labels=labels,
                 vision_feature_layer=vision_feature_layer,
+                input_features=input_features,
+                attention_mask_audio_encoder=attention_mask_audio_encoder,
                 **kwargs
             )
         output_multimodal: PantaMultiModalOutput = PantaMultiModalOutput(nb_tasks=1, text_loss=text_output.loss)
@@ -585,33 +678,54 @@ class PantaMultiModal(PreTrainedModel):
         return load_model(self, Path(f"{name_to_load}.safetensors"), strict=False)
     
     def log_nb_param_model(self):
+        param_audio_encoder = sum(p.numel() for p in self.text_model.audio_encoder.parameters()) / 1e6 + sum(p.numel() for p in self.text_model.audio_adapter.parameters()) / 1e6
         param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters()) / 1e6 
         param_llm = sum(p.numel() for p in self.text_model.language_model.parameters()) / 1e6
         param_audio_decoder = sum(p.numel() for p in self.decoder_audio.parameters()) / 1e6
         param_picto_decoder = sum(p.numel() for p in self.decoder_picto.parameters()) / 1e6
-        all_param = param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
+        all_param = param_audio_encoder + param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
         logging.info(f"Number of parameters: {all_param:.2f}M")
+        logging.info(f"Number of parameters audio encoder: {param_audio_encoder:.2f}M")
         logging.info(f"Number of parameters picto encoder: {param_picto_encoder:.2f}M")
         logging.info(f"Number of parameters llm: {param_llm:.2f}M")
         logging.info(f"Number of parameters audio decoder: {param_audio_decoder:.2f}M")
         logging.info(f"Number of parameters picto decoder: {param_picto_decoder:.2f}M")
 
     def log_nb_trainable_param_model(self):
+        param_audio_encoder = sum(p.numel() for p in self.text_model.audio_encoder.parameters() if p.requires_grad) / 1e6 + \
+                            sum(p.numel() for p in self.text_model.audio_adapter.parameters() if p.requires_grad) / 1e6
         param_picto_encoder = sum(p.numel() for p in self.text_model.vision_tower.parameters() if p.requires_grad) / 1e6
         param_llm = sum(p.numel() for p in self.text_model.language_model.parameters() if p.requires_grad) / 1e6
         param_audio_decoder = sum(p.numel() for p in self.decoder_audio.parameters() if p.requires_grad) / 1e6
         param_picto_decoder = sum(p.numel() for p in self.decoder_picto.parameters() if p.requires_grad) / 1e6
-        all_param = param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
+        all_param = param_audio_encoder + param_picto_encoder + param_llm + param_audio_decoder + param_picto_decoder
         logging.info(f"Number of trainable parameters: {all_param:.2f}M")
+        logging.info(f"Number of trainable parameters audio encoder: {param_audio_encoder:.2f}M")
         logging.info(f"Number of trainable parameters picto encoder: {param_picto_encoder:.2f}M")
         logging.info(f"Number of trainable parameters llm: {param_llm:.2f}M")
         logging.info(f"Number of trainable parameters audio decoder: {param_audio_decoder:.2f}M")
         logging.info(f"Number of trainable parameters picto decoder: {param_picto_decoder:.2f}M")
     
+    def unfreeze_last_layers_audio_encoder(self, nb_layer_to_unfreeze: int = 12) -> None:
+        """ Unfreeze the last layer of audio encoder """
+        nb_layer = len(self.text_model.audio_encoder.layers)
+        for i in range(nb_layer - nb_layer_to_unfreeze, nb_layer):
+            self.text_model.audio_encoder.layers[i].requires_grad_(True)
+        # The last layer norm
+        for param in self.text_model.audio_encoder.layer_norm.parameters():
+            param.requires_grad = True
+    
+
     def manage_grad(self, training_type: Training_type, tasks_list: list[AvailableTasks]):
         if training_type == 'adapter_decoder':
             # Text 1
             self.text_model.language_model.requires_grad_(False)
+            # Audio encoder 2
+            if AvailableTasks.SPEECH2TEXT in tasks_list:
+                self.text_model.audio_adapter.requires_grad_(True)
+            else:
+                self.text_model.audio_adapter.requires_grad_(False)
+            self.text_model.audio_encoder.requires_grad_(False)
             # Audio decoder 1
             if AvailableTasks.TEXT2SPEECH in tasks_list:
                 self.decoder_audio.requires_grad_(True)
@@ -634,6 +748,14 @@ class PantaMultiModal(PreTrainedModel):
         elif training_type == 'encoder_decoder':
             # Text 1
             self.text_model.language_model.requires_grad_(False)
+
+            # Audio encoder 2
+            if AvailableTasks.SPEECH2TEXT in tasks_list:
+                self.text_model.audio_encoder.requires_grad_(False)
+                self.unfreeze_last_layers_audio_encoder()
+            else:
+                self.text_model.audio_adapter.requires_grad_(False)
+                self.text_model.audio_encoder.requires_grad_(False)
 
             # Audio decoder 1
             if AvailableTasks.TEXT2SPEECH in tasks_list:
@@ -658,13 +780,16 @@ class PantaMultiModal(PreTrainedModel):
                 self.decoder_picto.requires_grad_(False)
 
         elif training_type == 'full_model':
-            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter).
+            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter)
+            # and the speech encoder (only its adapter is trained, if a speech input task is used).
             # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
             self.text_model.language_model.requires_grad_(True)
             self.text_model.lm_head.requires_grad_(True)
             self.text_model.multi_modal_projector.requires_grad_(False)
             self.text_model.pooling_image.requires_grad_(False)
             self.text_model.vision_tower.requires_grad_(False)
+            self.text_model.audio_encoder.requires_grad_(False)
+            self.text_model.audio_adapter.requires_grad_(AvailableTasks.SPEECH2TEXT in tasks_list)
             self.decoder_audio.requires_grad_(True)
             self.decoder_picto.requires_grad_(True)
 
@@ -692,6 +817,8 @@ class PantaMultiModal(PreTrainedModel):
         attention_mask: torch.Tensor | None=None,
         pixel_values: torch.Tensor | None = None,
         image_sizes: torch.Tensor | None = None,
+        input_features: torch.Tensor | None = None,
+        attention_mask_audio_encoder: torch.Tensor | None = None,
         output_picto: bool = True,
         output_speech: bool = True,
         global_tokens: torch.Tensor = None,
@@ -709,6 +836,8 @@ class PantaMultiModal(PreTrainedModel):
                 attention_mask=attention_mask,
                 pixel_values=pixel_values,
                 image_sizes=image_sizes,
+                input_features=input_features,
+                attention_mask_audio_encoder=attention_mask_audio_encoder,
                 use_cache=True,    
                 return_dict_in_generate=True,
                 output_scores=True,
@@ -731,6 +860,8 @@ class PantaMultiModal(PreTrainedModel):
                     attention_mask=attention_mask_full,
                     pixel_values=pixel_values,
                     image_sizes=image_sizes,
+                    input_features=input_features,
+                    attention_mask_audio_encoder=attention_mask_audio_encoder,
                     use_cache=False,
                     output_hidden_states=True,
                     return_dict=True,

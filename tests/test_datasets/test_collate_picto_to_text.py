@@ -25,6 +25,7 @@ def test_collate_picto_to_text_simple():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -47,6 +48,7 @@ def test_collate_text_to_picto_encode_decode():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -75,6 +77,7 @@ def test_length():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -97,6 +100,7 @@ def test_manual():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
@@ -126,6 +130,7 @@ def test_labels():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"]
     )
     collate_fn = GroupedPantaCollate(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)

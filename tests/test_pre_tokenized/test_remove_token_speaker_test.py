@@ -27,6 +27,7 @@ def test_remove_token_speaker():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
         compress_audio_ration=4
     ) # Panta Processor
     dataset_name = "test" 

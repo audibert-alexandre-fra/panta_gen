@@ -1,32 +1,38 @@
 """ Base class for Panata Processor"""
+import math
 import os
 from pathlib import Path
 from typing import Literal
 import torch
 from torchgen import local
+from transformers import AutoProcessor, WhisperFeatureExtractor
 from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
+from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
 from torch import nn
 from transformers import DacModel
 
 
 class PantaProcessor(ProcessorMixin):
-    add_attributes = ["tokenizer", "image_processor"] # Add attributes for constructor processor
+    add_attributes = ["tokenizer", "image_processor", "feature_extractor"] # Add attributes for constructor processor
     def __init__(
             self,
             audio_tokenizer: DacModel = None,
             model_max_length: int = 2048,
             text_model_name: Literal["mistralai/Ministral-3-8B-Base-2512", "mistralai/Ministral-3-3B-Base-2512", "mistralai/Ministral-3-3B-Instruct-2512"]="mistralai/Ministral-3-3B-Base-2512",
+            speech_model_str: Literal["PantagrueLLM/speech-large-14K", "openai/whisper-large-v3"] = "openai/whisper-large-v3",
             compress_audio_ration: int = 2, #TODO changer le nom
             nb_tokens_per_picto: int = 4
+
         ) -> None:
         """ Constructor for panta processor
 
         Args:
             model_max_length (int, optional): _Maximum length of the model for each modalities. Defaults to 2048.
             text_model_name (Literal[&quot;mistralai, optional): LLM model head. Defaults to "mistralai/Ministral-3-8B-Base-2512".
+            speech_model_str (Literal[&quot;PantagrueLLM, optional): Speech model. Defaults to "openai/whisper-large-v3".
         """
         current_path = Path(__file__).resolve().parent
         self.model_max_length = model_max_length
@@ -43,10 +49,18 @@ class PantaProcessor(ProcessorMixin):
             model_max_length,
             text_model_name,
         )
+        # Load speech feature extractor
+        match speech_model_str:
+            case "PantagrueLLM/speech-large-14K":
+                feature_extractor = AutoProcessor.from_pretrained(speech_model_str, trust_remote_code=True)
+            case "openai/whisper-large-v3":
+                feature_extractor = WhisperFeatureExtractor.from_pretrained(str(current_path.parent / "pre_trained_weights" / speech_model_str), local_files_only=True)
+            case _:
+                raise ValueError(f"Unknown speech model {speech_model_str}")
         # Call constructor
         self.compress_audio_ration = compress_audio_ration
         self.nb_tokens_per_picto = nb_tokens_per_picto
-        super().__init__(tokenizer=tokenizer, image_processor=image_processor, audio_tokenizer=audio_tokenizer)
+        super().__init__(tokenizer=tokenizer, image_processor=image_processor, feature_extractor=feature_extractor, audio_tokenizer=audio_tokenizer)
     
     def decode_picto(self,
                      tokens: list[torch.Tensor] | list[list[int]],
@@ -190,12 +204,16 @@ class PantaProcessor(ProcessorMixin):
         """
         formatted_inputs = ""
         audio_outputs = []
-
+        
         for input in inputs:
             role = input["role"]
             content = input["content"]
+            single_audio_output = {}
             ### Sanity check ###
+            audio_count = sum(1 for cp in content if cp["type"] == "audio")
             pictos_count = sum(1 for cp in content if cp["type"] == "pictos")
+            if audio_count > 1:
+                raise ValueError("Only one audio per message is supported")
             if pictos_count > 1:
                 raise ValueError("Only one pictos list per message is supported")
             if role not in ["user", "assistant"]:
@@ -208,10 +226,19 @@ class PantaProcessor(ProcessorMixin):
                     formatted_inputs += content_part["text"]
                 elif content_part["type"] == "pictos":
                     formatted_inputs += "[IMG]" * len(content_part["pictos_path"]) * self.nb_tokens_per_picto + "[IMG_END]"
+                elif content_part["type"] == "audio":
+                    if isinstance(content_part["speech_path"], list)  and len(content_part["speech_path"]) == 2:
+                        audio = audio_preprocess(audio_path=content_part["speech_path"][1], tar_path=content_part["speech_path"][0], sample_rate_expected=self.feature_extractor.sampling_rate)
+                    else:
+                        audio = audio_preprocess(audio_path=content_part["speech_path"], sample_rate_expected=self.feature_extractor.sampling_rate)
+                    single_audio_output = self.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=self.feature_extractor.sampling_rate)
+                    formatted_inputs += "[AUDIO]" * math.floor(single_audio_output["attention_mask"].sum().item() / self.compress_audio_ration)
                 else:
                     raise ValueError(f"Unknown content type {content_part['type']}")
             if role == "user":
                 formatted_inputs += "[/INST]"
             else:
                 formatted_inputs += self.tokenizer.eos_token
+            if single_audio_output:
+                audio_outputs.append(single_audio_output)
         return formatted_inputs, audio_outputs

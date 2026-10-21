@@ -2,7 +2,7 @@
 import logging
 import torch
 from typing_extensions import override
-from transformers import  AutoModel, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
+from transformers import  AutoConfig, AutoModel, AutoModelForSpeechSeq2Seq, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
 from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
 from torch import Tensor, nn
 from torch import LongTensor, FloatTensor
@@ -26,11 +26,46 @@ class AttentionPoolSimple(nn.Module):
         pooled = (weights @ x)
         return pooled.reshape(-1, self.hidden)
 
+                           
+class WhisperTimeDownsamplerGLU(nn.Module):
+    """ Downsample by a factor 2, adapter of whisper model
+
+    Args:
+        nn (_type_): _description_
+    """
+    def __init__(self, input_dim: int, output_dim: int, stride: int=2) -> None:
+        """ Simple GLU layer to downsample the audio features from whisper
+
+        Args:
+            input_dim (int): Dimension of the input features
+            output_dim (int): Dimension of the otput features
+            stride (int, optional): To descrease the dimensions. Defaults to 2.
+        """
+        super().__init__()
+
+        self.conv = nn.Conv1d(
+            input_dim,
+            output_dim * 2,
+            kernel_size=stride,
+            stride=stride
+        )
+
+        self.norm = nn.LayerNorm(output_dim)
+
+    def forward(self, x: Tensor) -> Tensor:
+        x = x.transpose(1, 2)
+        x = self.conv(x)
+        x, gate = x.chunk(2, dim=1)
+        x = x * torch.sigmoid(gate)
+        x = x.transpose(1, 2)
+        return self.norm(x)
+
 
 def position_ids_in_meshgrid(height, width, max_width, device):
     h = torch.arange(height, device=device)
     w = torch.arange(width, device=device)
     h_grid, w_grid = torch.meshgrid(h, w, indexing="ij")
+
     ids = h_grid * max_width + w_grid
     ids = ids.reshape(-1)  # [tokens]
 
@@ -78,6 +113,10 @@ class PixtralImageEncoder(PixtralVisionModel):
 
 
 
+# Speech encoder used when a checkpoint was saved without audio_config (checkpoints built while the speech input was removed)
+DEFAULT_AUDIO_MODEL = "openai/whisper-large-v3"
+
+
 class PantaTextGenerator(Mistral3Model, GenerationMixin):
     """ Panta Text Generation"""
     def __init__(self, config: Ministral3Config) -> None:
@@ -102,8 +141,19 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         self.nb_tokens_per_picto = config.nb_tokens_per_picto
         # Post init to initialize weights of new modules
         self.post_init()
+        # Initilise the audio encoder and its associated adapter
+        if getattr(config, "audio_config", None) is None:
+            logging.warning(f"No audio_config in the model config, the speech encoder is built from {DEFAULT_AUDIO_MODEL}")
+            config.audio_config = AutoConfig.from_pretrained(DEFAULT_AUDIO_MODEL)
+        # dtype: follow the requested dtype (fp32 by default, torch_dtype of from_pretrained) and not the one of the whisper config (fp16)
+        self.audio_encoder: nn.Module = AutoModelForSpeechSeq2Seq.from_config(config.audio_config, dtype=torch.get_default_dtype()).model.encoder # Keep only the encoder part
+        self.audio_adapter: nn.Module = WhisperTimeDownsamplerGLU(
+            input_dim=config.audio_config.hidden_size,
+            output_dim=config.text_config.hidden_size,
+            stride=2
+        )
     
-    def init_from_pretrained(self, name_text_model: str) -> None:
+    def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
         """ Initialise the model with the correct pre-trained weights """
         if "Instruct" not in name_text_model:
             pretrained_model = Mistral3Model.from_pretrained(name_text_model)
@@ -123,8 +173,15 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 else:
                     new_state_dict[k] = v
             self.load_state_dict(new_state_dict, strict=False)
+        self.init_audio_encoder_from_pretrained(name_audio_model=name_audio_model)
         #assert self.lm_head.weight is self.language_model.embed_tokens.weight # Check tied weights
         del pretrained_model
+
+    def init_audio_encoder_from_pretrained(self, name_audio_model: str) -> None:
+        """ Initialise the speech encoder with the pre-trained weights (the adapter is not pre-trained) """
+        pre_trained_audio_model = AutoModelForSpeechSeq2Seq.from_pretrained(name_audio_model).model.encoder # Keep only the encoder part
+        self.audio_encoder.load_state_dict(pre_trained_audio_model.state_dict(), strict=False)
+        del pre_trained_audio_model
     
     def get_image_features(
         self,
@@ -178,6 +235,32 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             )
         return special_image_mask
 
+    def get_placeholder_mask_audio(
+        self, input_ids: torch.LongTensor, inputs_embeds: torch.FloatTensor, audio_features: torch.FloatTensor
+    ) -> torch.BoolTensor:
+        """ Method to get the mask position of the audio tokens, to replace them
+
+        Args:
+            input_ids (torch.LongTensor): Input ids of the text model, with image tokens
+            inputs_embeds (torch.FloatTensor): Embeddings of the text input
+            image_features (torch.FloatTensor): Features extracted from the audio encoder
+        Raises:
+            ValueError: Number of audio tokens do not match the number of audio features
+
+        Returns:
+            torch.BoolTensor: Place holder mask
+        """
+        special_audio_mask = input_ids == self.config.audio_token_id
+        n_audio_tokens = special_audio_mask.sum()
+        special_audio_mask = special_audio_mask.unsqueeze(-1).expand_as(inputs_embeds).to(inputs_embeds.device)
+        n_audio_features = audio_features.shape[0] * audio_features.shape[1]
+        if inputs_embeds[special_audio_mask].numel() != audio_features.numel():
+            raise ValueError(
+                f"Audio features and audio tokens do not match: tokens: {n_audio_tokens}, features {n_audio_features}"
+            )
+        return special_audio_mask
+
+
     def forward(
         self,
         input_ids: LongTensor | None = None,
@@ -188,6 +271,8 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         vision_feature_layer: None | int | list[int] = None,
         output_attentions : bool | None = None,
         output_hidden_states: bool | None = None,
+        input_features: FloatTensor | None = None,
+        attention_mask_audio_encoder: LongTensor | None = None,
         training_type: str | None = None,
         past_key_values: Optional[Cache] = None,
         use_cache: Optional[bool] = None,
@@ -220,6 +305,24 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             )
             # Replace the image token embeddings by the image features
             inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, image_features.to(inputs_embeds.dtype))
+
+        # Replace the audio token embeddings by the audio features
+        if input_features is not None:
+            if training_type == "adapter_decoder" or training_type == "full_model": # frozen speech encoder
+                with torch.no_grad():
+                    audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state
+            else:
+                audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state  # Batch x 1500 x 1280
+            audio_features = self.audio_adapter(audio_features)  # Batch x 750 x 1280
+            nb_tokens = torch.floor(attention_mask_audio_encoder.sum(dim=1) / 4).long()  # TODO: hardcoded 4
+            token_audio_to_keep = torch.arange((audio_features.shape[1]), dtype=torch.long, device=audio_features.device)
+            token_audio_to_keep = token_audio_to_keep.reshape(1, -1) < nb_tokens.reshape(-1, 1)
+            audio_features_extracted = audio_features[token_audio_to_keep]
+            audio_features_extracted = audio_features_extracted.to(dtype=inputs_embeds.dtype)
+            special_image_mask = self.get_placeholder_mask_audio(
+                input_ids, inputs_embeds=inputs_embeds, audio_features=audio_features_extracted
+            )
+            inputs_embeds = inputs_embeds.masked_scatter(special_image_mask, audio_features_extracted)
 
         outputs = self.language_model(
             attention_mask=attention_mask,
@@ -257,6 +360,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         past_key_values=None,
         inputs_embeds=None,
         pixel_values=None,
+        input_features=None,
         attention_mask=None,
         cache_position=None,
         logits_to_keep=None,
@@ -278,6 +382,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             # If we're in cached decoding stage, pixel values should be None because input ids do not contain special image token anymore
             # Otherwise we need pixel values to be passed to model
             model_inputs["pixel_values"] = pixel_values
+            model_inputs["input_features"] = input_features
         return model_inputs
 
     def _expand_inputs_for_generation(
@@ -288,7 +393,9 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         **model_kwargs,
     ):
         nb_element_per_batch_picto_token = ((input_ids == self.config.image_token_index).sum(dim=1) / self.nb_tokens_per_picto).long()
+        nb_element_per_batch_audio_token = (input_ids == self.config.audio_token_id).sum(dim=1)
         pixel_values = model_kwargs.pop("pixel_values", None)
+        #input_features = model_kwargs.pop("input_features", None)
         input_ids, model_kwargs = super()._expand_inputs_for_generation(
             expand_size=expand_size,
             is_encoder_decoder=is_encoder_decoder,
@@ -301,4 +408,10 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 [chunk for chunk in chunks for _ in range(expand_size)], dim=0
             )
             model_kwargs["pixel_values"] = pixel_values
+        # if input_features is not None:
+        #     chunks = torch.split(input_features, nb_element_per_batch_audio_token.tolist(), dim=0)
+        #     input_features = torch.cat(
+        #         [chunk for chunk in chunks for _ in range(expand_size)], dim=0
+        #     )
+        #     model_kwargs["input_features"] = input_features
         return input_ids, model_kwargs

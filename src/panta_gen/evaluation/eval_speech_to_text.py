@@ -3,6 +3,7 @@ from pathlib import Path
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
+from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferInstruct
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.metrics import evaluate_asr, evaluate_text_generation
 from panta_gen.evaluation.utils import build_model, build_model_instruct
@@ -119,8 +120,8 @@ if __name__ == '__main__':
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device=device),
         text_model_name=config["model"]["text_model"]["name"],
-        
-    
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
 
     if instruct:

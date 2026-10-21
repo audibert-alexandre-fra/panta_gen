@@ -14,6 +14,8 @@ config = read_config(Path(__file__).resolve().parent.parent.parent / "src" / "pa
 processor = PantaProcessor(
     audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
     text_model_name=config["model"]["text_model"]["name"],
+    speech_model_str=config["model"]["audio_model"]["name"],
+    compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
 )
 path = Path(__file__).resolve().parent.parent.parent
 

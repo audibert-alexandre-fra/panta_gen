@@ -61,7 +61,9 @@ def trainer_dpp(config: dict) -> None:
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
-        text_model_name=config["model"]["text_model"]["name"]
+        text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
     display_string_log_multi_gpu(f" Device use: {local_device}", rank=rank)
     dataset_training, dataset_val, dataset_eval_train = build_datasets_pre_tokenize(config_datasets=config["datasets"], current_path=current_path)

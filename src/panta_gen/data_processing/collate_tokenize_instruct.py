@@ -1,3 +1,4 @@
+import math
 import random
 from typing import Any
 
@@ -8,7 +9,8 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.collate import TextToPictoCollate, TextToPictoInstructCollate, TextToSpeechCollate, TextToSpeechInstructCollate, TextToTextPictoSpeechInstructCollate
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_PICTO2TEXT
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
+from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 from typing_extensions import override
 from torch.nn.utils.rnn import pad_sequence
@@ -81,6 +83,8 @@ class CollatePreTokenizeInstruct:
         match all_task[0]:
             case AvailableTasks.TEXT2SPEECH:
                 collate = TextToSpeechInstructCollate() # We use the default collate
+            case AvailableTasks.SPEECH2TEXT:
+                collate = SpeechToTextCollatePreTokenize() # we have to build a different collate because Speech input can't be tokenized
             case AvailableTasks.TEXT2PICTO:
                 collate = TextToPictoInstructCollate() # We use the default collate
             case AvailableTasks.PICTO2TEXT:
@@ -145,6 +149,66 @@ class PictoToTextCollatePreTokenize(PantaCollate):
         return batch_enc
 
 
+class SpeechToTextCollatePreTokenize(PantaCollate):
+    @override
+    def __call__(self, batch: list[dict[str, Any]], processor: PantaProcessor) -> dict[InputModel, Tensor]:
+        """ The collate for pretokenize same as SpeechToTextCollate but the input speech is not process and keep as a path
+
+        Args:
+            batch (list[dict[str, Any]]): Batch of samples
+            processor (PantaProcessor): PantaProcessor to deal with all modalities
+
+        Returns:
+            dict[InputModel, Tensor]: Depends on the task
+        """
+        all_text = []
+        all_audio_features = []
+        for single_input in batch:
+            text, audio_feature =processor.apply_chat_template(
+                    inputs = [
+                        {"role": "user", 
+                            "content": [
+                                {"type": "text", "text": PROMPT_INSTRUCT_SPEECH2TEXT},
+                                {"type": "audio", "speech_path": single_input["speech_path"]}
+                        ]
+                        },
+                        {"role": "assistant",
+                            "content": [
+                                {"type": "text", "text": single_input["text_output"]},
+                            ]
+                        }
+                    ]
+                )
+            all_text.append(text)
+            all_audio_features.append(audio_feature)
+        # merge input input features for the audio and mask
+        dict_audio_features = {}
+        dict_audio_features['input_features'] = torch.cat([audio_feature[0]['input_features'] for audio_feature in all_audio_features], dim=0)
+        dict_audio_features['attention_mask_audio_encoder'] = torch.cat([audio_feature[0]['attention_mask'] for audio_feature in all_audio_features], dim=0)
+        batch_enc = processor(
+            text=all_text,
+            return_tensors="pt",
+            truncation=True,
+            max_length=processor.model_max_length,
+            padding=True
+        )
+        # Labels: only the answer (after the last [/INST]) is trained
+        labels = torch.clone(batch_enc["input_ids"])
+        inst_end_token_id = processor.tokenizer(["[/INST]"])["input_ids"][0][1]
+        for i, ids in enumerate(labels):
+            # Trouve la position de [/INST]
+            inst_end_pos = (ids == inst_end_token_id).nonzero()[-1].item()
+            labels[i, :inst_end_pos + 1] = -100
+        batch_enc["labels"] = labels
+        assert len(batch) == 1, " Suppose that batch is length 1 for pretokenize"
+        if isinstance(batch[0]["speech_path"], list): # Same type for parquet list[str]
+            batch_enc["speech_path"] = batch[0]["speech_path"]
+        else:
+            batch_enc["speech_path"] = [str(batch[0]["speech_path"])]
+        batch_enc["task"] = batch[0]["task"]
+        return batch_enc
+        
+        
 class CollatePreTokenizeInstructFunction(PantaCollate):
     def __init__(self, sampling_speaker_toker: str):
         self.sampling_speaker_toker = sampling_speaker_toker
@@ -216,6 +280,21 @@ class CollatePreTokenizeInstructFunction(PantaCollate):
                                     )
             elif "task" == key:
                 inputs[key] = batch[0][key]
+            
+            elif "speech_path" == key:
+                sampling_rate = processor.feature_extractor.sampling_rate
+                audio = [
+                    audio_preprocess(audio_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate) if len(single_input["speech_path"]) == 1 else
+                    audio_preprocess(audio_path=single_input["speech_path"][1], tar_path=single_input["speech_path"][0], sample_rate_expected=sampling_rate)
+                    for single_input in batch
+                ]
+                # Preprocess the feature for the audio. Normaly don't need to specified the sampling rate it is alread good.
+                audio_process = processor.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=sampling_rate)
+                audio_process["attention_mask_audio_encoder"] = audio_process.pop("attention_mask")
+                inputs['attention_mask_audio_encoder'] = audio_process["attention_mask_audio_encoder"]
+                inputs['input_features'] = audio_process['input_features']
+            
+
             elif "pictos_path_input" == key:
                 batch_enc = processor(
                         images=[image

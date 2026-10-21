@@ -311,7 +311,7 @@ class UnifiedPantaDataset(BasePantaDataset):
                 inputs[input_modality] += dataset.importance/total_importance
             for output_modality in task.value.outputs:
                 outputs[output_modality] += dataset.importance/total_importance
-        # Sanity checks: every task has exactly one input modality (text or picto, speech is output-only),
+        # Sanity checks: every task has exactly one input modality (text, picto or speech),
         # so the input ratios must sum to one. An output ratio can never exceed one.
         assert abs(sum(inputs.values()) - 1) < 1e-5, f"Input ratios should sum to 1: {inputs}"
         assert all([v <= 1.0 + 1e-5 for v in outputs.values()])

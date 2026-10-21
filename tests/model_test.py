@@ -25,3 +25,4 @@ def model_instruct():
 if __name__ == '__main__':
     model = model_instruct()
     print(model)
+    model.unfreeze_last_layers_audio_encoder()

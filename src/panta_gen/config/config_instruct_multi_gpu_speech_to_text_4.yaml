@@ -1,7 +1,9 @@
 model:
   text_model:
     name: "mistralai/Ministral-3-8B-Instruct-2512"
-  
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
   model_max_length: 2512
   num_hidden_layers_audio: 6
   num_hidden_layers_picto: 4

@@ -1,6 +1,9 @@
 model:
   text_model:
     name: "mistralai/Ministral-3-3B-Instruct-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
   model_max_length: 2048
   num_hidden_layers_audio: 6
   num_hidden_layers_picto: 4
@@ -16,6 +19,11 @@ datasets:
     text2speech:
       importance: 1
       task: text2speech
+      paths:
+        - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_to_speech_tar.json"
+    speech2text:
+      importance: 1
+      task: speech2text
       paths:
         - "/home/getalp/audibeal/panta_genaratif/panta_gen/data_exemples/text_to_speech_tar.json"
       

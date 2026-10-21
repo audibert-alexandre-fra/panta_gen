@@ -49,6 +49,7 @@ def dataloader():
         model_max_length=2000,
         audio_tokenizer=BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
     )
 
     collate_fn = GroupedPantaCollate(processor)
@@ -79,6 +80,8 @@ def model():
     processor = PantaProcessor(
         audio_tokenizer = BiCodecPantaTokenizer(device="cpu"),
         text_model_name=config["model"]["text_model"]["name"],
+        speech_model_str=config["model"]["audio_model"]["name"],
+        compress_audio_ration=config["model"]["audio_model"]["compresse_ratio"]
     )
     model = PantaMultiModal.from_pretrained(path_to_pre_trained_model, local_files_only=True)
     return model

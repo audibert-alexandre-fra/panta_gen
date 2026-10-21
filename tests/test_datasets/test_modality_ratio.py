@@ -37,3 +37,18 @@ def test_modality_ratio_combo_tasks():
     assert info.outputs[Modalities.TEXT_OUTPUT] == pytest.approx(1.0)
     assert info.outputs[Modalities.PICTO_OUTPUT] == pytest.approx(0.5)
     assert info.outputs[Modalities.SPEECH] == pytest.approx(0.5)
+
+
+def test_modality_ratio_speech_input():
+    # Speech is used both as an input (speech2text) and as an output (text2speech, combo tasks)
+    dataset = UnifiedPantaDataset(datasets=[
+        _dataset("text_speech.json", AvailableTasks.SPEECH2TEXT),
+        _dataset("text_speech.json", AvailableTasks.TEXT2SPEECH),
+        _dataset("text_to_text_picto_speech.json", AvailableTasks.TEXT2TEXTPICTOSPEECH, importance=2),
+    ])
+    info = dataset.modality_ratio()
+    assert info.inputs[Modalities.SPEECH] == pytest.approx(0.25)
+    assert info.inputs[Modalities.TEXT_INPUT] == pytest.approx(0.75)
+    assert info.outputs[Modalities.SPEECH] == pytest.approx(0.75)
+    assert info.outputs[Modalities.TEXT_OUTPUT] == pytest.approx(0.75)
+    assert info.outputs[Modalities.PICTO_OUTPUT] == pytest.approx(0.5)

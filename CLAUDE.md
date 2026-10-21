@@ -8,8 +8,8 @@ Panta is a multi-modal generative model built on top of a Mistral (Ministral-3) 
 thinker/talker architecture (shared LLM trunk + small autoregressive decoder heads for audio and picto
 output).
 
-**Target objective (branch `feat/training_instruct`, in progress):** an instruct model that takes text or
-pictograms as input and produces text, speech and pictograms simultaneously, still through the
+**Target objective (branch `feat/training_instruct`, in progress):** an instruct model that takes text,
+pictograms or speech as input and produces text, speech and pictograms simultaneously, still through the
 thinker/talker architecture. Training revolves around two main "combo" tasks:
 
 - `picto2textpictospeech` — pictograms in, {text, pictograms, speech} out
@@ -24,12 +24,12 @@ The four original single-output tasks remain as auxiliary training tasks:
 
 For the two combo tasks, the whole model (LLM + both decoder heads) is trained except the pictogram
 *encoder*, which stays frozen. For `text2picto` and `text2speech`, the LLM is frozen and only the relevant
-decoder head is trained. Speech is being removed as an *input* modality (no more speech encoder in the
-forward pass) — only text and pictograms remain valid inputs; speech stays an output-only modality
-produced by `decoder_audio`.
+decoder head is trained. Speech is both an *input* modality (Whisper encoder + `audio_adapter`, used by
+`speech2text`) and an *output* modality produced by `decoder_audio`. The speech input encoder was removed
+for a while (commit `9b089cb5`) and then restored on top of the current pipeline (see roadmap).
 
 This is a significant architectural change, not an incremental feature: it touches the data pipeline
-(datasets/collates/sampler/pre-tokenization), the model (removing the speech-input encoder), and the
+(datasets/collates/sampler/pre-tokenization), the model, and the
 training loop (combined multi-output loss, per-task dynamic freezing of the LLM, and dropping DDP since
 per-step freezing is incompatible with it as currently used). See `analyse.txt` at the repo root for a
 fuller write-up of the complexity/ambition/estimated effort, and `test_study.txt` for the latest
@@ -58,25 +58,24 @@ note) so this file stays the single source of truth for where the migration stan
       checkpoints antérieurs à cette suppression — leur `config.json` contient toujours
       `audio_config` — et le `state_dict` sauvegardé semble rompre le tying
       `decoder_audio.lm_head.weight`/`decoder_audio.model.embed_tokens.weight` au
-      chargement ; à confirmer une fois le modèle réentraîné/resauvegardé)
-- [x] Mise à jour du modèle : suppression de la partie encoder speech (on ne prend plus cette modalité en
-      entrée) — `model.py`/`panta_encoder.py` : retrait de `audio_encoder`/`audio_adapter`
-      (`WhisperTimeDownsamplerGLU`), de `input_features`/`attention_mask_audio_encoder` du
-      forward/generate, de `get_placeholder_mask_audio`, `get_parameter_audio_encoder`,
-      `get_parameter_audio_adapter`, `unfreeze_last_layers_audio_encoder`, et de la branche
-      SPEECH2TEXT dans `manage_grad`/`_get_optimizers_schedulers`/`compute_loss`;
-      `AvailableTasks.SPEECH2TEXT` retiré de `base_dataset.py`; `base_processor.py` : plus
-      de `feature_extractor` (suppression de `processor/feature_extractor.py`), plus de
-      branche `{"type": "audio", ...}` dans `apply_chat_template`; collates
-      `SpeechToText(Instruct)(CollatePreTokenize)`/`SpeechToAllInfer(Instruct)` retirés de
-      `collate.py`/`collate_tokenize.py`/`collate_tokenize_instruct.py`/`collate_infer.py`.
-      Tests Whisper/SPEECH2TEXT obsolètes supprimés (`test_model(_instruct)/test_audio.py`,
-      `test_speech_to_text.py`, `test_val_speech_to_text.py`, `test_feature_extractor.py`,
-      `test_chat_template_audio`). `src/panta_gen/evaluation/` non repris (hors périmètre)
-      à l'exception d'un retrait d'imports morts strictement nécessaire pour que
-      `pytest tests` puisse encore collecter les tests d'inférence qui l'importent — le
-      reste du dossier référence encore `AvailableTasks.SPEECH2TEXT`/`SpeechToAllInfer*`
-      et plantera à l'exécution. Voir `tests/rapport_claude_test_v1.txt` pour le détail.
+      chargement ; à confirmer une fois le modèle réentraîné/resauvegardé). Constat 2026-10-21 :
+      `test_panta_multimodal` est absent en local et `instruct/config.json` n'a plus
+      d'`audio_config` (resauvegardé sans encoder speech) ; le tying des décodeurs est bien
+      conservé au chargement de `instruct`.)
+- [x] ~~Mise à jour du modèle : suppression de la partie encoder speech~~ (commit `9b089cb5`)
+      → **annulée** : l'encoder speech (Whisper + `WhisperTimeDownsamplerGLU`), `SPEECH2TEXT`,
+      le `feature_extractor`, la branche `{"type": "audio", ...}` de `apply_chat_template`, les
+      collates `SpeechToText(Instruct)(CollatePreTokenize)`/`SpeechToAllInfer(Instruct)`,
+      `PROMPT_INSTRUCT_SPEECH2TEXT`, les blocs `audio_model` des YAML et les tests associés ont été
+      restaurés (revert de `9b089cb5`) puis adaptés au pipeline actuel : noms de prompts actuels,
+      `Modalities.SPEECH` sert à la fois d'entrée (speech2text) et de sortie, régime `full_model`
+      (encoder Whisper gelé, `audio_adapter` entraîné si `speech2text` est dans le mix, avec son
+      optimizer/scheduler au lr `learning_rate_adapter`), sharding FSDP de l'encoder Whisper
+      (`training_fully_sharded_pre_tokenize.py`). Rétro-compatibilité : un checkpoint sans
+      `audio_config`/poids Whisper (ex. `pre_trained_weights/instruct` actuel) est chargé avec la
+      config `openai/whisper-large-v3` et `PantaMultiModal.from_pretrained` y charge les poids
+      Whisper pré-entraînés (l'adapter reste aléatoire). Les collates d'inférence speech gardent les
+      anciennes clés (`text`, `pictos_path`) comme leurs voisins (cf. item « Collate d'inférence »).
 - [ ] Mise à jour de la boucle d'entraînement :
     - Note : `UnifiedPantaDataset.modality_ratio()`, `PantaMultiModal._get_optimizers_schedulers` et
       `build_sub_batch` (`training/utils.py`) utilisaient encore les anciens `Modalities.TEXT`/`PICTO` →
@@ -179,10 +178,11 @@ often each modality appears in the training mix (`ModalityInfo` from `dataset_tr
 
 ### Tasks & modalities (`src/panta_gen/data_processing/base_dataset.py`)
 
-`AvailableTasks` is the central enum tying everything together: each task (`TEXT2SPEECH`, `TEXT2PICTO`,
+`AvailableTasks` is the central enum tying everything together: each task (`TEXT2SPEECH`, `SPEECH2TEXT`, `TEXT2PICTO`,
 `PICTO2TEXT`, `PICTO2TEXTPICTOSPEECH`, `TEXT2TEXTPICTOSPEECH`) declares its input/output `Modalities`
 (`SPEECH`, `TEXT_INPUT`, `TEXT_OUTPUT`, `PICTO_INPUT`, `PICTO_OUTPUT` — input and output sides are distinct
-members, there is no generic `TEXT`/`PICTO`; speech is output-only) and which collate class handles it —
+members, there is no generic `TEXT`/`PICTO`; `SPEECH` (`speech_path`) is used both as input by `speech2text` and
+as output) and which collate class handles it —
 both a plain and an `_instruct` variant (chat/instruction-formatted prompts, see
 `data_processing/prompt_instruct.py` for the French prompt templates). When adding a new task or modality,
 this is the file to extend first.
