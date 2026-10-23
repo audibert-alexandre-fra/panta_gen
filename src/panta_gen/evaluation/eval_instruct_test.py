@@ -25,7 +25,7 @@ from pathlib import Path
 import torch
 from tqdm import tqdm
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_TEXT_QUESTION
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, SYSTEM_PROMPT
 from panta_gen.data_processing.utils import read_json
 from panta_gen.evaluation.eval_text_to_text_picto_speech_interactive import (
     NB_TOKENS_PER_PICTO, TEXT_MODEL_NAME, load_model_instruct
@@ -53,7 +53,7 @@ def build_inputs_text(question: str, processor: PantaProcessor) -> dict[str, tor
             processor.apply_chat_template(
                 inputs=[
                     {"role": "user", "content": [{"type": "text", "text": PROMPT_ANSWER_TEXT_QUESTION + question}]},
-                ]
+                ], system_prompt=SYSTEM_PROMPT
             )[0]
         ],
         return_tensors="pt",
@@ -72,7 +72,7 @@ def build_inputs_picto(pictos_path: list[str], processor: PantaProcessor) -> dic
                         {"type": "text", "text": PROMPT_ANSWER_PICTO_QUESTION},
                         {"type": "pictos", "pictos_path": pictos_path},
                     ]},
-                ]
+                ], system_prompt=SYSTEM_PROMPT
             )[0]
         ],
         images=[pictos_path],

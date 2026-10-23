@@ -7,7 +7,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_SPEECH_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_SPEECH_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, SYSTEM_PROMPT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 
@@ -604,7 +604,7 @@ class PictoToTextPictoSpeechInstructCollate(PantaCollate):
                                  {"type": "text", "text": single_input["text_output"]},
                              ]
                             }
-                        ]
+                        ], system_prompt=SYSTEM_PROMPT
 
                     )[0]
                 for single_input in batch
@@ -695,7 +695,7 @@ class TextToTextPictoSpeechInstructCollate(PantaCollate):
                                  {"type": "text", "text": single_input["text_output"]},
                              ]
                             }
-                        ]
+                        ], system_prompt=SYSTEM_PROMPT
 
                     )[0]
                 for single_input in batch
@@ -787,7 +787,7 @@ class SpeechToTextPictoSpeechInstructCollate(PantaCollate):
                                 {"type": "text", "text": single_input["text_output"]},
                             ]
                         }
-                    ]
+                    ], system_prompt=SYSTEM_PROMPT
                 )
             all_text.append(text)
             all_audio_features.append(audio_feature)

@@ -1,4 +1,5 @@
-# System prompt common to all the tasks (role "system" of PantaProcessor.apply_chat_template)
+# System prompt of the combo tasks only (TEXT2TEXTPICTOSPEECH / PICTO2TEXTPICTOSPEECH / SPEECH2TEXTPICTOSPEECH), given to
+# PantaProcessor.apply_chat_template(system_prompt=...). The auxiliary tasks (copy, transcription, translation) have none
 SYSTEM_PROMPT = (
     "Tu es un assistant de communication alternative et augmentée. "
     "Réponds de manière simple et brève, sans mise en forme."

@@ -9,10 +9,7 @@ from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.data_processing.prompt_instruct import SYSTEM_PROMPT
 
-# Imposed by apply_chat_template at the beginning of every conversation
-SYSTEM_TEMPLATE = "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT]"
 
 
 def test_collate_text_to_picto_simple():
@@ -155,9 +152,6 @@ def test_labels():
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            1067,  22830,   1709,   1457,  18624,   1311,  40790,   1046,      2]])
 
-    # The imposed system prompt is before [/INST]: it is masked (-100) in the labels
-    nb_tokens_system = len(processor.tokenizer(SYSTEM_TEMPLATE, add_special_tokens=False)["input_ids"])
-    labels = torch.cat([torch.full((labels.shape[0], nb_tokens_system), -100), labels], dim=1)
     for batch in dataloader:
         print(batch["labels_picto"], batch["labels"] )
         assert torch.all(torch.eq(batch["labels_picto"], labels_picto))

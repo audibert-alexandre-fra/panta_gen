@@ -19,7 +19,7 @@ from pathlib import Path
 
 import torch
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_TEXT_QUESTION
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_TEXT_QUESTION, SYSTEM_PROMPT
 from panta_gen.evaluation.speaker_tokens import SPEAKER_TOKENS
 from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
@@ -65,7 +65,7 @@ def build_inputs(question: str, processor: PantaProcessor) -> dict[str, torch.Te
             processor.apply_chat_template(
                 inputs=[
                     {"role": "user", "content": [{"type": "text", "text": PROMPT_ANSWER_TEXT_QUESTION + question}]},
-                ]
+                ], system_prompt=SYSTEM_PROMPT
             )[0]
         ],
         return_tensors="pt",

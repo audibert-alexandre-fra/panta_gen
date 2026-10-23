@@ -9,7 +9,6 @@ from transformers import AutoProcessor, WhisperFeatureExtractor
 from typing_extensions import override
 from transformers.processing_utils import ProcessorMixin
 from transformers.tokenization_mistral_common import MistralCommonBackend
-from panta_gen.data_processing.prompt_instruct import SYSTEM_PROMPT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.image_processor import ImagePreprocessorPanta
 from torch import nn
@@ -194,19 +193,21 @@ class PantaProcessor(ProcessorMixin):
         """ Remove the acoustic token from the sequence """
         return self.audio_tokenizer.remove_ac_section(sequence)
 
-    def apply_chat_template(self, inputs: list[dict]) -> str:
+    def apply_chat_template(self, inputs: list[dict], system_prompt: str | None = None) -> str:
         """ Apply chat template to the inputs
 
         Mistral instruct template: [SYSTEM_PROMPT]...[/SYSTEM_PROMPT][INST]...[/INST]answer</s>, the bos token is added
         by the tokenizer.
 
-        By definition, our SYSTEM_PROMPT (panta_gen.data_processing.prompt_instruct) is ALWAYS used: it is added by
-        default at the beginning of every conversation, for all the tasks, in training and in inference. There is no
-        choice: a "system" message in inputs is refused, the system prompt can only be changed in prompt_instruct.py.
-        It is masked in the labels (everything up to the last [/INST] is ignored by the collates).
+        The system prompt depends on the task, so it is chosen by the caller with `system_prompt` (None: no system
+        prompt). The combo tasks (TEXT2TEXTPICTOSPEECH / PICTO2TEXTPICTOSPEECH / SPEECH2TEXTPICTOSPEECH) use
+        SYSTEM_PROMPT (panta_gen.data_processing.prompt_instruct), the auxiliary tasks (copy, transcription,
+        translation) use none. A "system" message in inputs is refused, the system prompt must go through
+        `system_prompt`. It is masked in the labels (everything up to the last [/INST] is ignored by the collates).
 
         Args:
             inputs (list[dict]): List of dict with keys "role" ("user" or "assistant") and "content"
+            system_prompt (str | None): System prompt added at the beginning of the conversation, None for no system prompt
 
         Raises:
             ValueError: Unknown role, "system" role, or more than one audio / pictos list in a message
@@ -214,8 +215,7 @@ class PantaProcessor(ProcessorMixin):
         Returns:
             str: Formatted string with chat template
         """
-        # Our system prompt is imposed for every conversation
-        formatted_inputs = "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT]"
+        formatted_inputs = "" if system_prompt is None else "[SYSTEM_PROMPT]" + system_prompt + "[/SYSTEM_PROMPT]"
         audio_outputs = []
 
         for input in inputs:
@@ -230,7 +230,7 @@ class PantaProcessor(ProcessorMixin):
             if pictos_count > 1:
                 raise ValueError("Only one pictos list per message is supported")
             if role == "system":
-                raise ValueError("The system prompt is imposed (SYSTEM_PROMPT in prompt_instruct.py), it can not be given in inputs")
+                raise ValueError("The system prompt can not be given in inputs, use the system_prompt argument")
             if role not in ["user", "assistant"]:
                 raise ValueError(f"Unknown role {role}")
             ###

@@ -8,10 +8,7 @@ from panta_gen.data_processing.dataset import PantaDataset, UnifiedPantaDataset
 from panta_gen.data_processing.sampler import GlobalTaskDistributedSampler
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.data_processing.prompt_instruct import SYSTEM_PROMPT
 
-# Imposed by apply_chat_template at the beginning of every conversation
-SYSTEM_TEMPLATE = "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT]"
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 
 
@@ -87,8 +84,8 @@ def test_manual():
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
     ground_trues = [
-        "<s>" + SYSTEM_TEMPLATE + "[INST]Traduis ces pictogrammes en une phrase en français :[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>",
-        "<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>" + SYSTEM_TEMPLATE + "[INST]Traduis ces pictogrammes en une phrase en français :[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>"
+        "<s>[INST]Traduis ces pictogrammes en une phrase en français :[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>",
+        "<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Traduis ces pictogrammes en une phrase en français :[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>"
         ]
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))
@@ -132,9 +129,6 @@ def test_labels():
            -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
            -100,   -100,   -100,   -100,   1067,  22830,   1709,   1457,  18624,
            1311,  40790,   1046,      2]])
-    # The imposed system prompt is before [/INST]: it is masked (-100) in the labels
-    nb_tokens_system = len(processor.tokenizer(SYSTEM_TEMPLATE, add_special_tokens=False)["input_ids"])
-    labels = torch.cat([torch.full((labels.shape[0], nb_tokens_system), -100), labels], dim=1)
     for batch in dataloader:
         output = []
         for label, input_id in zip(batch["labels"], batch["input_ids"]):
