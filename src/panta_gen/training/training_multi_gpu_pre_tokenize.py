@@ -92,17 +92,12 @@ def trainer_dpp(config: dict) -> None:
     else:
         display_string_log_multi_gpu("Not use our previous checkpoints", rank=rank)
     bfloat16_training = torch.cuda.is_bf16_supported()
-    # Master weights stay in fp32 (optimizer updates of ~lr are lost in bf16), the compute is done in bf16 (autocast)
+    # The whole model (frozen params included) stays in fp32 (optimizer updates of ~lr are lost in bf16, and the fp32
+    # checkpoints must not contain bf16-rounded frozen weights), the compute is done in bf16 (autocast)
     model.to(device=local_device, dtype=torch.float32)
     display_string_log_multi_gpu(f"Model moved to {local_device} with dtype {model.dtype}", rank=rank)
     # Remove useless grad
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
-    if bfloat16_training:
-        # Only the trainable params need fp32 master weights: frozen params (e.g. the llm) are kept in bf16,
-        # otherwise they cost twice the memory and autocast saves an extra bf16 copy of them for the backward
-        for param in model.parameters():
-            if not param.requires_grad:
-                param.data = param.data.to(torch.bfloat16)
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
     # model.text_model.language_model.gradient_checkpointing_enable()
@@ -193,14 +188,6 @@ def trainer_dpp(config: dict) -> None:
                 optimizer.zero_grad(set_to_none=True)
             for scheduler in schedulers[task]:
                 scheduler.step()
-            if config["training"]["log_training_steps"] and is_main_process:
-                dict_log = {}
-                dict_output = output.to_dict()
-                for k, v in dict_output.items():
-                    if k != "nb_tasks":
-                        dict_log["training_" + task.value.name + "_" + k] = v.detach().cpu().float().item()
-                mlflow.log_metrics(dict_log, step=steps)
-                print(dict_log)
             # Stop Training
             if steps >= config["training"]["nb_steps"]:# To remove
                 break

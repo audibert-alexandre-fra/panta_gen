@@ -31,6 +31,8 @@ training:
   # Each scheduler only steps when its module is updated: nb_steps is scaled by the ratio of tasks training the module
   nb_steps: 3000
   weight_decay: 0.01
+  beta1: 0.9
+  beta2: 0.95
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
   nb_warmup_steps: 100
@@ -44,7 +46,7 @@ training:
   steps_save_model: 1000
   log_training_steps: true
   sampling_speaker_token: 0 # 0 = deterministic validation loss for speech
-  training_load_init: "instruct"
+  training_load_init: "instruct_fp32"
   type_ddp: "jeanzay"
 
 datasets:

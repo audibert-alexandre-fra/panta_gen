@@ -55,10 +55,15 @@ def load_optimizers_and_steps(checkpoint_path: str, optimizers: dict[str, list[t
 
     for group in optimizer_groups.values():
         task, idx = group[0]
+        # load_state_dict restores the hyperparameters of the checkpoint: keep the betas of the current config
+        config_betas = [param_group.get("betas") for param_group in optimizers[task][idx].param_groups]
         # Charger son state_dict
         optimizers[task][idx].load_state_dict(
             optimizers_checkpoint[dict_available_task_task_name[task]][idx]
         )
+        for param_group, betas in zip(optimizers[task][idx].param_groups, config_betas):
+            if betas is not None:
+                param_group["betas"] = betas
         reference_optimizer = optimizers[task][idx]
         for other_task, other_idx in group[1:]:
             optimizers[other_task][other_idx] = reference_optimizer

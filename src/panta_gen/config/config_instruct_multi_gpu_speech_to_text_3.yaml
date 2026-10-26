@@ -30,6 +30,8 @@ training:
   learning_rate_decoder: 0.0005
   nb_steps: 50000
   weight_decay: 0.01
+  beta1: 0.9
+  beta2: 0.999
   name_optimizer: "AdamW"
   name_scheduler: "CosineAnnealingLR"
   nb_warmup_steps: 2000

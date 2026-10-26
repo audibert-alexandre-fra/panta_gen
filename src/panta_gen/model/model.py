@@ -328,6 +328,8 @@ class PantaMultiModal(PreTrainedModel):
             learning_rate_adapter: float,
             learning_rate_decoder: float,
             weight_decay: float,
+            beta1: float,
+            beta2: float,
             name_optimizer: str,
             name_scheduler: str,
             nb_steps: int,
@@ -341,6 +343,8 @@ class PantaMultiModal(PreTrainedModel):
         Args:
             lr (float): Learning rate for optimizers
             weight_decay (float): Weight decay
+            beta1 (float): Adam/AdamW beta1 (ignored by SGD)
+            beta2 (float): Adam/AdamW beta2 (ignored by SGD)
             name_optimizer (str): Name of the optimizer
             name_scheduler (str): Name of the scheduler
             nb_steps (int): Total number of steps
@@ -356,7 +360,10 @@ class PantaMultiModal(PreTrainedModel):
         """
         logging.debug(f"Training type: {training_type}")
         logging.debug("Initializing optimizers and schedulers")
-        logging.debug(f" All hyperparamerts, lr={lr}, weight_decay={weight_decay}, name_optimizer={name_optimizer}, name_scheduler={name_scheduler}, nb_steps={nb_steps}, training_type={training_type}, min_learning_rate={min_learning_rate}, modality_info={modality_info}, nb_warmup_steps={nb_warmup_steps}")
+        logging.debug(f" All hyperparamerts, lr={lr}, weight_decay={weight_decay}, beta1={beta1}, beta2={beta2}, name_optimizer={name_optimizer}, name_scheduler={name_scheduler}, nb_steps={nb_steps}, training_type={training_type}, min_learning_rate={min_learning_rate}, modality_info={modality_info}, nb_warmup_steps={nb_warmup_steps}")
+        optimizer_kwargs = {"weight_decay": weight_decay}
+        if name_optimizer in ("Adam", "AdamW"):
+            optimizer_kwargs["betas"] = (beta1, beta2)
         if training_type == "adapter_decoder":
             # AUDIO INPUT part
             optimizers_tasks = {}
@@ -364,7 +371,7 @@ class PantaMultiModal(PreTrainedModel):
             params_audio_adapter = list(self.get_parameter_audio_adapter())
             if params_audio_adapter:
                 optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
-                    params_audio_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                    params_audio_adapter, lr=learning_rate_adapter, **optimizer_kwargs
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio, 
@@ -379,7 +386,7 @@ class PantaMultiModal(PreTrainedModel):
             params_vision_adapter = list(self.get_parameter_vision_adapter())
             if params_vision_adapter:
                 optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
-                    params_vision_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                    params_vision_adapter, lr=learning_rate_adapter, **optimizer_kwargs
                 )
                 scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_vision,
@@ -394,7 +401,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
                 optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                    params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay
+                    params_decoder_audio, lr=learning_rate_decoder, **optimizer_kwargs
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio, 
@@ -409,7 +416,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_vision = list(self.get_parameter_decoder_vision())
             if params_decoder_vision:
                 optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                    params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay
+                    params_decoder_vision, lr=learning_rate_decoder, **optimizer_kwargs
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision, 
@@ -427,7 +434,7 @@ class PantaMultiModal(PreTrainedModel):
             params_audio_encoder = list(self.get_parameter_audio_encoder())
             if params_audio_encoder:
                 optimizer_encoder_audio = optimizer_constructor(name_optimizer)(
-                    params_audio_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
+                    params_audio_encoder, lr=learning_rate_adapter, **optimizer_kwargs
                 )
                 scheduler_encoder_audio = scheduler_constructor(name_scheduler)(
                     optimizer_encoder_audio, 
@@ -442,7 +449,7 @@ class PantaMultiModal(PreTrainedModel):
             params_vision_encoder = list(self.get_parameter_vision_encoder())
             if params_vision_encoder:
                 optimizer_encoder_vision = optimizer_constructor(name_optimizer)(
-                    params_vision_encoder, lr=learning_rate_adapter, weight_decay=weight_decay
+                    params_vision_encoder, lr=learning_rate_adapter, **optimizer_kwargs
                 )
                 scheduler_encoder_vision = scheduler_constructor(name_scheduler)(
                     optimizer_encoder_vision, 
@@ -457,7 +464,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
                 optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                    params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay
+                    params_decoder_audio, lr=learning_rate_decoder, **optimizer_kwargs
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio, 
@@ -472,7 +479,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_vision = list(self.get_parameter_decoder_vision())
             if params_decoder_vision:
                 optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                    params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay, betas=(0.9, 0.95)
+                    params_decoder_vision, lr=learning_rate_decoder, **optimizer_kwargs
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision, 
@@ -492,7 +499,7 @@ class PantaMultiModal(PreTrainedModel):
             params_llm = list(self.get_parameter_llm()) + [param for param in self.text_model.lm_head.parameters() if param.requires_grad]
             if params_llm:
                 optimizer_llm = optimizer_constructor(name_optimizer)(
-                    params_llm, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95)
+                    params_llm, lr=lr, **optimizer_kwargs
                 )
                 scheduler_llm = scheduler_constructor(name_scheduler)(
                     optimizer_llm,
@@ -509,7 +516,7 @@ class PantaMultiModal(PreTrainedModel):
             params_audio_adapter = list(self.get_parameter_audio_adapter())
             if params_audio_adapter:
                 optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
-                    params_audio_adapter, lr=learning_rate_adapter, weight_decay=weight_decay
+                    params_audio_adapter, lr=learning_rate_adapter, **optimizer_kwargs
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio,
@@ -526,7 +533,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
                 optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                    params_decoder_audio, lr=learning_rate_decoder, weight_decay=weight_decay, betas=(0.9, 0.95)
+                    params_decoder_audio, lr=learning_rate_decoder, **optimizer_kwargs
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio,
@@ -543,7 +550,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_vision = list(self.get_parameter_decoder_vision())
             if params_decoder_vision:
                 optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                    params_decoder_vision, lr=learning_rate_decoder, weight_decay=weight_decay
+                    params_decoder_vision, lr=learning_rate_decoder, **optimizer_kwargs
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision,
@@ -569,6 +576,8 @@ class PantaMultiModal(PreTrainedModel):
             learning_rate_adapter=config["training"]["learning_rate_adapter"],
             learning_rate_decoder=config["training"]["learning_rate_decoder"],
             weight_decay=config["training"]["weight_decay"],
+            beta1=config["training"]["beta1"],
+            beta2=config["training"]["beta2"],
             name_optimizer=config["training"]["name_optimizer"],
             name_scheduler=config["training"]["name_scheduler"],
             nb_steps=config["training"]["nb_steps"],
@@ -658,10 +667,11 @@ class PantaMultiModal(PreTrainedModel):
             output_multimodal.nb_tasks += 1
         return output_multimodal
     
-    def save_model_safetensors(self, name_to_save: str, dtype: torch.dtype = torch.bfloat16) -> None:
-        """ Save the model, floating point tensors are cast to dtype (bf16 by default: the fp32 master weights would
-        double the size of the checkpoint). Same format as safetensors.torch.save_model: shared tensors (tied lm_head)
-        are saved only once, they are re-tied at loading (load_model_safetensors is not strict). """
+    def save_model_safetensors(self, name_to_save: str, dtype: torch.dtype = torch.float32) -> None:
+        """ Save the model, floating point tensors are cast to dtype (fp32 by default: the checkpoints keep the fp32 master
+        weights so that a reload/continued training does not lose the updates, only the final model is exported in bf16).
+        Same format as safetensors.torch.save_model: shared tensors (tied lm_head) are saved only once, they are re-tied
+        at loading (load_model_safetensors is not strict). """
         state_dict = self.state_dict()
         # Remove the duplicates before the cast: after .to(dtype) the tied tensors would not be shared anymore
         for kept_name, to_remove_group in _remove_duplicate_names(state_dict).items():

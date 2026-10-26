@@ -77,9 +77,9 @@ def shard_model(model: PantaMultiModal) -> PantaMultiModal:
     fully_shard(model, mp_policy=mp_policy)
     return model
 
-def save_model_fsdp(model: PantaMultiModal, name_to_save: str | Path, is_main_process: bool, dtype: torch.dtype = torch.bfloat16) -> None:
+def save_model_fsdp(model: PantaMultiModal, name_to_save: str | Path, is_main_process: bool, dtype: torch.dtype = torch.float32) -> None:
     """ Gather the full (unsharded) state dict on cpu and save it on rank 0, same format as save_model_safetensors.
-    Floating point tensors are cast to dtype (bf16 by default: the fp32 master weights would double the size of the checkpoint).
+    Floating point tensors are cast to dtype (fp32 by default: the checkpoints keep the fp32 master weights, only the final model is exported in bf16).
 
     Collective: every rank must call it.
     """

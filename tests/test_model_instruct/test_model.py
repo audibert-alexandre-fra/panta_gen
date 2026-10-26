@@ -4,6 +4,7 @@ import tempfile
 import torch
 from panta_gen.model.model import PantaMultiModal, build_config
 from panta_gen.read_config import read_config
+from safetensors import safe_open
 from transformers import Mistral3ForConditionalGeneration
 
 
@@ -66,11 +67,34 @@ def test_compare_initiale_backbone_model(model_instruct):
 
 
 def test_save_load_model(model_instruct):
+    """ The training checkpoints are saved / reloaded in fp32 without any loss, and the decoders lm_head stay tied """
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
         path = str(tmp_path / "model")
         model_instruct.save_model_safetensors(name_to_save=path)
-        model_instruct.load_model_safetensors(name_to_load=path)
+        # Every saved floating point tensor is in fp32 and identical to the weights of the model
+        state_dict = model_instruct.state_dict()
+        with safe_open(f"{path}.safetensors", framework="pt") as file:
+            for key in file.keys():
+                tensor = file.get_tensor(key)
+                if tensor.is_floating_point():
+                    assert tensor.dtype == torch.float32, f"{key} is saved in {tensor.dtype}"
+                    assert torch.equal(tensor, state_dict[key].to(torch.float32)), f"{key} is different after the save"
+                else:
+                    assert torch.equal(tensor, state_dict[key]), f"{key} is different after the save"
+        del state_dict
+        # Perturb a weight: the reload must restore it exactly
+        embed_picto = model_instruct.decoder_picto.model.embed_tokens.weight
+        reference = embed_picto.detach().clone()
+        with torch.no_grad():
+            embed_picto.add_(1.0)
+        missing, unexpected = model_instruct.load_model_safetensors(name_to_load=path)
+        assert not unexpected, f"Unexpected keys: {unexpected}"
+        assert all(key.endswith("lm_head.weight") for key in missing), f"Missing keys: {missing}"
+        assert model_instruct.decoder_picto.model.embed_tokens.weight.dtype == torch.float32
+        assert torch.equal(model_instruct.decoder_picto.model.embed_tokens.weight, reference)
+    assert model_instruct.decoder_audio.lm_head.weight is model_instruct.decoder_audio.model.embed_tokens.weight
+    assert model_instruct.decoder_picto.lm_head.weight is model_instruct.decoder_picto.model.embed_tokens.weight
 
 
 def test_should_be_the_same(model_instruct):
