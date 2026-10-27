@@ -80,6 +80,8 @@ def trainer(config: dict) -> None:
     sub_batch_size = config["training"]["batch_size"] // config["training"]["gradient_accumulation_steps"]
     epochs = 0
     steps = 0
+    # The optimizer betas are part of the checkpoint names
+    save_name = f'{config["training"]["run_name"]}_beta1_{config["training"]["beta1"]}_beta2_{config["training"]["beta2"]}'
     mlflow.set_experiment(config["training"]["experiment_name"])
     model.train()
     with mlflow.start_run(run_name=config["training"]["run_name"]):
@@ -127,10 +129,10 @@ def trainer(config: dict) -> None:
                     print(dict_metric)
                     mlflow.log_metrics(dict_metric, step=steps)
                 if steps % config["training"]["steps_save_model"] == 0 and steps != 0:
-                    model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (config["training"]["run_name"] + "_step_" + str(steps)))
+                    model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / (save_name + "_step_" + str(steps)))
                 steps += 1
         display_string_log("End of training")
-        model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])
+        model.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / save_name)
         dict_metric = eval_steps(model=model, dataloader_val=dataloader_val, device=device, config=config)
         mlflow.log_metrics(dict_metric, step=steps + 1)
 

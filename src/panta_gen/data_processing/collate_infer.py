@@ -6,7 +6,7 @@ from typing import Any
 from panta_gen.data_processing.base_collate import InputModel
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, PROMPT_REMOVE_MARKDOWN
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_INSTRUCT_COPY_PICTO, PROMPT_INSTRUCT_COPY_SPEECH, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, PROMPT_REMOVE_MARKDOWN
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 import torch
@@ -159,7 +159,7 @@ class Text2PictoInstruct:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_PICTO + single_input["text_input"]},
 
                             ]
                             },
@@ -331,7 +331,7 @@ class Text2SpeechInstruct:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + phrase},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_SPEECH + phrase},
 
                             ]
                             },
@@ -395,7 +395,7 @@ class Text2SpeechInstructInferenceFromSingleVoice:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_SPEECH + single_input},
 
                             ]
                             },
@@ -515,7 +515,7 @@ class Text2SpeechInstructInferenceNoGenerate:
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_SPEECH + single_input["text"]},
 
                             ]
                             },

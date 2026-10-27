@@ -9,7 +9,7 @@ from panta_gen.read_config import read_config
 from panta_gen.data_processing.base_dataset import AvailableTasks
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.processor.base_processor import PantaProcessor
-from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_COPY, SYSTEM_PROMPT
+from panta_gen.data_processing.prompt_instruct import PROMPT_INSTRUCT_COPY_SPEECH, SYSTEM_PROMPT
 from torch import nn
 from transformers import DacModel
 
@@ -99,7 +99,7 @@ if __name__ == "__main__":
 
 def test_chat_template_system_prompt_same_as_mistral(processor):
     """ Our template with system_prompt gives the same token ids as the official mistral_common template with our system prompt """
-    question, answer = PROMPT_INSTRUCT_COPY + "Bonjour, comment allez-vous ?", "Bonjour, comment allez-vous ?"
+    question, answer = PROMPT_INSTRUCT_COPY_SPEECH + "Bonjour, comment allez-vous ?", "Bonjour, comment allez-vous ?"
     text, _ = processor.apply_chat_template(inputs=[
         {"role": "user", "content": [{"type": "text", "text": question}]},
         {"role": "assistant", "content": [{"type": "text", "text": answer}]},
@@ -124,7 +124,7 @@ def test_chat_template_system_prompt_can_not_be_given(processor):
 
 def test_chat_template_no_system_prompt_by_default(processor):
     """ Without system_prompt (auxiliary tasks), same token ids as the official mistral_common template without system """
-    question, answer = PROMPT_INSTRUCT_COPY + "Bonjour, comment allez-vous ?", "Bonjour, comment allez-vous ?"
+    question, answer = PROMPT_INSTRUCT_COPY_SPEECH + "Bonjour, comment allez-vous ?", "Bonjour, comment allez-vous ?"
     text, _ = processor.apply_chat_template(inputs=[
         {"role": "user", "content": [{"type": "text", "text": question}]},
         {"role": "assistant", "content": [{"type": "text", "text": answer}]},

@@ -7,7 +7,7 @@ import torch
 from panta_gen.data_processing.base_collate import InputModel, PantaCollate
 from typing_extensions import override
 
-from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_SPEECH_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, PROMPT_INSTRUCT_COPY, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, SYSTEM_PROMPT
+from panta_gen.data_processing.prompt_instruct import PROMPT_ANSWER_PICTO_QUESTION, PROMPT_ANSWER_SPEECH_QUESTION, PROMPT_ANSWER_TEXT_QUESTION, PROMPT_INSTRUCT_COPY_PICTO, PROMPT_INSTRUCT_COPY_SPEECH, PROMPT_INSTRUCT_PICTO2TEXT, PROMPT_INSTRUCT_SPEECH2TEXT, SYSTEM_PROMPT
 from panta_gen.data_processing.utils import audio_preprocess
 from panta_gen.processor.base_processor import PantaProcessor
 
@@ -379,7 +379,7 @@ class TextToSpeechInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_SPEECH + single_input["text_input"]},
 
                             ]
                             },
@@ -452,7 +452,7 @@ class TextToPictoInstructCollate(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_PICTO + single_input["text_input"]},
 
                             ]
                             },
@@ -523,7 +523,7 @@ class TextToSpeechInstructCollateStaticSpeaker(PantaCollate):
                         inputs = [
                             {"role": "user", 
                              "content": [
-                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]},
+                                 {"type": "text", "text": PROMPT_INSTRUCT_COPY_SPEECH + single_input["text_input"]},
 
                             ]
                             },

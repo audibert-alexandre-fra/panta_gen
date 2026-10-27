@@ -9,7 +9,11 @@ SYSTEM_PROMPT = (
 # apply_chat_template: a prompt followed by text ends with a space, a prompt followed by pictos / audio does not need it
 PROMPT_INSTRUCT_PICTO2TEXT = "Traduis ces pictogrammes en une phrase en français :"
 
-PROMPT_INSTRUCT_COPY = "Copie cette phrase : "
+# Copy tasks (TEXT2SPEECH / TEXT2PICTO): the assistant copies the text, the prompt names the output modality produced by
+# the decoder head
+PROMPT_INSTRUCT_COPY_SPEECH = "Copie cette phrase pour la parole : "
+
+PROMPT_INSTRUCT_COPY_PICTO = "Copie cette phrase pour les pictogrammes : "
 
 PROMPT_INSTRUCT_SPEECH2TEXT = "Transcris cet enregistrement : "
 
