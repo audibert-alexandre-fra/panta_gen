@@ -127,6 +127,10 @@ def test_collate_speech_to_text_picto_speech_audio_tokens_match_features():
         assert torch.all(nb_audio_tokens == expected)
         # The [AUDIO] tokens are part of the instruction: never learned
         assert torch.all(batch["labels"][batch["input_ids"] == audio_token_id] == -100)
+        # One [BEGIN_AUDIO] and one end of audio token (<SPECIAL_26>) around the [AUDIO] tokens of each sample
+        for token in ["[BEGIN_AUDIO]", "<SPECIAL_26>"]:
+            token_id = processor.tokenizer([token])["input_ids"][0][1]
+            assert torch.all((batch["input_ids"] == token_id).sum(dim=1) == 1)
 
 
 def test_collate_speech_to_text_picto_speech_prompt():
@@ -135,4 +139,4 @@ def test_collate_speech_to_text_picto_speech_prompt():
     for batch in dataloader:
         for text in processor.decode(batch["input_ids"]):
             text = text.replace(processor.tokenizer.pad_token, "")
-            assert text.startswith(processor.tokenizer.bos_token + "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT][INST]" + PROMPT_ANSWER_SPEECH_QUESTION + "[AUDIO]")
+            assert text.startswith(processor.tokenizer.bos_token + "[SYSTEM_PROMPT]" + SYSTEM_PROMPT + "[/SYSTEM_PROMPT][INST]" + PROMPT_ANSWER_SPEECH_QUESTION + "[BEGIN_AUDIO][AUDIO]")

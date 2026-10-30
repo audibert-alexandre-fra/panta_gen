@@ -83,9 +83,11 @@ def test_manual():
     )
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
+    picto = "[IMG]" * 4 + "[IMG_END]" # nb_tokens_per_picto [IMG] then [IMG_END] per picto
+    prompt = "[INST]Traduis ces pictogrammes en une phrase en français :"
     ground_trues = [
-        "<s>[INST]Traduis ces pictogrammes en une phrase en français :[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Bonjour, comment allez-vous?</s>",
-        "<pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><pad><s>[INST]Traduis ces pictogrammes en une phrase en français :[IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG][IMG_END][/INST]Ceci est un exemple de texte.</s>"
+        "<s>" + prompt + picto * 10 + "[/INST]Bonjour, comment allez-vous?</s>",
+        "<pad>" * 19 + "<s>" + prompt + picto * 6 + "[/INST]Ceci est un exemple de texte.</s>"
         ]
     for batch in dataloader:
         outputs = list(processor.decode(batch["input_ids"]))
@@ -113,28 +115,26 @@ def test_labels():
     )
     collate_fn = GroupedPantaCollateInstruct(processor)
     dataloader = torch.utils.data.DataLoader(dataset, sampler=sampler, batch_size=batch_size, collate_fn=collate_fn)
-    labels = torch.tensor([[  -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,  48227,  47010,   1044,   7739,
-         102026,  21938,   1063,      2],
-        [  -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,   -100,
-           -100,   -100,   -100,   -100,   1067,  22830,   1709,   1457,  18624,
-           1311,  40790,   1046,      2]])
+    # Only the answer (after [/INST]) is trained, left padded with -100
+    targets = [
+        [48227, 47010, 1044, 7739, 102026, 21938, 1063, 2],
+        [1067, 22830, 1709, 1457, 18624, 1311, 40790, 1046, 2],
+    ]
+    img_token_id = processor.tokenizer(["[IMG]"])["input_ids"][0][1]
+    img_end_token_id = processor.tokenizer(["[IMG_END]"])["input_ids"][0][1]
     for batch in dataloader:
         output = []
         for label, input_id in zip(batch["labels"], batch["input_ids"]):
             output.append(input_id[label != -100].tolist())
         print("output", processor.tokenizer.decode(output))
         print(batch["labels"])
+        width = batch["labels"].shape[1]
+        labels = torch.tensor([[-100] * (width - len(target)) + target for target in targets])
+        # [IMG_END] is a single special token, one per picto (separator), never trained
+        for input_id, nb_pictos in zip(batch["input_ids"], [10, 6]):
+            assert (input_id == img_token_id).sum().item() == nb_pictos * processor.nb_tokens_per_picto
+            assert (input_id == img_end_token_id).sum().item() == nb_pictos
+        assert len(batch["pixel_values"]) == 16
         assert torch.all(torch.eq(batch["labels"], labels))
     
 

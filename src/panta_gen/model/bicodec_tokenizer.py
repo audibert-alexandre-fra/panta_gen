@@ -47,7 +47,7 @@ class BiCodecTokenizer:
         self.model = BiCodec.load_from_checkpoint(self.path_to_config / "BiCodec").to(
             self.device
         )
-        self.load_trained_model(path_to_model="val_loss_46_lr_315.safetensors") # TO CHANGE
+        self.load_trained_model(path_to_model="step_30000_val_mel_48.59.safetensors") # TO CHANGE
         self.model.eval()
         self.processor = Wav2Vec2FeatureExtractor.from_pretrained(
             self.path_to_config  / "wav2vec2-large-xlsr-53"

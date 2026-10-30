@@ -4,29 +4,65 @@ import torch
 from typing_extensions import override
 from transformers import  AutoConfig, AutoModel, AutoModelForSpeechSeq2Seq, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
 from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
+from transformers import initialization as init
 from torch import Tensor, nn
+import torch.nn.functional as F
 from torch import LongTensor, FloatTensor
 from typing import Any
 from typing import Optional
 
 
-class AttentionPoolSimple(nn.Module):
-    """ Able to pool all image tokens with simple attention layer, to 
-    have global image features."""
-    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int) -> None:
-        """ Intialize the attention pooling module"""
+class PerceiverPooling(nn.Module):
+    """ One perceiver layer: nb_tokens_per_picto learned latents cross-attend to the image tokens of each picto,
+    then a residual MLP """
+    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int, num_heads: int = 32, mlp_ratio: int = 2) -> None:
         super().__init__()
-        # Vector of attention for pooling
+        assert hidden_dim % num_heads == 0, "hidden_dim must be divisible by num_heads"
         self.hidden = hidden_dim
-        self.attn: nn.Linear = nn.Linear(hidden_dim, nb_tokens_per_picto, bias=False)
+        self.num_heads = num_heads
+        self.latents = nn.Parameter(torch.empty(nb_tokens_per_picto, hidden_dim))
+        self.norm_latents = nn.LayerNorm(hidden_dim)
+        self.norm_inputs = nn.LayerNorm(hidden_dim)
+        self.q_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.k_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        # Values are taken from the raw (not normalized) image tokens to stay in the projector output space
+        self.v_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.o_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.norm_mlp = nn.LayerNorm(hidden_dim)
+        self.mlp = nn.Sequential(
+            nn.Linear(hidden_dim, mlp_ratio * hidden_dim, bias=False),
+            nn.GELU(),
+            nn.Linear(mlp_ratio * hidden_dim, hidden_dim, bias=False),
+        )
 
-    def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D)
-        scores = self.attn(x)          # (B, num_tokens, 4)
-        weights = torch.softmax(scores, dim=1).transpose(1, 2)  # softmax sur les tokens (B, num_tokens, 4)
-        pooled = (weights @ x)
-        return pooled.reshape(-1, self.hidden)
+    def reset_parameters(self, std: float) -> None:
+        """ Gentle init: identity values/output and zero MLP output, so at init the pooling is a
+        softmax-weighted mean of the image tokens, in the space the LLM already knows """
+        init.normal_(self.latents, mean=0.0, std=std)
+        for norm in (self.norm_latents, self.norm_inputs, self.norm_mlp):
+            init.ones_(norm.weight)
+            init.zeros_(norm.bias)
+        init.normal_(self.q_proj.weight, mean=0.0, std=std)
+        init.normal_(self.k_proj.weight, mean=0.0, std=std)
+        init.eye_(self.v_proj.weight)
+        init.eye_(self.o_proj.weight)
+        init.normal_(self.mlp[0].weight, mean=0.0, std=std)
+        init.zeros_(self.mlp[2].weight)
 
-                           
+    def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D) -> (B * nb_tokens_per_picto, D)
+        B, N, D = x.shape
+        L = self.latents.shape[0]
+        head_dim = D // self.num_heads
+        latents = self.latents.unsqueeze(0).expand(B, -1, -1).to(x.dtype)
+        q = self.q_proj(self.norm_latents(latents)).view(B, L, self.num_heads, head_dim).transpose(1, 2)
+        k = self.k_proj(self.norm_inputs(x)).view(B, N, self.num_heads, head_dim).transpose(1, 2)
+        v = self.v_proj(x).view(B, N, self.num_heads, head_dim).transpose(1, 2)
+        # The latents are only queries: the output is the attended content
+        h = self.o_proj(F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, L, D))
+        h = h + self.mlp(self.norm_mlp(h))
+        return h.reshape(-1, self.hidden)
+
+
 class WhisperTimeDownsamplerGLU(nn.Module):
     """ Downsample by a factor 2, adapter of whisper model
 
@@ -134,8 +170,8 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         )
         # Explicite tied
         #self.lm_head.weight = self.language_model.embed_tokens.weight
-        # Pooling layer for image features
-        self.pooling_image: AttentionPoolSimple =  AttentionPoolSimple(
+        # Pooling layer for image features: nb_tokens_per_picto latents per picto
+        self.pooling_image: PerceiverPooling = PerceiverPooling(
             hidden_dim=config.text_config.hidden_size,
             nb_tokens_per_picto=config.nb_tokens_per_picto
         )
@@ -153,6 +189,14 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
             output_dim=config.text_config.hidden_size,
             stride=2
         )
+    
+    @override
+    def _init_weights(self, module: nn.Module) -> None:
+        """ Default init, then the gentle init of the perceiver (applied after its children: see smart_apply).
+        Checkpoints saved before the perceiver have no pooling weights: the perceiver is initialized here """
+        super()._init_weights(module)
+        if isinstance(module, PerceiverPooling):
+            module.reset_parameters(std=getattr(self.config.text_config, "initializer_range", 0.02))
     
     def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
         """ Initialise the model with the correct pre-trained weights """
