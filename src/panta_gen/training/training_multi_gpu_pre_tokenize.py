@@ -1,5 +1,7 @@
 import argparse
 import contextlib
+import json
+import os
 from pathlib import Path
 
 import torch
@@ -27,29 +29,20 @@ logging.basicConfig(
     ]
 )
 
-def log_gpu_state(rank: int, step: str = "") -> None:
-    if not torch.cuda.is_available():
-        logging.info(f"[rank {rank}] No GPU available")
-        return
-    
-    allocated = torch.cuda.memory_allocated(rank) / 1e9
-    reserved  = torch.cuda.memory_reserved(rank) / 1e9
-    total     = torch.cuda.get_device_properties(rank).total_memory / 1e9
-    free      = total - reserved
-    peak      = torch.cuda.max_memory_allocated(rank) / 1e9
-    
-    logging.info(
-        f"[rank {rank}]{f' [{step}]' if step else ''} "
-        f"alloué: {allocated:.2f} GB | "
-        f"pic: {peak:.2f} GB | "
-        f"réservé: {reserved:.2f} GB | "
-        f"libre: {free:.2f} GB | "
-        f"total: {total:.2f} GB"
-    )
-    
-    torch.cuda.reset_peak_memory_stats(rank)
-
 folder_to_save = Path(__file__).resolve().parent/ "checkpoints"
+
+
+def validation_score(dict_metric: dict, prefix: str) -> float:
+    """ Score used to select the best checkpoint: sum of the validation losses (losses of frozen parts are constant) """
+    return sum(value for key, value in dict_metric.items() if key.startswith(prefix + "_") and key.endswith("_loss"))
+
+
+def save_model_atomic(model: PantaMultiModal, name_to_save: Path) -> None:
+    """ Save the model in a temporary file then rename it: a job killed during the save does not corrupt the
+    previous checkpoint with the same name """
+    tmp_name = name_to_save.with_name(name_to_save.name + "_tmp")
+    model.save_model_safetensors(name_to_save=tmp_name)
+    os.replace(f"{tmp_name}.safetensors", f"{name_to_save}.safetensors")
 
 def trainer_dpp(config: dict) -> None:
     ### Initilize the distributed environment ###
@@ -100,9 +93,12 @@ def trainer_dpp(config: dict) -> None:
     model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     model.set_attn()
-    # model.text_model.language_model.gradient_checkpointing_enable()
+    model.text_model.language_model.gradient_checkpointing_enable()
     model.decoder_audio.model.gradient_checkpointing_enable()
     model.decoder_picto.model.gradient_checkpointing_enable()
+    # The vision tower only has gradients in encoder_decoder (no_grad otherwise): all the pictos of a sub-batch go through it
+    if config["training"]["training_type"] == "encoder_decoder":
+        model.text_model.vision_tower.gradient_checkpointing_enable()
     epochs = 0
     steps = 0
     epochs_training_steps = None
@@ -147,9 +143,20 @@ def trainer_dpp(config: dict) -> None:
     # implicite constraintes: batch size should be multiple of gradient_accumulation_steps
     assert config["training"]["batch_size"] % config["training"]["gradient_accumulation_steps"] == 0
     sub_batch_size = config["training"]["batch_size"] // config["training"]["gradient_accumulation_steps"]
+    # The weight decay is part of the run name (mlflow run and saved checkpoints)
+    run_name = f'{config["training"]["run_name"]}_wd_{config["training"]["weight_decay"]}'
+    # Only two checkpoints are kept: <run_name>_last (model + optimizers, to continue the training) and
+    # <run_name>_best (model only, best validation score, its step/score in <run_name>_best.json)
+    path_last = folder_to_save / (run_name + "_last")
+    path_best = folder_to_save / (run_name + "_best")
+    path_best_info = folder_to_save / (run_name + "_best.json")
+    best_score = float("inf")
+    if config["training"]["continue_training"] and path_best_info.exists():
+        best_score = json.loads(path_best_info.read_text())["score"]
+        display_string_log_multi_gpu(f"Best validation score of the previous training: {best_score}", rank=rank)
     if is_main_process:
         mlflow.set_experiment(config["training"]["experiment_name"])
-        mlflow.start_run(run_name=config["training"]["run_name"])
+        mlflow.start_run(run_name=run_name)
         mlflow.log_dict(config, "config.json")
     model.train()
 
@@ -159,6 +166,7 @@ def trainer_dpp(config: dict) -> None:
 
     if epochs_training_steps is None:
         epochs_training_steps = 0
+    time_last_log = time()
     while steps < config["training"]["nb_steps"]:
         for batch in dataloader_train:
             task = batch.pop("task") # get the task
@@ -188,6 +196,10 @@ def trainer_dpp(config: dict) -> None:
                 optimizer.zero_grad(set_to_none=True)
             for scheduler in schedulers[task]:
                 scheduler.step()
+            # Speed of the main process (to check the time of a run)
+            if config["training"]["log_training_steps"] and is_main_process and steps % 50 == 0:
+                logging.info(f"Step {steps}: {(time() - time_last_log) / 50:.2f} s/step")
+                time_last_log = time()
             # Stop Training
             if steps >= config["training"]["nb_steps"]:# To remove
                 break
@@ -201,15 +213,23 @@ def trainer_dpp(config: dict) -> None:
                     learning_rate = display_learning_rate(dict_optimizers=optimizers)
                     dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
                     mlflow.log_metrics(dict_metric, step=steps)
+                    score = validation_score(dict_metric_eval, prefix="eval")
+                    if steps != 0 and score < best_score:
+                        best_score = score
+                        save_model_atomic(model=model.module, name_to_save=path_best)
+                        path_best_info.write_text(json.dumps({"step": steps, "score": score}))
+                        mlflow.log_metrics({"best_step": steps, "best_score": score}, step=steps)
+                        display_string_log_multi_gpu(f"New best checkpoint at step {steps}: score {score}", rank=rank)
                 dist.barrier()
             if steps % config["training"]["steps_save_model"] == 0 and steps != 0 and is_main_process:
-                model.module.save_model_safetensors(name_to_save=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps)))
+                save_model_atomic(model=model.module, name_to_save=path_last)
                 save_optimizers_and_steps(optimizers=optimizers,
                                             schedulers=schedulers,
                                             steps=steps + 1,
                                             epochs=epochs,
                                             epochs_training_steps=epochs_training_steps + 1,
-                                            checkpoint_path=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps) + ".pt"))
+                                            checkpoint_path=f"{path_last}_tmp.pt")
+                os.replace(f"{path_last}_tmp.pt", f"{path_last}.pt")
             dist.barrier()
             steps += 1
             epochs_training_steps += 1
@@ -219,9 +239,18 @@ def trainer_dpp(config: dict) -> None:
 
     if is_main_process:
         display_string_log_multi_gpu("End of training", rank=rank)
-        model.module.save_model_safetensors(name_to_save=Path(__file__).resolve().parent/ "checkpoints" / config["training"]["run_name"])
         dict_metric = eval_steps(model=model.module, dataloader_val=dataloader_val, device=local_device, config=config)
         mlflow.log_metrics(dict_metric, step=steps + 1)
+        # The final model is the last checkpoint: it replaces <run_name>_last (optimizers not needed anymore)
+        save_model_atomic(model=model.module, name_to_save=path_last)
+        if os.path.exists(f"{path_last}.pt"):
+            os.remove(f"{path_last}.pt")
+        score = validation_score(dict_metric, prefix="val")
+        if score < best_score:
+            best_score = score
+            save_model_atomic(model=model.module, name_to_save=path_best)
+            path_best_info.write_text(json.dumps({"step": steps, "score": score}))
+            mlflow.log_metrics({"best_step": steps, "best_score": score}, step=steps + 1)
         mlflow.end_run()
     dist.barrier()
     dist.destroy_process_group()
