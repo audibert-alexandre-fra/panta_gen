@@ -1,0 +1,14 @@
+[project]
+name = "panta-judge-tmp"
+version = "0.1.0"
+description = "Temporary environment to judge answers with Qwen3-32B and vLLM, separate from panta-gen"
+requires-python = "==3.11.*"
+dependencies = [
+    "vllm==0.33.0",
+]
+
+# Own workspace root: uv must not attach this folder to the panta-gen workspace of the parent directory
+[tool.uv.workspace]
+
+[tool.uv]
+package = false
