@@ -7,7 +7,7 @@ from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.audio_tokenizer import BiCodecPantaTokenizer
 from panta_gen.processor.base_processor import PantaProcessor
 from panta_gen.read_config import read_config
-from panta_gen.training.utils import  build_dataloader_pre_tokenize, build_datasets_pre_tokenize, build_sub_batch, display_learning_rate, eval_steps, get_dtype, set_seed
+from panta_gen.training.utils import  build_dataloader_pre_tokenize, build_datasets_pre_tokenize, build_sub_batch, clip_grad_norm_per_optimizer, display_learning_rate, eval_steps, get_dtype, set_seed
 import logging
 import torch
 import mlflow
@@ -50,21 +50,23 @@ def log_gpu_state(rank: int, step: str = "") -> None:
     
     torch.cuda.reset_peak_memory_stats(rank)
 
-def shard_model(model: PantaMultiModal) -> PantaMultiModal:
+def shard_model(model: PantaMultiModal, bfloat16_training: bool) -> PantaMultiModal:
     """ Shard the model with FSDP2 (one FSDP unit per transformer layer, then per sub-model, then the root).
 
     Warning: the optimizers must be built after this function, since fully_shard replaces the parameters by DTensor.
     """
-    # reduce_dtype must stay None (= param dtype): with a different reduce_dtype, set_requires_gradient_sync(False)
-    # crashes on a FSDP unit whose forward never ran yet (e.g. vision_tower when the first steps are text tasks)
-    # The sharded (master) parameters stay in fp32, they are cast to bf16 only for the forward/backward
-    mp_policy = MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=None)
+    # The sharded (master) parameters stay in fp32, they are only gathered in bf16 for the forward/backward (temporary copy).
+    # reduce_dtype=fp32: the gradients are reduce-scattered between the ranks in fp32 (with None they would be in bf16).
+    # Consequence: set_requires_gradient_sync(False) must NOT be used for the gradient accumulation, with a reduce_dtype
+    # different from param_dtype it crashes on a FSDP unit whose forward never ran yet (torch 2.10, e.g. vision_tower when
+    # the first steps are text tasks): the gradients are synced at every sub batch and accumulated in the fp32 sharded grads.
+    mp_policy = MixedPrecisionPolicy(param_dtype=torch.bfloat16 if bfloat16_training else torch.float32, reduce_dtype=torch.float32)
     # LLM
     for layer in model.text_model.language_model.layers:
         fully_shard(layer, mp_policy=mp_policy)
     # Picto encoder (frozen)
     fully_shard(model.text_model.vision_tower, mp_policy=mp_policy)
-    # Speech encoder (frozen), its adapter stays in the root unit
+    # Speech encoder (frozen, as its adapter which stays in the root unit)
     for layer in model.text_model.audio_encoder.layers:
         fully_shard(layer, mp_policy=mp_policy)
     fully_shard(model.text_model.audio_encoder, mp_policy=mp_policy)
@@ -149,7 +151,7 @@ def trainer_dpp(config: dict) -> None:
         model.log_nb_trainable_param_model()
     ### Shard the model (FSDP2), the optimizers must be built after ###
     display_string_log_multi_gpu(" Shard model (FSDP2)", rank=rank)
-    model = shard_model(model)
+    model = shard_model(model, bfloat16_training=bfloat16_training)
     optimizers, schedulers = model.get_optimizers_and_schedulers(config=config, dataset_training=dataset_training)
     epochs = 0
     steps = 0
@@ -185,10 +187,9 @@ def trainer_dpp(config: dict) -> None:
             batch = {k: v.to(device=local_device) for k, v in batch.items()}
             sub_batches = build_sub_batch(total_batch_size=config["training"]["batch_size"], sub_batch_size=sub_batch_size, batch=batch, task=task, config=model.config, nb_tokens_per_picto=processor.nb_tokens_per_picto)
             sum_losses = {}
-            for i, sub_batch in enumerate(sub_batches):
-                is_last = (i == len(sub_batches) - 1)
-                # Reduce-scatter the gradients only on the last sub batch (equivalent of DDP no_sync)
-                model.set_requires_gradient_sync(is_last)
+            for sub_batch in sub_batches:
+                # No set_requires_gradient_sync(False) here (see shard_model): each sub batch reduce-scatters its gradients
+                # in fp32, they are accumulated in the fp32 sharded grads (instead of bf16 unsharded grads)
                 if bfloat16_training:
                     with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
                         output = model(**sub_batch, training_type=config["training"]["training_type"], task=task)
@@ -203,7 +204,8 @@ def trainer_dpp(config: dict) -> None:
                         sum_losses[k] = sum_losses.get(k, 0.0) + v.detach().float()
                 del output
                 del loss
-            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float(config["training"]["gradient_clip"]))
+            # One clipping per optimizer (= per trained module), not a global norm over the whole model
+            grad_norms = clip_grad_norm_per_optimizer(optimizers[task], max_norm=float(config["training"]["gradient_clip"]))
             for optimizer in optimizers[task]:
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
@@ -216,6 +218,9 @@ def trainer_dpp(config: dict) -> None:
                     v = v / len(sub_batches)
                     dist.all_reduce(v, op=dist.ReduceOp.AVG)
                     dict_log["training_" + task.value.name + "_" + k] = v.item()
+                # The norms are already reduced over the ranks (same value on every rank), index = same as the lr logs
+                for index, grad_norm in enumerate(grad_norms):
+                    dict_log["training_" + task.value.name + "_grad_norm_" + str(index)] = grad_norm.item()
                 if is_main_process:
                     mlflow.log_metrics(dict_log, step=steps)
                     print(dict_log)

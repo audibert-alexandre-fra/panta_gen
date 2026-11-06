@@ -341,6 +341,29 @@ def set_seed(seed: int=42) -> None:
     torch.backends.cudnn.benchmark = False
 
 
+def clip_grad_norm_per_optimizer(optimizers: list[torch.optim.Optimizer], max_norm: float) -> list[torch.Tensor]:
+    """ Clip the gradients separately for each optimizer (i.e. each trained module: llm, audio adapter, audio decoder,
+    picto decoder), instead of one global norm over the whole model: the modules have different lrs and gradient
+    scales, with a global norm the module with the largest gradients (e.g. the llm) would shrink the updates of the others.
+
+    Works with FSDP2 (DTensor gradients): the norm is reduced over all the ranks, so every rank must call it with the
+    same optimizers (the sampler gives the same task to every rank).
+
+    Returns the total norm (before clipping) of each optimizer, as a plain tensor.
+    """
+    total_norms = []
+    for optimizer in optimizers:
+        params = [param for group in optimizer.param_groups for param in group["params"] if param.grad is not None]
+        if len(params) == 0:
+            total_norms.append(torch.tensor(0.0))
+            continue
+        total_norm = torch.nn.utils.clip_grad_norm_(params, max_norm=max_norm)
+        if hasattr(total_norm, "full_tensor"):  # DTensor (FSDP2)
+            total_norm = total_norm.full_tensor()
+        total_norms.append(total_norm.detach())
+    return total_norms
+
+
 def display_learning_rate(dict_optimizers: dict[str, list[torch.optim.Optimizer]]) -> dict:
     """Displays the learning rate of the optimizers."""
     output_dict = {}

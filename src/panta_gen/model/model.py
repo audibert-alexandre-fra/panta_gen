@@ -534,7 +534,8 @@ class PantaMultiModal(PreTrainedModel):
                         optimizers_tasks[task].append(optimizer_llm)
                         schedulers_tasks[task].append(scheduler_llm)
 
-            # Audio adapter (speech input): trained by every task with a speech input, the speech encoder stays frozen
+            # Audio adapter (speech input): frozen in full_model (manage_grad), so no optimizer is built here; kept in case
+            # it is unfrozen again (it would then be trained by every task with a speech input)
             params_audio_adapter = list(self.get_parameter_audio_adapter())
             if params_audio_adapter:
                 optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
@@ -813,8 +814,8 @@ class PantaMultiModal(PreTrainedModel):
                 self.decoder_picto.requires_grad_(False)
 
         elif training_type == 'full_model':
-            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower + adapter)
-            # and the speech encoder (only its adapter is trained, if a task with a speech input is used).
+            # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower, projector,
+            # pooling) and the speech encoder (Whisper and its audio_adapter): both input encoders are fully frozen.
             # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
             self.text_model.language_model.requires_grad_(True)
             self.text_model.lm_head.requires_grad_(True)
@@ -822,7 +823,7 @@ class PantaMultiModal(PreTrainedModel):
             self.text_model.pooling_image.requires_grad_(False)
             self.text_model.vision_tower.requires_grad_(False)
             self.text_model.audio_encoder.requires_grad_(False)
-            self.text_model.audio_adapter.requires_grad_(any(Modalities.SPEECH_INPUT in task.value.inputs for task in tasks_list))
+            self.text_model.audio_adapter.requires_grad_(False)
             self.decoder_audio.requires_grad_(True)
             self.decoder_picto.requires_grad_(True)
 
