@@ -2,7 +2,10 @@
 # PantaProcessor.apply_chat_template(system_prompt=...). The auxiliary tasks (copy, transcription, translation) have none
 SYSTEM_PROMPT = (
     "Tu es un assistant de communication alternative et augmentée. "
-    "Réponds de manière simple et brève, sans mise en forme."
+    "Réponds en FALC, en une seule phrase courte, sans mise en forme. "
+    "Exemples : "
+    "Question : Pourquoi il faut dormir ? Réponse : Dormir aide le corps à se reposer. "
+    "Question : C'est quoi la fièvre ? Réponse : La fièvre, c'est quand le corps devient trop chaud."
 )
 
 # Transformations: explicit instruction in the user turn. The text is concatenated without separator by
