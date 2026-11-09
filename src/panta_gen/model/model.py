@@ -26,6 +26,7 @@ Training_type: TypeAlias = Literal[
     "adapter_decoder",
     "encoder_decoder",
     "full_model",
+    "full_model_multitask", # same routing as full_model, used by training_fully_sharded_multitask_pre_tokenize.py
 ]
 
 def build_config_model(config: dict, processor) -> dict:
@@ -192,7 +193,7 @@ class PantaMultiModalOutput:
                 return self.picto_loss
             else:
                 raise NotImplementedError(f" The current training {task} is not implemented")
-        elif training_type == "full_model":
+        elif training_type == "full_model" or training_type == "full_model_multitask":
             # One loss per output modality of the task (the llm is trained through text_loss only for text outputs)
             losses = []
             if Modalities.TEXT_OUTPUT in task.value.outputs:
@@ -511,9 +512,16 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
                 schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
-        elif training_type == "full_model":
+        elif training_type == "full_model" or training_type == "full_model_multitask":
             # One optimizer/scheduler per trainable module. Each task steps only the modules it trains, so each
             # scheduler is stepped only when its module is updated -> t_initial is scaled by the ratio of these tasks.
+            # full_model_multitask: every step contains all the tasks of the mix, so every module is updated (and its
+            # scheduler stepped once) at every step -> t_initial = nb_steps for all the schedulers.
+            def scheduler_steps(ratio: float) -> int:
+                if training_type == "full_model_multitask":
+                    return nb_steps
+                return max(math.floor(nb_steps * ratio), 1)
+
             optimizers_tasks = {task: [] for task in AvailableTasks}
             schedulers_tasks = {task: [] for task in AvailableTasks}
 
@@ -525,7 +533,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_llm = scheduler_constructor(name_scheduler)(
                     optimizer_llm,
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.TEXT_OUTPUT]), 1),
+                    t_initial=scheduler_steps(modality_info.outputs[Modalities.TEXT_OUTPUT]),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -543,7 +551,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio,
-                    t_initial=max(math.floor(nb_steps * modality_info.inputs[Modalities.SPEECH_INPUT]), 1),
+                    t_initial=scheduler_steps(modality_info.inputs[Modalities.SPEECH_INPUT]),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -560,7 +568,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio,
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.SPEECH_OUTPUT]), 1),
+                    t_initial=scheduler_steps(modality_info.outputs[Modalities.SPEECH_OUTPUT]),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -577,7 +585,7 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision,
-                    t_initial=max(math.floor(nb_steps * modality_info.outputs[Modalities.PICTO_OUTPUT]), 1),
+                    t_initial=scheduler_steps(modality_info.outputs[Modalities.PICTO_OUTPUT]),
                     lr_min=min_learning_rate,
                     warmup_t=nb_warmup_steps
                 )
@@ -630,7 +638,7 @@ class PantaMultiModal(PreTrainedModel):
         vision_feature_layer: None | int | list[int] = None,
         **kwargs
     ) -> Any:
-        if (training_type == "encoder_decoder" or training_type == "adapter_decoder" or training_type == "full_model") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
+        if (training_type == "encoder_decoder" or training_type == "adapter_decoder" or training_type == "full_model" or training_type == "full_model_multitask") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
             with torch.no_grad():
                 text_output: Mistral3CausalLMOutputWithPast =  self.text_model(
                     training_type=training_type,
@@ -813,7 +821,7 @@ class PantaMultiModal(PreTrainedModel):
             else:
                 self.decoder_picto.requires_grad_(False)
 
-        elif training_type == 'full_model':
+        elif training_type == 'full_model' or training_type == 'full_model_multitask':
             # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower, projector,
             # pooling) and the speech encoder (Whisper and its audio_adapter): both input encoders are fully frozen.
             # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
