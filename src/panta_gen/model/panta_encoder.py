@@ -242,7 +242,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         )
         kwargs = {k: v for k, v in kwargs.items() if v is not None}
         # this is not memory efficient at all (output_hidden_states=True) will save all the hidden states.
-        if training_type == 'adapter_decoder' or training_type == 'full_model' or training_type == 'full_model_multitask': # frozen picto encoder
+        if training_type == 'adapter_decoder' or training_type == 'full_model' or training_type == 'full_model_multitask' or training_type == 'full_model_multitask_detached': # frozen picto encoder
             with torch.no_grad():
                 image_outputs = self.vision_tower(pixel_values, image_sizes=image_sizes, output_hidden_states=True, **kwargs)
         else:
@@ -353,7 +353,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
 
         # Replace the audio token embeddings by the audio features
         if input_features is not None:
-            if training_type == "adapter_decoder" or training_type == "full_model" or training_type == "full_model_multitask": # frozen speech encoder
+            if training_type == "adapter_decoder" or training_type == "full_model" or training_type == "full_model_multitask" or training_type == "full_model_multitask_detached": # frozen speech encoder
                 with torch.no_grad():
                     audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state
             else:

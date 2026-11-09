@@ -27,6 +27,7 @@ Training_type: TypeAlias = Literal[
     "encoder_decoder",
     "full_model",
     "full_model_multitask", # same routing as full_model, used by training_fully_sharded_multitask_pre_tokenize.py
+    "full_model_multitask_detached", # full_model_multitask + llm frozen up to the highest decoder branch (no llm weight shared between modalities)
 ]
 
 def build_config_model(config: dict, processor) -> dict:
@@ -193,7 +194,7 @@ class PantaMultiModalOutput:
                 return self.picto_loss
             else:
                 raise NotImplementedError(f" The current training {task} is not implemented")
-        elif training_type == "full_model" or training_type == "full_model_multitask":
+        elif training_type == "full_model" or training_type == "full_model_multitask" or training_type == "full_model_multitask_detached":
             # One loss per output modality of the task (the llm is trained through text_loss only for text outputs)
             losses = []
             if Modalities.TEXT_OUTPUT in task.value.outputs:
@@ -512,13 +513,13 @@ class PantaMultiModal(PreTrainedModel):
                 )
                 optimizers_tasks[AvailableTasks.TEXT2PICTO] = [optimizers_decoders_vision]
                 schedulers_tasks[AvailableTasks.TEXT2PICTO] = [scheduler_decoders_vision]
-        elif training_type == "full_model" or training_type == "full_model_multitask":
+        elif training_type == "full_model" or training_type == "full_model_multitask" or training_type == "full_model_multitask_detached":
             # One optimizer/scheduler per trainable module. Each task steps only the modules it trains, so each
             # scheduler is stepped only when its module is updated -> t_initial is scaled by the ratio of these tasks.
             # full_model_multitask: every step contains all the tasks of the mix, so every module is updated (and its
             # scheduler stepped once) at every step -> t_initial = nb_steps for all the schedulers.
             def scheduler_steps(ratio: float) -> int:
-                if training_type == "full_model_multitask":
+                if training_type == "full_model_multitask" or training_type == "full_model_multitask_detached":
                     return nb_steps
                 return max(math.floor(nb_steps * ratio), 1)
 
@@ -638,7 +639,7 @@ class PantaMultiModal(PreTrainedModel):
         vision_feature_layer: None | int | list[int] = None,
         **kwargs
     ) -> Any:
-        if (training_type == "encoder_decoder" or training_type == "adapter_decoder" or training_type == "full_model" or training_type == "full_model_multitask") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
+        if (training_type == "encoder_decoder" or training_type == "adapter_decoder" or training_type == "full_model" or training_type == "full_model_multitask" or training_type == "full_model_multitask_detached") and (task == AvailableTasks.TEXT2PICTO or task == AvailableTasks.TEXT2SPEECH):
             with torch.no_grad():
                 text_output: Mistral3CausalLMOutputWithPast =  self.text_model(
                     training_type=training_type,
@@ -821,7 +822,7 @@ class PantaMultiModal(PreTrainedModel):
             else:
                 self.decoder_picto.requires_grad_(False)
 
-        elif training_type == 'full_model' or training_type == 'full_model_multitask':
+        elif training_type == 'full_model' or training_type == 'full_model_multitask' or training_type == 'full_model_multitask_detached':
             # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower, projector,
             # pooling) and the speech encoder (Whisper and its audio_adapter): both input encoders are fully frozen.
             # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
@@ -834,9 +835,32 @@ class PantaMultiModal(PreTrainedModel):
             self.text_model.audio_adapter.requires_grad_(False)
             self.decoder_audio.requires_grad_(True)
             self.decoder_picto.requires_grad_(True)
+            if training_type == 'full_model_multitask_detached':
+                self.freeze_llm_shared_layers()
 
         else:
             raise NotImplementedError(f" The current training {training_type} is not implemented")
+
+    def nb_llm_shared_layers(self) -> int:
+        """ Number of llm layers (from the bottom) shared by several output modalities: the decoders read
+        hidden_states[nb_start_layer - 1] (index 0 = embeddings, index k = output of the first k layers), i.e. the output of
+        the first num_layers + nb_start_layer layers. Those layers receive the gradients of the text loss and of the
+        decoder(s) branched above them: everything up to the highest branch is shared. """
+        nb_start_layers = (self.config.nb_start_layer_audio_decoder, self.config.nb_start_layer_picto_decoder)
+        assert all(nb_start < 0 for nb_start in nb_start_layers), f"nb_start_layer_*_decoder must be negative, got {nb_start_layers}"
+        nb_layers = len(self.text_model.language_model.layers)
+        return nb_layers + max(nb_start_layers)
+
+    def freeze_llm_shared_layers(self) -> None:
+        """ full_model_multitask_detached: freeze the embeddings and every llm layer up to the highest decoder branch, so
+        that no llm weight receives gradients from different output modalities. Only the layers above the highest branch,
+        the final norm and the lm_head (text loss only) stay trained, with the decoders (their own loss only). """
+        nb_shared = self.nb_llm_shared_layers()
+        self.text_model.language_model.embed_tokens.requires_grad_(False)
+        for layer in self.text_model.language_model.layers[:nb_shared]:
+            layer.requires_grad_(False)
+        logging.info(f"full_model_multitask_detached: llm embeddings + layers 0..{nb_shared - 1} frozen, "
+                     f"layers {nb_shared}..{len(self.text_model.language_model.layers) - 1} + norm + lm_head trained")
 
     def set_attn(self) -> None:
         try:

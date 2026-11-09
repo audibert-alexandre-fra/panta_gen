@@ -4,6 +4,12 @@ Training mode: config["training"]["training_type"] must be "full_model_multitask
 "full_model" (manage_grad, forward, optimizers): the input encoders are fully frozen (picto: vision_tower,
 multi_modal_projector, pooling_image (perceiver); speech: audio_encoder (Whisper), audio_adapter), the LLM and both
 decoders (decoder_audio, decoder_picto) are trained, the LLM being under torch.no_grad for TEXT2PICTO and TEXT2SPEECH.
+
+Training mode "full_model_multitask_detached": same as "full_model_multitask", plus the LLM embeddings and every LLM
+layer up to the highest decoder branch (num_layers + max(nb_start_layer_audio_decoder, nb_start_layer_picto_decoder)
+layers, e.g. 30 of 34 with -6 / -4) are frozen (PantaMultiModal.freeze_llm_shared_layers): no weight receives gradients
+from different output modalities. Only the LLM layers above the highest branch, its final norm and lm_head (text loss)
+and the decoders (their own loss) are trained.
 """
 import argparse
 from pathlib import Path
