@@ -26,6 +26,62 @@ logging.basicConfig(
 current_path = Path(__file__).resolve().parent
 folder_to_save = current_path / "checkpoints"
 
+# Statistics summed during a GRPO step on each rank, then all-reduced (log_grpo_step)
+STEP_STAT_NAMES = [
+    "sum_picto2text", "sum_length", "sum_style",              # raw scores of the sampled sequences
+    "sum_std_picto2text", "sum_std_length", "sum_std_style",  # in-group std of the raw scores (summed over the groups)
+    "nb_use_picto2text", "nb_use_length", "nb_use_style",     # groups where the score has variability
+    "nb_sequences", "nb_groups", "nb_active_groups",
+    "nb_empty", "nb_truncated",                               # sequences without any picto / without EOS
+    "sum_loss", "sum_kl", "nb_kl_tokens",                     # loss (already normalized per token) and KL per token
+    "sum_abs_advantage", "nb_advantages",
+]
+
+
+def log_grpo_step(step_stats: dict, grad_norm, lr: float, step: int, is_main_process: bool, rank: int) -> None:
+    """ All-reduce the statistics of a GRPO step (sums over the ranks) and log the means on mlflow (rank 0).
+    Collective: every rank must call it.
+
+    Logged (prefix training_grpo_): mean of each raw score of the sampled sequences, mean in-group std of each raw score,
+    fraction of the groups where each score is used, fraction of active groups, fraction of empty / truncated sequences,
+    mean length (pictos), loss (mean over the ranks), KL per token (active groups), mean |advantage|, grad norm, lr.
+    """
+    values = torch.stack([step_stats[name].float() for name in STEP_STAT_NAMES])
+    dist.all_reduce(values, op=dist.ReduceOp.SUM)
+    stats = dict(zip(STEP_STAT_NAMES, values.tolist()))
+    nb_sequences = max(stats["nb_sequences"], 1.0)
+    nb_groups = max(stats["nb_groups"], 1.0)
+    metrics = {
+        f"training_grpo_{name}": value for name, value in (
+            ("score_picto2text", stats["sum_picto2text"] / nb_sequences),
+            ("score_length", stats["sum_length"] / nb_sequences),
+            ("score_style", stats["sum_style"] / nb_sequences),
+            ("std_picto2text", stats["sum_std_picto2text"] / nb_groups),
+            ("std_length", stats["sum_std_length"] / nb_groups),
+            ("std_style", stats["sum_std_style"] / nb_groups),
+            ("frac_use_picto2text", stats["nb_use_picto2text"] / nb_groups),
+            ("frac_use_length", stats["nb_use_length"] / nb_groups),
+            ("frac_use_style", stats["nb_use_style"] / nb_groups),
+            ("frac_active_groups", stats["nb_active_groups"] / nb_groups),
+            ("frac_empty", stats["nb_empty"] / nb_sequences),
+            ("frac_truncated", stats["nb_truncated"] / nb_sequences),
+            ("mean_length", -stats["sum_length"] / nb_sequences),
+            # Each rank adds sum(token losses) / nb_tokens of its batch: the sum over the ranks / world_size is the mean loss
+            ("loss", stats["sum_loss"] / dist.get_world_size()),
+            ("kl", stats["sum_kl"] / max(stats["nb_kl_tokens"], 1.0)),
+            ("mean_abs_advantage", stats["sum_abs_advantage"] / max(stats["nb_advantages"], 1.0)),
+            ("lr", lr),
+        )
+    }
+    if grad_norm is not None:
+        metrics["training_grpo_grad_norm"] = float(grad_norm)
+    if is_main_process:
+        mlflow.log_metrics(metrics, step=step)
+    display_string_log_multi_gpu(
+        f"Step {step}: " + ", ".join(f"{name.removeprefix('training_grpo_')}={value:.4g}" for name, value in metrics.items()),
+        rank=rank
+    )
+
 
 def trainer_grpo(config: dict) -> None:
     ### Initialize the distributed environment ###
@@ -210,6 +266,8 @@ def trainer_grpo(config: dict) -> None:
                 # each group adds sum(its token losses) / nb_tokens_batch (a group without signal adds 0)
                 nb_tokens_batch = groups.completion_mask.sum()
                 nb_active_groups = 0 # groups with a signal (at least one score with variability) on this rank
+                # Statistics of the step on this rank (sums, all-reduced and logged after the update)
+                step_stats = {name: torch.zeros((), device=local_device) for name in STEP_STAT_NAMES}
                 optimizer.zero_grad(set_to_none=True)
                 for index_group in range(groups.nb_groups):
                     rows = groups.group_rows(index_group)
@@ -238,6 +296,21 @@ def trainer_grpo(config: dict) -> None:
                     advantage_picto2text, use_picto2text = normalize_group_scores(scores_picto2text)
                     advantage_length, use_length = normalize_group_scores(scores_length)
                     advantage_style, use_style = normalize_group_scores(scores_style)
+
+                    # Raw statistics of the group (before normalization): mean and in-group std of each score, empty /
+                    # truncated sequences, groups where each score is used
+                    for name_score, scores, use_score in (
+                        ("picto2text", scores_picto2text, use_picto2text),
+                        ("length", scores_length, use_length),
+                        ("style", scores_style, use_style),
+                    ):
+                        step_stats[f"sum_{name_score}"] += scores.sum()
+                        step_stats[f"sum_std_{name_score}"] += scores.std()
+                        step_stats[f"nb_use_{name_score}"] += float(use_score)
+                    step_stats["nb_sequences"] += scores_length.numel()
+                    step_stats["nb_groups"] += 1
+                    step_stats["nb_empty"] += (scores_length == 0).sum()
+                    step_stats["nb_truncated"] += (~groups.finished[rows]).sum()
 
                     # Advantage: weighted mean of the used scores only, A = sum_k w_k use_k A_k / sum_k w_k use_k (weights of
                     # the config), so its scale does not depend on how many scores are used in the group
@@ -290,6 +363,12 @@ def trainer_grpo(config: dict) -> None:
                         loss = (per_token_loss * mask).sum() / nb_tokens_batch
                         # Gradient accumulated over the groups (all-reduce between the GPUs at the backward of the last group)
                         loss.backward()
+                        step_stats["nb_active_groups"] += 1
+                        step_stats["sum_loss"] += loss.detach()
+                        step_stats["sum_kl"] += (kl.detach() * mask).sum()
+                        step_stats["nb_kl_tokens"] += mask.sum()
+                        step_stats["sum_abs_advantage"] += advantages.detach().abs().sum()
+                        step_stats["nb_advantages"] += advantages.numel()
 
                 ### 3. Update of the picto decoder (after the gradient accumulation over all the groups) ###
                 # Number of groups with a signal on all the ranks (same decision on every rank)
@@ -306,6 +385,17 @@ def trainer_grpo(config: dict) -> None:
                     grad_norm = None
                     display_string_log_multi_gpu(f"Step {steps}: every score is identical in every group, no update", rank=rank)
                 optimizer.zero_grad(set_to_none=True)
+
+                ### 4. Training logs of the step (statistics summed over all the ranks) ###
+                if config["training"].get("log_training_steps", True):
+                    log_grpo_step(
+                        step_stats=step_stats,
+                        grad_norm=grad_norm,
+                        lr=optimizer.param_groups[0]["lr"],
+                        step=steps,
+                        is_main_process=is_main_process,
+                        rank=rank,
+                    )
                 # The scheduler follows the steps, update or not
                 scheduler.step()
 
