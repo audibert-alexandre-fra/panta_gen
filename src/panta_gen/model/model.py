@@ -359,7 +359,9 @@ class PantaMultiModal(PreTrainedModel):
             training_type: Training_type,
             min_learning_rate: float,
             modality_info: ModalityInfo,
-            nb_warmup_steps: int
+            nb_warmup_steps: int,
+            learning_rate_decoder_audio: float | None = None,
+            learning_rate_decoder_picto: float | None = None,
         ) -> tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]:
         """ Re
 
@@ -374,6 +376,8 @@ class PantaMultiModal(PreTrainedModel):
             training_type (Training_type): _description_
             min_learning_rate (float): _description_
             modality_info (ModalityInfo): _description_
+            learning_rate_decoder_audio (float | None): lr of the audio decoder, falls back to learning_rate_decoder if None
+            learning_rate_decoder_picto (float | None): lr of the picto decoder, falls back to learning_rate_decoder if None
 
         Raises:
             NotImplementedError: Name error if training_type is unknown
@@ -384,6 +388,12 @@ class PantaMultiModal(PreTrainedModel):
         logging.debug(f"Training type: {training_type}")
         logging.debug("Initializing optimizers and schedulers")
         logging.debug(f" All hyperparamerts, lr={lr}, weight_decay={weight_decay}, beta1={beta1}, beta2={beta2}, name_optimizer={name_optimizer}, name_scheduler={name_scheduler}, nb_steps={nb_steps}, training_type={training_type}, min_learning_rate={min_learning_rate}, modality_info={modality_info}, nb_warmup_steps={nb_warmup_steps}")
+        # One lr per decoder head, learning_rate_decoder is the shared fallback
+        if learning_rate_decoder_audio is None:
+            learning_rate_decoder_audio = learning_rate_decoder
+        if learning_rate_decoder_picto is None:
+            learning_rate_decoder_picto = learning_rate_decoder
+        logging.info(f"lr decoder audio={learning_rate_decoder_audio}, lr decoder picto={learning_rate_decoder_picto}")
         # weight decay is set per param group (see _param_groups_weight_decay)
         optimizer_kwargs = {}
         if name_optimizer in ("Adam", "AdamW"):
@@ -425,7 +435,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
                 optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_decoder_audio, weight_decay), lr=learning_rate_decoder, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_decoder_audio, weight_decay), lr=learning_rate_decoder_audio, **optimizer_kwargs
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio, 
@@ -440,7 +450,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_vision = list(self.get_parameter_decoder_vision())
             if params_decoder_vision:
                 optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_decoder_vision, weight_decay), lr=learning_rate_decoder, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_decoder_vision, weight_decay), lr=learning_rate_decoder_picto, **optimizer_kwargs
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision, 
@@ -488,7 +498,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
                 optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_decoder_audio, weight_decay), lr=learning_rate_decoder, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_decoder_audio, weight_decay), lr=learning_rate_decoder_audio, **optimizer_kwargs
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio, 
@@ -503,7 +513,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_vision = list(self.get_parameter_decoder_vision())
             if params_decoder_vision:
                 optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_decoder_vision, weight_decay), lr=learning_rate_decoder, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_decoder_vision, weight_decay), lr=learning_rate_decoder_picto, **optimizer_kwargs
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision, 
@@ -565,7 +575,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_audio = list(self.get_parameter_decoder_audio())
             if params_decoder_audio:
                 optimizers_decoders_audio = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_decoder_audio, weight_decay), lr=learning_rate_decoder, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_decoder_audio, weight_decay), lr=learning_rate_decoder_audio, **optimizer_kwargs
                 )
                 scheduler_decoders_audio = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_audio,
@@ -582,7 +592,7 @@ class PantaMultiModal(PreTrainedModel):
             params_decoder_vision = list(self.get_parameter_decoder_vision())
             if params_decoder_vision:
                 optimizers_decoders_vision = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_decoder_vision, weight_decay), lr=learning_rate_decoder, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_decoder_vision, weight_decay), lr=learning_rate_decoder_picto, **optimizer_kwargs
                 )
                 scheduler_decoders_vision = scheduler_constructor(name_scheduler)(
                     optimizers_decoders_vision,
@@ -617,6 +627,8 @@ class PantaMultiModal(PreTrainedModel):
             min_learning_rate=config["training"]["min_learning_rate"],
             modality_info=dataset_training.modality_ratio(),
             nb_warmup_steps=config["training"]["nb_warmup_steps"],
+            learning_rate_decoder_audio=config["training"].get("learning_rate_decoder_audio"),
+            learning_rate_decoder_picto=config["training"].get("learning_rate_decoder_picto"),
         )
     
     def forward(
