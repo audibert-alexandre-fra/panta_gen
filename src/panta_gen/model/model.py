@@ -1034,16 +1034,13 @@ class PantaMultiModal(PreTrainedModel):
                 max_new_tokens=max_length_audio,
                 eos_token_id=processor.eos_token_id_audio,
                 pad_token_id=processor.pad_token_id_audio,
-                do_sample=True,
-                # length_penalty=0.7, 
-                # num_beams=3,
-                # temperature=0.6,
-                # top_p=0.9
-                num_beams=1,                # sampling pur, pas de beam
-                temperature=0.7,            # légèrement plus haut aide à sortir des boucles
-                top_p=0.9,
-                top_k=50,                   # ajoute un filet de sécurité
-                repetition_penalty=1.15,    
+                # Greedy decoding (deterministic), chosen by listening on grid2_mt checkpoint (2026-11-12): same
+                # intelligibility as sampling, no loop observed up to 1500 tokens, reproducible voice.
+                # Previous sampling config, also validated, to restore if greedy repeats words:
+                # do_sample=True, temperature=0.7, top_p=0.9, top_k=50, repetition_penalty=1.15
+                do_sample=False,
+                num_beams=1,
+                repetition_penalty=1.15,
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         if return_generated_text_only:
