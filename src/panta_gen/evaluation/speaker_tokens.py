@@ -1,9 +1,11 @@
-import torch 
+import torch
 
+# Raw BiCodec codes (no speaker_offset): per-position majority vote over 500 audios > 6 s of the jean_zay_ft_audio dataset,
+# see jean_zay_ft_audio/build_speaker_tokens.py
 SPEAKER_TOKENS = torch.tensor(
     [
-        1900, 1277, 3586, 974, 687, 1510, 498, 3486, 3988, 3649, 2930,
-        3660, 754, 3123, 1754, 2338, 2563, 2073, 1918, 3783, 179, 4084,
-        3077,4056, 398, 981, 2526, 2193, 1610, 3597, 1433, 3513
+        1654, 241, 2616, 983, 870, 2507, 122, 1764, 3464, 2739, 1847,
+        3361, 745, 3431, 2451, 2330, 2807, 3366, 1910, 2751, 534, 3464,
+        2808, 2500, 325, 1997, 3777, 2441, 875, 3589, 1346, 3506
     ]
 )
