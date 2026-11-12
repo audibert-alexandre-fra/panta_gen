@@ -33,7 +33,7 @@ STEP_STAT_NAMES = [
     "nb_use_picto2text", "nb_use_length", "nb_use_style",     # groups where the score has variability
     "nb_sequences", "nb_groups", "nb_active_groups",
     "nb_empty", "nb_truncated",                               # sequences without any picto / without EOS
-    "sum_loss", "sum_kl", "nb_kl_tokens",                     # loss (already normalized per token) and KL per token
+    "sum_loss", "sum_kl", "nb_kl_tokens",                     # loss (normalized by B x G x max_new_tokens) and KL per token
     "sum_abs_advantage", "nb_advantages",
 ]
 
@@ -66,7 +66,7 @@ def log_grpo_step(step_stats: dict, grad_norm, lr: float, step: int, is_main_pro
             ("frac_empty", stats["nb_empty"] / nb_sequences),
             ("frac_truncated", stats["nb_truncated"] / nb_sequences),
             ("mean_length", -stats["sum_length"] / nb_sequences),
-            # Each rank adds sum(token losses) / nb_tokens of its batch: the sum over the ranks / world_size is the mean loss
+            # Each rank adds sum(token losses) / (B x G x max_new_tokens): the sum over the ranks / world_size is the mean loss
             ("loss", stats["sum_loss"] / dist.get_world_size()),
             ("kl", stats["sum_kl"] / max(stats["nb_kl_tokens"], 1.0)),
             ("mean_abs_advantage", stats["sum_abs_advantage"] / max(stats["nb_advantages"], 1.0)),
@@ -262,9 +262,11 @@ def trainer_grpo(config: dict) -> None:
                 # GRPO: the advantage of a sequence only depends on the scores of its group, so everything is done group by group
                 temperature = config["training"]["grpo"]["temperature"]
                 reference_texts = reference_texts_from_batch(processor, batch)
-                # Normalization of the loss: mean over all the generated tokens of the batch of this rank (token level),
-                # each group adds sum(its token losses) / nb_tokens_batch (a group without signal adds 0)
-                nb_tokens_batch = groups.completion_mask.sum()
+                # Normalization of the loss by a constant (Dr. GRPO): B x G x max_new_tokens, independent of the generated
+                # lengths and of the number of active groups (a variable number of tokens would make the gradient scale grow
+                # when the sequences get shorter, and weight the ranks differently in the DDP mean). Each group adds
+                # sum(its token losses) / loss_normalizer (a group without signal adds 0)
+                loss_normalizer = groups.completion.shape[0] * config["training"]["grpo"]["max_new_tokens"]
                 nb_active_groups = 0 # groups with a signal (at least one score with variability) on this rank
                 # Statistics of the step on this rank (sums, all-reduced and logged after the update)
                 step_stats = {name: torch.zeros((), device=local_device) for name in STEP_STAT_NAMES}
@@ -358,9 +360,9 @@ def trainer_grpo(config: dict) -> None:
 
                         # Loss per token: -min(k1, k2) + beta x KL
                         per_token_loss = -torch.min(k1, k2) + beta * kl
-                        # Masked (tokens up to the first EOS included) and normalized by the number of tokens of the batch
+                        # Masked (tokens up to the first EOS included) and normalized by the constant B x G x max_new_tokens
                         mask = completion_mask.float()
-                        loss = (per_token_loss * mask).sum() / nb_tokens_batch
+                        loss = (per_token_loss * mask).sum() / loss_normalizer
                         # Gradient accumulated over the groups (all-reduce between the GPUs at the backward of the last group)
                         loss.backward()
                         step_stats["nb_active_groups"] += 1
