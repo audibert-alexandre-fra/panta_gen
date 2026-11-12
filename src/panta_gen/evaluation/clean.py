@@ -3,7 +3,7 @@ from pathlib import Path
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferInstruct
+from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferTranscribe
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.data_processing.utils import read_json
 from panta_gen.evaluation.metrics import evaluate_asr, evaluate_text_generation, normalize
@@ -69,9 +69,9 @@ def eval_speech_to_text(
             )
         )
         all_ground_truth.extend(
-            ground_truth["text"],
+            ground_truth.get("text_output", ground_truth.get("text")),
         )
-        print(ground_truth["speech"])
+        print(ground_truth.get("speech_path_output", ground_truth.get("speech")))
         print(f"Generated: {all_generated}, ground truth: {all_ground_truth}")
     score, all_score = evaluate_asr(ground_true=all_ground_truth, generated=all_generated)
         # Save JSON

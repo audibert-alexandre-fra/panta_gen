@@ -7,7 +7,7 @@ import numpy as np
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import PictoToaAllInfer, PictoToaAllInferInstruct, SpeechToAllInfer
+from panta_gen.data_processing.collate_infer import PictoToaAllInfer, PictoToAllInferTranscribe, SpeechToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.build_display_text_picto import create_pdf_picto_text_results
 from panta_gen.evaluation.eval_speech_to_text import build_model
@@ -73,9 +73,9 @@ def eval_picto_to_text(
             )
         )
         all_ground_truth.extend(
-            ground_truth["text"],
+            ground_truth.get("text_output", ground_truth.get("text")),
         )
-        all_picto_path.extend(ground_truth["pictos_path"])
+        all_picto_path.extend(ground_truth.get("pictos_path_input", ground_truth.get("pictos_path")))
 
     
     if display:
@@ -161,7 +161,7 @@ if __name__ == '__main__':
         task=AvailableTasks.PICTO2TEXT,
     ) # Task is pcto to text
     if instruct:
-        collate = PictoToaAllInferInstruct(processor)
+        collate = PictoToAllInferTranscribe(processor)
     else:
         collate = PictoToaAllInfer(processor) # Collate is Picto to all because only picto as input
     print("warning sub sample only !")

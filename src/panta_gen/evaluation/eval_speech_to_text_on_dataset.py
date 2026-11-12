@@ -3,7 +3,7 @@ from pathlib import Path
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferInstruct
+from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferTranscribe
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.metrics import evaluate_text_generation
 from panta_gen.evaluation.utils import build_model, build_model_instruct
@@ -161,7 +161,7 @@ if __name__ == '__main__':
     #sub_dataset = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=False)
     print("nb elements", len(dataset))
     if instruct:
-        collate = SpeechToAllInferInstruct(processor)
+        collate = SpeechToAllInferTranscribe(processor)
     else:
         collate = SpeechToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(

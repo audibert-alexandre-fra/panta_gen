@@ -3,7 +3,7 @@ from pathlib import Path
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferInstruct
+from panta_gen.data_processing.collate_infer import SpeechToAllInfer, SpeechToAllInferTranscribe
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.metrics import evaluate_asr, evaluate_text_generation
 from panta_gen.evaluation.utils import build_model, build_model_instruct
@@ -68,9 +68,9 @@ def eval_speech_to_text(
             )
         )
         all_ground_truth.extend(
-            ground_truth["text"],
+            ground_truth.get("text_output", ground_truth.get("text")),
         )
-        print(ground_truth["speech"])
+        print(ground_truth.get("speech_path_output", ground_truth.get("speech")))
         print(f"Generated: {all_generated}, ground truth: {all_ground_truth}")
         if index > 2:
             break
@@ -148,7 +148,7 @@ if __name__ == '__main__':
     #sub_dataset = dataset.split_dataset(nb_samples_val=max_nb_exemples, shuffle=False)
     print("nb elements", len(dataset))
     if instruct:
-        collate = SpeechToAllInferInstruct(processor)
+        collate = SpeechToAllInferTranscribe(processor)
     else:
         collate = SpeechToAllInfer(processor)
     dataloader = torch.utils.data.DataLoader(

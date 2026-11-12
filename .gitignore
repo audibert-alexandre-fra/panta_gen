@@ -49,3 +49,6 @@ EN-symbols/*
 # Local secrets and backup data
 .env
 *.bak
+
+# Outputs of the inference examples
+exemple/outputs/

@@ -7,7 +7,7 @@ import numpy as np
 from torch import nn
 import torch 
 from panta_gen.data_processing.base_dataset import AvailableTasks
-from panta_gen.data_processing.collate_infer import PictoToaAllInfer, PictoToaAllInferInstruct, PictoToaAllInferInstructGenerate, SpeechToAllInfer
+from panta_gen.data_processing.collate_infer import PictoToaAllInfer, PictoToAllInferTranscribe, PictoToaAllInferInstructGenerate, SpeechToAllInfer
 from panta_gen.data_processing.dataset import PantaDataset
 from panta_gen.evaluation.build_display_text_picto import create_pdf_picto_text_results
 from panta_gen.evaluation.eval_speech_to_text import build_model

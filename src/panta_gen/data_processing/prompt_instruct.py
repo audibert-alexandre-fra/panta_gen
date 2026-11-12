@@ -18,6 +18,9 @@ PROMPT_INSTRUCT_COPY_SPEECH = "Copie cette phrase pour la parole : "
 
 PROMPT_INSTRUCT_COPY_PICTO = "Copie cette phrase pour les pictogrammes : "
 
+# Copy without naming the output modality: inference of text -> pictos and speech in one pass (Text2AllInferTranscribe)
+PROMPT_INSTRUCT_COPY = "Copie cette phrase : "
+
 PROMPT_INSTRUCT_SPEECH2TEXT = "Transcris cet enregistrement : "
 
 PROMPT_REMOVE_MARKDOWN = "Réponds en maximum deux phrases, sans mise en forme markdown et sans retour à la ligne:"
