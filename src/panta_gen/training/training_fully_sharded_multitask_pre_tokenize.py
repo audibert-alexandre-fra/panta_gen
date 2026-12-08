@@ -10,6 +10,10 @@ layer up to the highest decoder branch (num_layers + max(nb_start_layer_audio_de
 layers, e.g. 30 of 34 with -6 / -4) are frozen (PantaMultiModal.freeze_llm_shared_layers): no weight receives gradients
 from different output modalities. Only the LLM layers above the highest branch, its final norm and lm_head (text loss)
 and the decoders (their own loss) are trained.
+
+config["training"]["train_input_adapters"] (default False): also train the input adapters (picto: multi_modal_projector,
+pooling_image; speech: audio_adapter), the encoders (vision_tower, Whisper) stay frozen. Each adapter has its own lr:
+learning_rate_adapter_audio / learning_rate_adapter_picto, both falling back to learning_rate_adapter.
 """
 import argparse
 from pathlib import Path
@@ -139,7 +143,8 @@ def trainer_fsdp_multitask(config: dict) -> None:
     model.to(device=local_device, dtype=torch.float32)
     display_string_log_multi_gpu(f"Model moved to {local_device} with dtype {model.dtype}", rank=rank)
     # Remove useless grad
-    model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks())
+    model.manage_grad(training_type=config["training"]["training_type"], tasks_list=dataset_training.tasks(),
+                     train_input_adapters=config["training"].get("train_input_adapters", False))
     model.decoder_audio.model.gradient_checkpointing_enable()
     model.decoder_picto.model.gradient_checkpointing_enable()
     if is_main_process:
@@ -196,6 +201,13 @@ def trainer_fsdp_multitask(config: dict) -> None:
     dist.barrier() # Wait for all processes to reach this point
     training_type = config["training"]["training_type"]
     steps = starting_step
+    # Evaluation of the initial model (step 0, before any update): reference point for every metric
+    if steps == 0:
+        dict_metric_eval = eval_steps(model=model, dataloader_val=dataloader_val, device=local_device, config=config, add_suffix="eval")
+        dict_metric_train = eval_steps(model=model, dataloader_val=dataloader_eval_train, device=local_device, config=config, add_suffix="train")
+        if is_main_process:
+            mlflow.log_metrics({**dict_metric_eval, **dict_metric_train}, step=0)
+        dist.barrier()
     while steps < config["training"]["nb_steps"]:
         for optimizer in optimizers:
             optimizer.zero_grad(set_to_none=True)

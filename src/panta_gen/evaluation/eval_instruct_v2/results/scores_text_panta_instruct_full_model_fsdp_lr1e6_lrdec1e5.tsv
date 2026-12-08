@@ -1,0 +1,3 @@
+system	input	n	BERT_SCORE	BLEU	METEOR	WER
+panta_instruct_full_model_fsdp_lr1e6_lrdec1e5	text	711	0.5898	22.38	0.4314	0.7664
+panta_instruct_full_model_fsdp_lr1e6_lrdec1e5	picto	711	0.5132	14.57	0.3311	0.8653

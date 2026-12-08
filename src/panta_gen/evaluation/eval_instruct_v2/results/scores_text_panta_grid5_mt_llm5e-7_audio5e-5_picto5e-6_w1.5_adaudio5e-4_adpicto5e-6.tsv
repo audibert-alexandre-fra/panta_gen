@@ -1,0 +1,4 @@
+system	input	n	BERT_SCORE	BLEU	METEOR	WER
+panta_grid5_mt_llm5e-7_audio5e-5_picto5e-6_w1.5_adaudio5e-4_adpicto5e-6	text	711	0.5884	20.14	0.4393	0.8248
+panta_grid5_mt_llm5e-7_audio5e-5_picto5e-6_w1.5_adaudio5e-4_adpicto5e-6	picto	711	0.5478	16.27	0.3819	0.8798
+panta_grid5_mt_llm5e-7_audio5e-5_picto5e-6_w1.5_adaudio5e-4_adpicto5e-6	speech	711	0.5527	17.47	0.3995	0.8754

@@ -1,0 +1,58 @@
+model:
+  text_model:
+    name: mistralai/Ministral-3-8B-Instruct-2512
+  audio_model:
+    name: openai/whisper-large-v3
+    compresse_ratio: 4
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: float32
+  nb_tokens_per_picto: 4
+training:
+  seed: 50
+  batch_size: 8
+  gradient_accumulation_steps: 2
+  batch_size_val: 4
+  model_text: mistralai/Ministral-3-8B-Instruct-2512
+  audio_encoder:
+    name: openai/whisper-large-v3
+    compresse_ratio: 4
+  experiment_name: text_to_speech_ft_single_voice_grid_search
+  run_name: text_to_speech_ft_single_voice_lr_5e-6
+  training_type: adapter_decoder
+  learning_rate: 5.0e-06
+  learning_rate_adapter: 5.0e-06
+  learning_rate_decoder: 5.0e-06
+  nb_steps: 1180
+  weight_decay: 0.01
+  beta1: 0.9
+  beta2: 0.95
+  name_optimizer: AdamW
+  name_scheduler: CosineAnnealingLR
+  nb_warmup_steps: 100
+  gradient_clip: 1.0
+  min_learning_rate: 1.0e-06
+  init_model:
+    from_scratch: true
+    name: text_to_speech_instruct_fp32_adapter_decoder_lr_1e-4_beta2_0.95_wd_0.01_best
+  steps_evaluate_model: 100
+  apply_upsampling: true
+  steps_save_model: 500
+  log_training_steps: true
+  sampling_speaker_token: 0
+  instruct_tuning: true
+  training_load_init: instruct_fp32
+  type_ddp: jeanzay
+  continue_training: false
+  single_task: true
+datasets:
+  nb_samples_val: 256
+  datasets:
+    text2speech:
+      importance: 1
+      task: text2speech
+      paths:
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_ft_audio/data_parquet/ft_audio_fixed_voice.parquet

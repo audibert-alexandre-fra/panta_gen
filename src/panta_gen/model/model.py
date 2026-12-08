@@ -362,6 +362,8 @@ class PantaMultiModal(PreTrainedModel):
             nb_warmup_steps: int,
             learning_rate_decoder_audio: float | None = None,
             learning_rate_decoder_picto: float | None = None,
+            learning_rate_adapter_audio: float | None = None,
+            learning_rate_adapter_picto: float | None = None,
         ) -> tuple[dict[AvailableTasks, list], dict[AvailableTasks, list]]:
         """ Re
 
@@ -378,6 +380,10 @@ class PantaMultiModal(PreTrainedModel):
             modality_info (ModalityInfo): _description_
             learning_rate_decoder_audio (float | None): lr of the audio decoder, falls back to learning_rate_decoder if None
             learning_rate_decoder_picto (float | None): lr of the picto decoder, falls back to learning_rate_decoder if None
+            learning_rate_adapter_audio (float | None): lr of the speech input adapter (audio_adapter), falls back to
+                learning_rate_adapter if None
+            learning_rate_adapter_picto (float | None): lr of the picto input adapter (multi_modal_projector +
+                pooling_image), falls back to learning_rate_adapter if None
 
         Raises:
             NotImplementedError: Name error if training_type is unknown
@@ -394,6 +400,13 @@ class PantaMultiModal(PreTrainedModel):
         if learning_rate_decoder_picto is None:
             learning_rate_decoder_picto = learning_rate_decoder
         logging.info(f"lr decoder audio={learning_rate_decoder_audio}, lr decoder picto={learning_rate_decoder_picto}")
+        # One lr per input adapter, learning_rate_adapter is the shared fallback (the encoder towers trained in
+        # encoder_decoder keep learning_rate_adapter)
+        if learning_rate_adapter_audio is None:
+            learning_rate_adapter_audio = learning_rate_adapter
+        if learning_rate_adapter_picto is None:
+            learning_rate_adapter_picto = learning_rate_adapter
+        logging.info(f"lr adapter audio={learning_rate_adapter_audio}, lr adapter picto={learning_rate_adapter_picto}")
         # weight decay is set per param group (see _param_groups_weight_decay)
         optimizer_kwargs = {}
         if name_optimizer in ("Adam", "AdamW"):
@@ -405,7 +418,7 @@ class PantaMultiModal(PreTrainedModel):
             params_audio_adapter = list(self.get_parameter_audio_adapter())
             if params_audio_adapter:
                 optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_audio_adapter, weight_decay), lr=learning_rate_adapter, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_audio_adapter, weight_decay), lr=learning_rate_adapter_audio, **optimizer_kwargs
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio, 
@@ -420,7 +433,7 @@ class PantaMultiModal(PreTrainedModel):
             params_vision_adapter = list(self.get_parameter_vision_adapter())
             if params_vision_adapter:
                 optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_vision_adapter, weight_decay), lr=learning_rate_adapter, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_vision_adapter, weight_decay), lr=learning_rate_adapter_picto, **optimizer_kwargs
                 )
                 scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_vision,
@@ -553,12 +566,30 @@ class PantaMultiModal(PreTrainedModel):
                         optimizers_tasks[task].append(optimizer_llm)
                         schedulers_tasks[task].append(scheduler_llm)
 
-            # Audio adapter (speech input): frozen in full_model (manage_grad), so no optimizer is built here; kept in case
-            # it is unfrozen again (it would then be trained by every task with a speech input)
+            # Picto adapter (picto input: multi_modal_projector + pooling_image): frozen in full_model unless
+            # train_input_adapters (manage_grad), then trained by every task with a picto input
+            params_vision_adapter = list(self.get_parameter_vision_adapter())
+            if params_vision_adapter:
+                optimizer_adapter_vision = optimizer_constructor(name_optimizer)(
+                    self._param_groups_weight_decay(params_vision_adapter, weight_decay), lr=learning_rate_adapter_picto, **optimizer_kwargs
+                )
+                scheduler_adapter_vision = scheduler_constructor(name_scheduler)(
+                    optimizer_adapter_vision,
+                    t_initial=scheduler_steps(modality_info.inputs[Modalities.PICTO_INPUT]),
+                    lr_min=min_learning_rate,
+                    warmup_t=nb_warmup_steps
+                )
+                for task in AvailableTasks:
+                    if Modalities.PICTO_INPUT in task.value.inputs:
+                        optimizers_tasks[task].append(optimizer_adapter_vision)
+                        schedulers_tasks[task].append(scheduler_adapter_vision)
+
+            # Audio adapter (speech input): frozen in full_model unless train_input_adapters (manage_grad), then trained
+            # by every task with a speech input
             params_audio_adapter = list(self.get_parameter_audio_adapter())
             if params_audio_adapter:
                 optimizer_adapter_audio = optimizer_constructor(name_optimizer)(
-                    self._param_groups_weight_decay(params_audio_adapter, weight_decay), lr=learning_rate_adapter, **optimizer_kwargs
+                    self._param_groups_weight_decay(params_audio_adapter, weight_decay), lr=learning_rate_adapter_audio, **optimizer_kwargs
                 )
                 scheduler_adapter_audio = scheduler_constructor(name_scheduler)(
                     optimizer_adapter_audio,
@@ -629,6 +660,8 @@ class PantaMultiModal(PreTrainedModel):
             nb_warmup_steps=config["training"]["nb_warmup_steps"],
             learning_rate_decoder_audio=config["training"].get("learning_rate_decoder_audio"),
             learning_rate_decoder_picto=config["training"].get("learning_rate_decoder_picto"),
+            learning_rate_adapter_audio=config["training"].get("learning_rate_adapter_audio"),
+            learning_rate_adapter_picto=config["training"].get("learning_rate_adapter_picto"),
         )
     
     def forward(
@@ -770,7 +803,10 @@ class PantaMultiModal(PreTrainedModel):
             param.requires_grad = True
     
 
-    def manage_grad(self, training_type: Training_type, tasks_list: list[AvailableTasks]):
+    def manage_grad(self, training_type: Training_type, tasks_list: list[AvailableTasks], train_input_adapters: bool = False):
+        """ train_input_adapters: only for full_model / full_model_multitask(_detached), also train the input adapters
+        (picto: multi_modal_projector + pooling_image, speech: audio_adapter) instead of freezing them. The encoders
+        themselves (vision_tower, Whisper) stay frozen. config["training"]["train_input_adapters"], default False. """
         if training_type == 'adapter_decoder':
             # Text 1
             self.text_model.language_model.requires_grad_(False)
@@ -837,14 +873,16 @@ class PantaMultiModal(PreTrainedModel):
         elif training_type == 'full_model' or training_type == 'full_model_multitask' or training_type == 'full_model_multitask_detached':
             # Static requires_grad (FSDP): everything is trainable except the picto encoder (vision tower, projector,
             # pooling) and the speech encoder (Whisper and its audio_adapter): both input encoders are fully frozen.
+            # With train_input_adapters, the adapters (projector, pooling, audio_adapter) are trained, the encoders
+            # (vision tower, Whisper) stay frozen (torch.no_grad in PantaTextGenerator).
             # The llm is frozen on the fly in the forward (torch.no_grad) for TEXT2PICTO and TEXT2SPEECH.
             self.text_model.language_model.requires_grad_(True)
             self.text_model.lm_head.requires_grad_(True)
-            self.text_model.multi_modal_projector.requires_grad_(False)
-            self.text_model.pooling_image.requires_grad_(False)
+            self.text_model.multi_modal_projector.requires_grad_(train_input_adapters)
+            self.text_model.pooling_image.requires_grad_(train_input_adapters)
             self.text_model.vision_tower.requires_grad_(False)
             self.text_model.audio_encoder.requires_grad_(False)
-            self.text_model.audio_adapter.requires_grad_(False)
+            self.text_model.audio_adapter.requires_grad_(train_input_adapters)
             self.decoder_audio.requires_grad_(True)
             self.decoder_picto.requires_grad_(True)
             if training_type == 'full_model_multitask_detached':

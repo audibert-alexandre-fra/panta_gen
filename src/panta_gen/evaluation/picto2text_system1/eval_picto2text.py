@@ -54,6 +54,13 @@ MAX_PICTOS = None
 CORPUS_NAME = None
 
 MISTRAL = "mistral"
+# Same Ministral without training, pictos given as images to its own vision tower (instead of lemmas): same backbone,
+# only the representation of the pictos changes
+MISTRAL_IMAGES = "mistral_images"  # one image per sentence: the pictos merged side by side
+MISTRAL_IMAGES_SEP = "mistral_images_sep"  # one 224x224 image per picto, in order
+MISTRAL_MODELS = (MISTRAL, MISTRAL_IMAGES, MISTRAL_IMAGES_SEP)
+# Same PNGs as Panta (ImagePreprocessorPanta.path_to_picto), flattened on white and resized to 224x224
+ARASAAC_ZIP = CURRENT_PATH.parents[3] / "arasaac.zip"
 MISTRAL_REPO = "mistralai/Ministral-3-8B-Instruct-2512"
 # Local copy of the HF repo (compute nodes of Jean Zay have no internet): filled by --download_only on a login node
 MISTRAL_PATH = CURRENT_PATH.parent.parent / "pre_trained_weights" / MISTRAL_REPO
@@ -70,6 +77,8 @@ TRAIN_PROMPT_NAME = {
 }
 MODEL_LABELS = {
     MISTRAL: "Mistral (lemmes)",
+    MISTRAL_IMAGES: "Mistral (images fusion.)",
+    MISTRAL_IMAGES_SEP: "Mistral (images sép.)",
     "instruct_full_model_fsdp_lr1e6_lrdec1e5": "Panta lr1e6_lrdec1e5",
     "picto_to_text_ft_instruct_7e6": "Panta picto_to_text_ft_7e6",
     "instruct_full_model_fsdp_lr1e6_lrdec1e5_p2t_multiturn": "Panta lr1e6 p2t_multiturn",
@@ -98,6 +107,20 @@ PROMPT_PLAIN_LEMMAS = (
 PROMPT_PLAIN_IMAGES = (
     "Tu transcris des pictogrammes en français. " + _PLAIN_BODY
     + "Si le dernier pictogramme est un point d'interrogation, c'est une question.\nRéponds uniquement avec la phrase."
+)
+# [desc] for Ministral with images (mistral_images / mistral_images_sep): [plain] images prompt + a description of the
+# input, as detailed as the lemma prompt describes the lemmas (the [plain] images prompt was written for Panta, trained
+# on pictos, and never says what the image contains: without it, Ministral describes the image as a scene)
+_DESC_END = "Si le dernier pictogramme est un point d'interrogation, c'est une question.\nRéponds uniquement avec la phrase."
+PROMPT_DESC_MERGED = (
+    "Tu transcris des pictogrammes en français. Chaque image contient une suite de pictogrammes ARASAAC "
+    "(communication alternative et augmentée), placés côte à côte et à lire de gauche à droite : chaque pictogramme "
+    "représente un mot ou une idée de la phrase. Ne décris pas l'image.\n" + _PLAIN_BODY + _DESC_END
+)
+PROMPT_DESC_SEPARATE = (
+    "Tu transcris des pictogrammes en français. Chaque image est un pictogramme ARASAAC (communication alternative et "
+    "augmentée), donné dans l'ordre de la phrase : chaque pictogramme représente un mot ou une idée de la phrase. "
+    "Ne décris pas les images.\n" + _PLAIN_BODY + _DESC_END
 )
 
 # Analysis appended at the end of rapport.txt
@@ -173,7 +196,13 @@ def load_data() -> tuple[list[dict], list[dict]]:
     from panta_gen.evaluation.eval_instruct_baseline_ministral import load_lemmas, to_lemmas
     from panta_gen.evaluation.eval_instruct_test import to_picto_path
 
-    lemmas = load_lemmas()
+    try:
+        lemmas = load_lemmas()
+    except FileNotFoundError as error:
+        # arasaac-lexicon-multi.json is no longer in the repo: only needed by the "mistral" (lemmas) baseline, the
+        # other models keep the file names as lemmas (only shown in the outputs / report)
+        logging.warning(f"No lemma lexicon ({error}): pictos shown by their file name")
+        lemmas = {}
     samples = []
     for entry in json.load(open(CORPUS_JSON)):
         if not entry["pictos"] or (MAX_PICTOS and len(entry["pictos"]) > MAX_PICTOS):
@@ -211,14 +240,18 @@ def clean_answer(answer: str) -> str:
 def configs_of(model_name: str, shots_list: list[int], prompts: list[str] | None = None) -> dict[str, dict]:
     """ All the configs of a model, or only those of the given prompts (train / plain / before) """
     configs = {}
-    if model_name != MISTRAL:
+    if model_name not in MISTRAL_MODELS:
         # Training prompt PROMPT_INSTRUCT_PICTO2TEXT BEFORE the pictos in every turn: exactly the training format
         # (multi-turn for the p2t_multiturn checkpoint)
         for k in shots_list:
             configs[f"train_{k}shot"] = {"prompt": "train", "k": k, "prompt_after": False}
     for k in shots_list:
         configs[f"plain_{k}shot"] = {"prompt": "plain", "k": k, "prompt_after": k > 0}
-    if model_name != MISTRAL:
+    if model_name in (MISTRAL_IMAGES, MISTRAL_IMAGES_SEP):
+        # [desc] = [plain] images prompt + description of the image input (PROMPT_DESC_*), in system
+        for k in shots_list:
+            configs[f"desc_{k}shot"] = {"prompt": "desc", "k": k, "prompt_after": False}
+    if model_name not in MISTRAL_MODELS:
         # Same [plain] prompt but kept BEFORE the pictos in every turn, as in training (new result files only)
         for k in shots_list:
             if k >= 1:
@@ -258,6 +291,54 @@ def mistral_messages(sample: dict, shots: list[dict]) -> list[dict]:
     return messages + [{"role": "user", "content": lemmas_str(sample)}]
 
 
+_IMAGE_CACHE: dict[tuple[str, ...], str] = {}
+
+
+def sentence_image(pictos_path: list[str]) -> "PIL.Image.Image":
+    """ The pictos of a sentence merged into ONE image, side by side in order: same PNGs as Panta (arasaac.zip, RGB on
+    white, 224x224 each), same layout as save_concatenated_image """
+    from PIL import Image
+
+    from panta_gen.processor.image_processor import preprocess_path
+    images = preprocess_path(list(pictos_path), ARASAAC_ZIP)
+    merged = Image.new("RGB", (sum(im.width for im in images), max(im.height for im in images)), (255, 255, 255))
+    x = 0
+    for im in images:
+        merged.paste(im, (x, 0))
+        x += im.width
+    return merged
+
+
+def sentence_image_chunk(pictos_path: list[str]) -> dict:
+    """ Image chunk (base64 PNG) of the merged image of a sentence. Pixtral resizes it to a longest edge of 1540 px
+    (> 6 pictos: the pictos are downscaled) """
+    key = tuple(pictos_path)
+    if key not in _IMAGE_CACHE:
+        import base64
+        import io
+        buffer = io.BytesIO()
+        sentence_image(pictos_path).save(buffer, format="PNG")
+        _IMAGE_CACHE[key] = base64.b64encode(buffer.getvalue()).decode()
+    return {"type": "image", "base64": f"data:image/png;base64,{_IMAGE_CACHE[key]}"}
+
+
+def mistral_images_messages(sample: dict, shots: list[dict], separate: bool = False, prompt: str = "plain") -> list[dict]:
+    """ Same structure as mistral_messages ([plain] prompt in system, few-shot = previous turns), with the [plain] images
+    prompt of Panta and each user turn made of ONE image: the pictos of the sentence merged side by side, or with
+    separate=True one 224x224 image per picto, in order """
+    def user(s: dict) -> dict:
+        pictos = s["pictos_path_input"]
+        chunks = [sentence_image_chunk([p]) for p in pictos] if separate else [sentence_image_chunk(pictos)]
+        return {"role": "user", "content": chunks}
+
+    system = {"plain": PROMPT_PLAIN_IMAGES,
+              "desc": PROMPT_DESC_SEPARATE if separate else PROMPT_DESC_MERGED}[prompt]
+    messages = [{"role": "system", "content": system}]
+    for s in shots:
+        messages += [user(s), {"role": "assistant", "content": s["sentence"]}]
+    return messages + [user(sample)]
+
+
 def download_mistral() -> None:
     """ Download the HF-format weights + tokenizer of Ministral in MISTRAL_PATH (needs internet) """
     from huggingface_hub import snapshot_download
@@ -265,8 +346,9 @@ def download_mistral() -> None:
     logging.info(f"{MISTRAL_REPO} downloaded in {MISTRAL_PATH}")
 
 
-def load_mistral(device: str):
-    """ Load the FP8 checkpoint dequantized in bfloat16 from MISTRAL_PATH (same as PantaTextGenerator) """
+def load_mistral(device: str, images: bool = False, separate: bool = False):
+    """ Load the FP8 checkpoint dequantized in bfloat16 from MISTRAL_PATH (same as PantaTextGenerator). images: pictos
+    given as images (mistral_images) instead of lemmas, separate: one image per picto (mistral_images_sep) """
     from transformers import FineGrainedFP8Config, Mistral3ForConditionalGeneration
     from transformers.tokenization_mistral_common import MistralCommonBackend
 
@@ -281,12 +363,44 @@ def load_mistral(device: str):
 
     @torch.no_grad()
     def generate(sample: dict, shots: list[dict], config: dict) -> str:
-        inputs = tokenizer.apply_chat_template(mistral_messages(sample, shots), tokenize=True, return_tensors="pt",
-                                               return_dict=True)
-        input_ids = inputs["input_ids"].to(device)
-        output = model.generate(input_ids=input_ids, attention_mask=inputs["attention_mask"].to(device),
-                                max_new_tokens=MAX_NEW_TOKENS, do_sample=False, num_beams=NUM_BEAMS)
-        return tokenizer.decode(output[0, input_ids.shape[1]:], skip_special_tokens=True).strip()
+        if not images:
+            inputs = tokenizer.apply_chat_template(mistral_messages(sample, shots), tokenize=True, return_tensors="pt",
+                                                   return_dict=True)
+            input_ids, attention_mask, kwargs = inputs["input_ids"].to(device), inputs["attention_mask"].to(device), {}
+        else:
+            # One merged image per sentence -> images of different sizes, that apply_chat_template cannot stack
+            # (np.stack): raw list (return_tensors=None), zero-padded at the bottom / right to the largest size, with
+            # the real sizes in image_sizes (Pixtral only keeps the patches inside image_sizes, the padding is unused)
+            inputs = tokenizer.apply_chat_template(mistral_images_messages(sample, shots, separate, config["prompt"]),
+                                                   tokenize=True,
+                                                   return_tensors=None, return_dict=True)
+            input_ids = torch.tensor([inputs["input_ids"]], device=device)
+            attention_mask = torch.ones_like(input_ids)
+            arrays = inputs["pixel_values"]  # list of (3, H, W) arrays, H and W multiples of the patch size
+            height, width = max(a.shape[1] for a in arrays), max(a.shape[2] for a in arrays)
+            pixel_values = torch.zeros(len(arrays), 3, height, width)
+            for i, a in enumerate(arrays):
+                pixel_values[i, :, :a.shape[1], :a.shape[2]] = torch.from_numpy(a)
+            # Embeddings computed once here, then generate(inputs_embeds=...): with pixel_values, generate() expands
+            # them for the beams with repeat_interleave (img0 x4, img1 x4, ...) while the features are scattered in
+            # order on the [IMG] tokens -> with several images, the images of the turns get mixed up (the test
+            # sentence gets the features of a few-shot example). Same computation as Mistral3Model.forward.
+            image_features = model.get_image_features(
+                pixel_values=pixel_values.to(device=device, dtype=torch.bfloat16),
+                image_sizes=torch.tensor([a.shape[1:] for a in arrays], device=device),
+                vision_feature_layer=model.config.vision_feature_layer, return_dict=True,
+            ).pooler_output
+            inputs_embeds = model.get_input_embeddings()(input_ids)
+            image_features = torch.cat(image_features, dim=0).to(inputs_embeds.dtype)
+            image_mask = (input_ids == model.config.image_token_id).unsqueeze(-1).expand_as(inputs_embeds)
+            if image_mask.sum() != image_features.numel():
+                raise RuntimeError(f"{int(image_mask[..., 0].sum())} [IMG] tokens vs {image_features.shape[0]} features")
+            kwargs = {"inputs_embeds": inputs_embeds.masked_scatter(image_mask, image_features)}
+        output = model.generate(input_ids=None if images else input_ids, attention_mask=attention_mask,
+                                max_new_tokens=MAX_NEW_TOKENS, do_sample=False, num_beams=NUM_BEAMS, **kwargs)
+        # With inputs_embeds only, generate() returns the new tokens only
+        output = output if images else output[:, input_ids.shape[1]:]
+        return tokenizer.decode(output[0], skip_special_tokens=True).strip()
 
     return model, generate
 
@@ -368,7 +482,10 @@ def run_model(model_name: str, seeds: list[int], shots_list: list[int], device: 
     if not todo:
         logging.info(f"{model_name}: all results already exist")
         return
-    model, generate = load_mistral(device) if model_name == MISTRAL else load_panta(model_name, device, processor)
+    if model_name in MISTRAL_MODELS:
+        model, generate = load_mistral(device, images=model_name != MISTRAL, separate=model_name == MISTRAL_IMAGES_SEP)
+    else:
+        model, generate = load_panta(model_name, device, processor)
     # Same config with the same shots in the same order (0-shot, same first examples) -> same deterministic outputs
     cache = {}
     for seed, name in todo:
@@ -415,10 +532,12 @@ def config_label(name: str) -> str:
 def write_report(models: list[str], seeds: list[int], shots_list: list[int]) -> str:
     pool, test = load_data()
     names = list(configs_of(PANTA_CHECKPOINTS[0], shots_list))  # train_<k>shot + plain_<k>shot + before_<k>shot
+    names += [n for n in configs_of(MISTRAL_IMAGES, shots_list) if n.startswith("desc_")]  # Ministral images only
     shots_mean = [k for k in shots_list if k >= 1]
     mean_labels = {"train": f"moy. train {min(shots_mean)}-{max(shots_mean)}",
                    "plain": f"moyenne {min(shots_mean)}-{max(shots_mean)}",
-                   "before": f"moy. bef. {min(shots_mean)}-{max(shots_mean)}"} if shots_mean else {}
+                   "before": f"moy. bef. {min(shots_mean)}-{max(shots_mean)}",
+                   "desc": f"moy. desc {min(shots_mean)}-{max(shots_mean)}"} if shots_mean else {}
 
     def add_mean_over_shots(rows: dict) -> dict:
         for prompt, label in mean_labels.items():
@@ -451,11 +570,23 @@ def write_report(models: list[str], seeds: list[int], shots_list: list[int]) -> 
         *[f"    [user]      {lemmas_str(s):<28} [assistant] {s['sentence']}" for s in example],
         "    [user]      <lemmes de la phrase test>   [assistant] -> génération",
         "",
+        "  Mistral (images) : même modèle sans entraînement, mêmes tours, mais chaque tour user est UNE image : les pictos",
+        "  de la phrase fusionnés côte à côte (mêmes PNG que Panta : arasaac.zip, fond blanc, 224x224 chacun), donnée à sa",
+        "  propre tour de vision. Prompt system = prompt [plain] images de Panta (ci-dessous). Même backbone, seule la",
+        "  représentation des pictos change. Calculé pour k = 0 et 8 seulement.",
+        "  Mistral (images sép.) : idem, mais une image 224x224 par picto (dans l'ordre) au lieu de l'image fusionnée.",
+        "  [desc] (Mistral images uniquement, k = 0, 2, 4, 8) : prompt [plain] images + description de l'entrée image,",
+        "  aussi détaillée que celle des lemmes dans le prompt Mistral (lemmes). Images fusionnées :",
+        *indent(PROMPT_DESC_MERGED),
+        "  Images séparées :",
+        *indent(PROMPT_DESC_SEPARATE),
+        "",
         "  Panta : pictos donnés en images (4 tokens [IMG] par picto), pas de prompt system, le prompt est répété dans",
         "  chaque tour user. 0-shot : prompt AVANT les pictos (comme à l'entraînement) ; k >= 1 : prompt APRÈS les pictos.",
         "  [train] = prompt d'entraînement (PROMPT_INSTRUCT_PICTO2TEXT), AVANT les pictos dans chaque tour (format exact de l'entraînement) :",
         *indent(PROMPT_INSTRUCT_PICTO2TEXT),
-        *[f"    sauf {MODEL_LABELS.get(m, m)} ({name}) : {getattr(prompt_instruct, name)}"
+        *[f"    sauf {MODEL_LABELS.get(m, m)} ({name}) : "
+          f"{getattr(prompt_instruct, name, '<plus défini dans prompt_instruct.py>')}"
           for m, name in TRAIN_PROMPT_NAME.items() if m in models],
         "  [plain] = même corps que le prompt Mistral, adapté aux images :",
         *indent(PROMPT_PLAIN_IMAGES),
@@ -495,7 +626,7 @@ def main() -> None:
                         help="'mistral' and/or Panta checkpoint names (training/checkpoints/<name>.safetensors)")
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     parser.add_argument("--shots", nargs="+", type=int, default=list(range(MAX_SHOTS + 1)))
-    parser.add_argument("--prompts", nargs="+", choices=["train", "plain", "before"], default=None,
+    parser.add_argument("--prompts", nargs="+", choices=["train", "plain", "before", "desc"], default=None,
                         help="only compute the configs of these prompts (default: train 0-shot, plain, before, as "
                              "before; the few-shot train configs need --prompts train); the report shows all of them")
     parser.add_argument("--device", default="cuda")
@@ -516,9 +647,10 @@ def main() -> None:
             if model_name != MISTRAL and processor is None:
                 processor = build_panta_processor(args.device)
             run_model(model_name, args.seeds, args.shots, args.device, processor, args.prompts)
-    # The report always includes all the models (results of other jobs, "-" when missing)
-    models = list(dict.fromkeys([MISTRAL] + PANTA_CHECKPOINTS + args.models))
-    print(write_report(models, args.seeds, args.shots))
+    # The report always includes all the models and all the k (results of other jobs, "-" when missing): a run on a
+    # subset of k (e.g. mistral_images with --shots 0 8) does not drop the rows of the other models
+    models = list(dict.fromkeys([MISTRAL, MISTRAL_IMAGES, MISTRAL_IMAGES_SEP] + PANTA_CHECKPOINTS + args.models))
+    print(write_report(models, args.seeds, list(range(MAX_SHOTS + 1))))
 
 
 if __name__ == "__main__":

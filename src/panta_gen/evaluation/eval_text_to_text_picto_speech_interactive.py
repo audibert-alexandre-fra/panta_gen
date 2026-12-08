@@ -43,7 +43,7 @@ def load_model_instruct(checkpoint_name: str, device: torch.device) -> PantaMult
     """
     current_path = Path(__file__).resolve().parent
     checkpoint_path = current_path.parent / "training" / "checkpoints" / checkpoint_name
-    if not checkpoint_path.with_suffix(".safetensors").exists():
+    if not Path(f"{checkpoint_path}.safetensors").exists():
         raise FileNotFoundError(f"Checkpoint {checkpoint_path}.safetensors not found")
     model = PantaMultiModal.from_pretrained(str(current_path.parent / "pre_trained_weights" / "instruct"), local_files_only=True)
     # Tied weights (lm_head of the decoders) are not saved by save_model_fsdp: they are shared with embed_tokens
@@ -175,7 +175,7 @@ if __name__ == '__main__':
         global_tokens, _ = processor.encode_audio([args.voice])
         global_tokens = torch.stack(global_tokens).reshape(1, -1)
     else:
-        # SPEAKER_TOKENS are the raw BiCodec codes (nadine voice): the model vocabulary shifts them by speaker_offset,
+        # SPEAKER_TOKENS are the raw BiCodec codes: the model vocabulary shifts them by speaker_offset,
         # as done in process_input at training and in encode_with_padding for --voice
         global_tokens = (SPEAKER_TOKENS + processor.audio_tokenizer.speaker_offset).reshape(1, -1)
 

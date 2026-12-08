@@ -177,6 +177,13 @@ def trainer_dpp(config: dict) -> None:
 
     if epochs_training_steps is None:
         epochs_training_steps = 0
+    # Evaluation of the initial model (step 0, before any update): reference point for every metric
+    dict_metric_eval = eval_steps(model=model, dataloader_val=dataloader_val, device=local_device, config=config, add_suffix="eval")
+    dict_metric_train = eval_steps(model=model, dataloader_val=dataloader_eval_train, device=local_device, config=config, add_suffix="train")
+    if is_main_process:
+        mlflow.log_metrics({**dict_metric_eval, **dict_metric_train}, step=0)
+    dist.barrier()
+    # Logged step = number of updates done (1 after the first optimizer step), same as the multitask script
     while steps < config["training"]["nb_steps"]:
         for batch in dataloader_train:
             # The sampler gives the same task to every rank at each step: all ranks go through the same FSDP units
@@ -222,21 +229,22 @@ def trainer_dpp(config: dict) -> None:
                 for index, grad_norm in enumerate(grad_norms):
                     dict_log["training_" + task.value.name + "_grad_norm_" + str(index)] = grad_norm.item()
                 if is_main_process:
-                    mlflow.log_metrics(dict_log, step=steps)
+                    mlflow.log_metrics(dict_log, step=steps + 1)
                     print(dict_log)
             # Stop Training
             if steps >= config["training"]["nb_steps"]:# To remove
                 break
             # Evaluate model: every rank runs the evaluation (FSDP needs all ranks for the all-gather), only rank 0 logs
-            if steps % config["training"]["steps_evaluate_model"] == 0:
+            # (steps + 1 updates are done at this point: step 0 is evaluated before the loop)
+            if (steps + 1) % config["training"]["steps_evaluate_model"] == 0:
                 dict_metric_eval = eval_steps(model=model, dataloader_val=dataloader_val, device=local_device, config=config, add_suffix="eval")
                 dict_metric_train = eval_steps(model=model, dataloader_val=dataloader_eval_train, device=local_device, config=config, add_suffix="train")
                 if is_main_process:
                     learning_rate = display_learning_rate(dict_optimizers=optimizers)
                     dict_metric = {**dict_metric_eval, **dict_metric_train, **learning_rate}
-                    mlflow.log_metrics(dict_metric, step=steps)
-            if steps % config["training"]["steps_save_model"] == 0 and steps != 0:
-                save_model_fsdp(model=model, name_to_save=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps)), is_main_process=is_main_process)
+                    mlflow.log_metrics(dict_metric, step=steps + 1)
+            if (steps + 1) % config["training"]["steps_save_model"] == 0:
+                save_model_fsdp(model=model, name_to_save=folder_to_save/ (config["training"]["run_name"] + "_step_" + str(steps + 1)), is_main_process=is_main_process)
             dist.barrier()
             steps += 1
             epochs_training_steps += 1
