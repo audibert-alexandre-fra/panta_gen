@@ -52,3 +52,19 @@ EN-symbols/*
 
 # Outputs of the inference examples
 exemple/outputs/
+
+# SLURM jobs and their logs (already tracked .slurm files stay tracked; `git add -f` to add a new one)
+*.slurm
+**/logs_slurm/
+
+# Generated grids / one-off job folders outside src
+**/grid_search*/
+**/slurm_parquet/
+**/config_parquet/
+jean_zay_ttp/extend_*/
+
+# Experiment folders outside src (many generated scripts/results)
+dataset_instruct_judged/
+analyse/
+judge_tmp/outputs/
+.tmp_scripts/
