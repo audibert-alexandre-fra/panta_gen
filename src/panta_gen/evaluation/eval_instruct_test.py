@@ -44,6 +44,9 @@ OUTPUT_FOLDER = CURRENT_PATH / "eval_instruct_test"
 MAX_LENGTH_TEXT = 200
 MAX_LENGTH_PICTO = 100
 MAX_LENGTH_AUDIO = 1500
+# Architecture of the current trainings (same config as the checkpoints), weights replaced by the checkpoint, inference in bf16
+BASE = "instruct_fp32"
+DTYPE = torch.bfloat16
 
 
 def build_inputs_text(question: str, processor: PantaProcessor) -> dict[str, torch.Tensor]:
@@ -94,7 +97,8 @@ def generate(
         inputs: dict[str, torch.Tensor],
         global_tokens: torch.Tensor,
         output_speech: bool,
-        device: torch.device
+        device: torch.device,
+        audio_generation_kwargs: dict | None = None
     ) -> dict:
     """ Generate text + pictograms (+ speech) for one sample """
     dtype = next(model.parameters()).dtype
@@ -112,6 +116,7 @@ def generate(
         max_length_text=MAX_LENGTH_TEXT,
         max_length_audio=MAX_LENGTH_AUDIO,
         max_length_picto=MAX_LENGTH_PICTO,
+        audio_generation_kwargs=audio_generation_kwargs,
     )
     return {
         "text": processor.tokenizer.decode(output["text"], skip_special_tokens=True)[0],
@@ -149,7 +154,7 @@ def main(checkpoint_name: str, max_examples: int | None = None, device: torch.de
         nb_tokens_per_picto=NB_TOKENS_PER_PICTO,
     )
     logging.info(f"Loading checkpoint {checkpoint_name} on {device}")
-    model = load_model_instruct(checkpoint_name=checkpoint_name, device=device)
+    model = load_model_instruct(checkpoint_name=checkpoint_name, device=device, base=BASE, dtype=DTYPE)
     # SPEAKER_TOKENS are the raw BiCodec codes (nadine voice), shifted by speaker_offset as in process_input at training
     global_tokens = (SPEAKER_TOKENS + processor.audio_tokenizer.speaker_offset).reshape(1, -1).to(device)
 
@@ -194,5 +199,11 @@ def main(checkpoint_name: str, max_examples: int | None = None, device: torch.de
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Inference of both combo tasks on the french_instruct test set")
     parser.add_argument("checkpoint", type=str, help="Name of the checkpoint in training/checkpoints, without .safetensors")
+    parser.add_argument("--max_examples", type=int, default=None, help="Only the first n samples of the test set")
+    parser.add_argument("--device", type=str, default=None, help="cpu, cuda, ... (default: available device)")
     args = parser.parse_args()
-    main(checkpoint_name=args.checkpoint)
+    main(
+        checkpoint_name=args.checkpoint,
+        max_examples=args.max_examples,
+        device=torch.device(args.device) if args.device is not None else None
+    )

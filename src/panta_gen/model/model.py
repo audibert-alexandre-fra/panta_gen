@@ -21,6 +21,15 @@ from safetensors.torch import _remove_duplicate_names, load_model, save_file
 from panta_gen.training.utils import optimizer_constructor, scheduler_constructor
 from typing_extensions import override
 import warnings
+
+# Decoding of decoder_audio in PantaMultiModal.generate (audio_generation_kwargs)
+# Greedy (default since 2026-11-12, commit f7c7df04): chosen by listening on grid2_mt checkpoint, same intelligibility as
+# sampling, no loop observed up to 1500 tokens, reproducible voice.
+AUDIO_GENERATION_GREEDY: dict[str, Any] = {"do_sample": False, "num_beams": 1, "repetition_penalty": 1.15}
+# Sampling of commit 000708f9 (2026-07-17 to 2026-11-12), also validated: fix the torch seed to make it reproducible
+AUDIO_GENERATION_SAMPLING: dict[str, Any] = {
+    "do_sample": True, "num_beams": 1, "temperature": 0.7, "top_p": 0.9, "top_k": 50, "repetition_penalty": 1.15
+}
 # Base types for inputs modalities in the json
 Training_type: TypeAlias = Literal[
     "adapter_decoder",
@@ -904,6 +913,7 @@ class PantaMultiModal(PreTrainedModel):
         max_length_audio: int = 300,
         max_length_picto: int = 50,
         return_generated_text_only: bool=True,
+        audio_generation_kwargs: dict[str, Any] | None = None,
     ):
         len_input_sequence = input_ids.size(1)
         output_dict = {}
@@ -1034,13 +1044,8 @@ class PantaMultiModal(PreTrainedModel):
                 max_new_tokens=max_length_audio,
                 eos_token_id=processor.eos_token_id_audio,
                 pad_token_id=processor.pad_token_id_audio,
-                # Greedy decoding (deterministic), chosen by listening on grid2_mt checkpoint (2026-11-12): same
-                # intelligibility as sampling, no loop observed up to 1500 tokens, reproducible voice.
-                # Previous sampling config, also validated, to restore if greedy repeats words:
-                # do_sample=True, temperature=0.7, top_p=0.9, top_k=50, repetition_penalty=1.15
-                do_sample=False,
-                num_beams=1,
-                repetition_penalty=1.15,
+                # Greedy by default, AUDIO_GENERATION_SAMPLING for the sampling of commit 000708f9
+                **(audio_generation_kwargs if audio_generation_kwargs is not None else AUDIO_GENERATION_GREEDY),
             )
             output_dict["audio"] = {"audio": audio_output.sequences, "global_tokens": global_tokens}
         if return_generated_text_only:
