@@ -338,12 +338,23 @@ class Text2AllInferTranscribe(FixedVoiceInferCollate):
     """ Text transcription into pictos and/or speech: the assistant copies the text (no text generation) and the decoder
     heads produce the outputs, in one pass (model.generate with output_picto / output_speech).
 
-    The prompt (PROMPT_INSTRUCT_COPY) does not name the output modality, unlike the training prompts of the copy tasks
-    (PROMPT_INSTRUCT_COPY_PICTO in TextToPictoInstructCollate, PROMPT_INSTRUCT_COPY_SPEECH in TextToSpeechInstructCollate).
+    The default prompt (PROMPT_INSTRUCT_COPY) does not name the output modality, unlike the training prompts of the copy
+    tasks (PROMPT_INSTRUCT_COPY_PICTO in TextToPictoInstructCollate, PROMPT_INSTRUCT_COPY_SPEECH in
+    TextToSpeechInstructCollate): pass one of them as `prompt` to match the training condition of that output.
 
     Voice: fixed, SPEAKER_TOKENS (see FixedVoiceInferCollate).
     Sample keys: text_input, and optionally text_output / pictos_path_output / speech_path_output as ground truth.
     """
+    def __init__(self, processor: PantaProcessor, prompt: str = PROMPT_INSTRUCT_COPY) -> None:
+        """ Constructor
+
+        Args:
+            processor (PantaProcessor): Processor
+            prompt (str): Copy prompt put before the text in the user turn
+        """
+        super().__init__(processor)
+        self.prompt: str = prompt
+
     def __call__(self, batch: list[dict[str, Any]]) -> tuple[dict[InputModel, Tensor], dict[str, list]]:
         """ Returns the model inputs (labels mask the user turn) and the ground truth """
         batch_enc = self.processor(
@@ -351,7 +362,7 @@ class Text2AllInferTranscribe(FixedVoiceInferCollate):
                 self.processor.apply_chat_template(
                     inputs=[
                         {"role": "user",
-                         "content": [{"type": "text", "text": PROMPT_INSTRUCT_COPY + single_input["text_input"]}]},
+                         "content": [{"type": "text", "text": self.prompt + single_input["text_input"]}]},
                         {"role": "assistant",
                          "content": [{"type": "text", "text": single_input["text_input"]}]},
                     ]
