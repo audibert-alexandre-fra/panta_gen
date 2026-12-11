@@ -4,7 +4,7 @@ for the two combo tasks:
     - picto2textpictospeech: picto question -> text, pictograms and speech
 
 Usage (from src/panta_gen/evaluation/):
-    python eval_instruct_test.py <checkpoint_name>
+    python eval_instruct_test.py <checkpoint_name> [--max_examples n] [--device cuda]
 
 <checkpoint_name> is the name of the checkpoint in training/checkpoints, without .safetensors.
 
