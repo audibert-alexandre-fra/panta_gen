@@ -1,0 +1,2968 @@
+[
+  {
+    "id": "corpus_medical_v2_1",
+    "src": "avez-vous très mal au ventre ?",
+    "tgt": "vous très mal_de_ventre ?",
+    "pictos": [
+      2608,
+      19572,
+      28765,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_2",
+    "src": "marchez-vous tous les jours ?",
+    "tgt": "vous marcher souvent jour ?",
+    "pictos": [
+      2608,
+      2432,
+      37029,
+      37371,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_3",
+    "src": "avez-vous eu une radiothérapie ?",
+    "tgt": "vous radiographie ?",
+    "pictos": [
+      2608,
+      6198,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_4",
+    "src": "depuis combien de jours avez-vous de la fièvre ?",
+    "tgt": "depuis combien jour vous fièvre_3 ?",
+    "pictos": [
+      7077,
+      7073,
+      37371,
+      2608,
+      32530,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_5",
+    "src": "avez-vous froid ?",
+    "tgt": "vous froid_3 ?",
+    "pictos": [
+      2608,
+      35557,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_6",
+    "src": "avez-vous déjà été enceinte ?",
+    "tgt": "past_picto vous encore_une_fois enceinte ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      6484,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_7",
+    "src": "comment prenez-vous le médicament ?",
+    "tgt": "comment vous manger_3 médicaments ?",
+    "pictos": [
+      22619,
+      2608,
+      6456,
+      8163,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_8",
+    "src": "de quelle couleur sont vos selles ?",
+    "tgt": "de_quelle_couleur_est-il_? être caca ?",
+    "pictos": [
+      7075,
+      3423,
+      8050,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_9",
+    "src": "saignez-vous souvent du nez ?",
+    "tgt": "vous sang souvent nez ?",
+    "pictos": [
+      2608,
+      2803,
+      37029,
+      2887,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_10",
+    "src": "vous êtes-vous blessé au visage ?",
+    "tgt": "vous être maltraiter visage ?",
+    "pictos": [
+      2608,
+      3423,
+      24749,
+      2684,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_11",
+    "src": "la douleur au ventre vous bloque-t-elle la respiration ?",
+    "tgt": "douleur_au_ventre vous stop respirer ?",
+    "pictos": [
+      28765,
+      2608,
+      8289,
+      2486,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_12",
+    "src": "avez-vous terminé les antibiotiques ?",
+    "tgt": "vous terminer médicaments ?",
+    "pictos": [
+      2608,
+      5358,
+      8163,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_13",
+    "src": "contrôlez-vous votre tension artérielle chaque jour ?",
+    "tgt": "vous voir_2 tension souvent jour ?",
+    "pictos": [
+      2608,
+      6564,
+      8235,
+      37029,
+      37371,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_14",
+    "src": "votre diabète est-il équilibré ?",
+    "tgt": "diabète être bien ?",
+    "pictos": [
+      28245,
+      3423,
+      5397,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_15",
+    "src": "pendant combien de minutes dure votre douleur au ventre ?",
+    "tgt": "pendant combien minute durer mal_de_ventre ?",
+    "pictos": [
+      24737,
+      7073,
+      37374,
+      17050,
+      28765,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_16",
+    "src": "prenez-vous plus de trois médicaments différents ?",
+    "tgt": "vous manger_3 plus trois médicaments différent ?",
+    "pictos": [
+      2608,
+      6456,
+      19572,
+      2629,
+      8163,
+      4628,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_17",
+    "src": "y a-t-il eu un changement dans le dosage du médicament?",
+    "tgt": "changement doser médicament ?",
+    "pictos": [
+      31955,
+      28639,
+      8359,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_18",
+    "src": "pendant combien de secondes avez-vous perdu connaissance ?",
+    "tgt": "pendant combien temps vous perdre_connaissance ?",
+    "pictos": [
+      24737,
+      7073,
+      22631,
+      2608,
+      37523,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_19",
+    "src": "avez-vous envie de boire tout le temps ?",
+    "tgt": "vous avoir_envie boire_2 souvent ?",
+    "pictos": [
+      2608,
+      5441,
+      6061,
+      37029,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_20",
+    "src": "avez-vous des difficultés à parler ?",
+    "tgt": "vous difficile parler_2 ?",
+    "pictos": [
+      2608,
+      4629,
+      6517,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_21",
+    "src": "avez-vous été vacciné contre la grippe ?",
+    "tgt": "vous vacciner contre grippe ?",
+    "pictos": [
+      2608,
+      7293,
+      7067,
+      5479,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_22",
+    "src": "avez-vous été opéré pour un cancer ?",
+    "tgt": "vous opérer pour maladie ?",
+    "pictos": [
+      2608,
+      5530,
+      7194,
+      6637,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_23",
+    "src": "depuis combien de semaines ?",
+    "tgt": "depuis combien semaine ?",
+    "pictos": [
+      7077,
+      7073,
+      7244,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_24",
+    "src": "avez-vous la tête qui tourne ?",
+    "tgt": "vous faire_tourner_la_tête ?",
+    "pictos": [
+      2608,
+      7155,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_25",
+    "src": "êtes-vous diabétique ?",
+    "tgt": "vous être diabète ?",
+    "pictos": [
+      2608,
+      3423,
+      28245,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_26",
+    "src": "pouvez-vous respirer correctement par le nez ?",
+    "tgt": "vous respirer bien par nez ?",
+    "pictos": [
+      2608,
+      2486,
+      5397,
+      7212,
+      2887,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_27",
+    "src": "avez-vous des douleurs musculaires ?",
+    "tgt": "vous douleur muscles ?",
+    "pictos": [
+      2608,
+      2367,
+      24196,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_28",
+    "src": "vous a-t-on retiré une dent ?",
+    "tgt": "vous retirer_5 dent ?",
+    "pictos": [
+      2608,
+      11751,
+      10267,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_29",
+    "src": "les aliments remontent-ils ?",
+    "tgt": "aliment remonter_3 ?",
+    "pictos": [
+      4610,
+      24725,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_30",
+    "src": "avez-vous des crampes à l'estomac ?",
+    "tgt": "vous douleur estomac ?",
+    "pictos": [
+      2608,
+      2367,
+      2786,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_31",
+    "src": "pouvez-vous me montrer le carnet de vaccination ?",
+    "tgt": "vous montrer_2 livre_2 vaccination ?",
+    "pictos": [
+      2608,
+      11308,
+      25191,
+      30072,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_32",
+    "src": "le test de grossesse était-il positif ?",
+    "tgt": "test_de_grossesse être positif ?",
+    "pictos": [
+      31809,
+      3423,
+      3220,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_33",
+    "src": "combien de comprimés prenez-vous à la fois ?",
+    "tgt": "combien comprimé vous manger_3 fois ?",
+    "pictos": [
+      7073,
+      34565,
+      2608,
+      6456,
+      27385,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_34",
+    "src": "quand avez-vous mangé pour la dernière fois ?",
+    "tgt": "quand vous manger pour passé fois ?",
+    "pictos": [
+      32874,
+      2608,
+      2349,
+      7194,
+      9839,
+      27385,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_35",
+    "src": "avez-vous déjà eu un caillot sanguin dans les jambes ?",
+    "tgt": "past_picto vous encore_une_fois sang jambe ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      2803,
+      8666,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_36",
+    "src": "êtes-vous tombé malade lors du voyage ?",
+    "tgt": "vous être tomber_malade_2 pendant voyage ?",
+    "pictos": [
+      2608,
+      3423,
+      7040,
+      24737,
+      11393,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_37",
+    "src": "pendant combien de jours avez-vous été immobilisé ?",
+    "tgt": "pendant combien jour vous être ?",
+    "pictos": [
+      24737,
+      7073,
+      37371,
+      2608,
+      3423,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_38",
+    "src": "y a-t-il quelqu'un dans votre famille qui a la varicelle ?",
+    "tgt": "personne famille varicelle ?",
+    "pictos": [
+      34560,
+      2392,
+      7822,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_39",
+    "src": "avez-vous une sensation de brûlure aux yeux ?",
+    "tgt": "vous sens brûler_2 yeux ?",
+    "pictos": [
+      2608,
+      25445,
+      36155,
+      2876,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_40",
+    "src": "avez-vous perdu la vue de l'oeil gauche ?",
+    "tgt": "vous pas vision oeil gauche_2 ?",
+    "pictos": [
+      2608,
+      5526,
+      36041,
+      6573,
+      9203,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_41",
+    "src": "avez-vous des vertiges la nuit ?",
+    "tgt": "vous faire_tourner_la_tête nuit ?",
+    "pictos": [
+      2608,
+      7155,
+      7181,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_42",
+    "src": "combien de kilos avez-vous pris ?",
+    "tgt": "combien kilogramme vous grossir ?",
+    "pictos": [
+      7073,
+      7138,
+      2608,
+      7082,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_43",
+    "src": "avez-vous la peau ou les yeux jaunes ?",
+    "tgt": "vous peau yeux jaune ?",
+    "pictos": [
+      2608,
+      2840,
+      2876,
+      2648,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_44",
+    "src": "la douleur est-elle comme une brûlure ?",
+    "tgt": "douleur être comme brûlure ?",
+    "pictos": [
+      2367,
+      3423,
+      12313,
+      10266,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_45",
+    "src": "avez-vous changé de lunettes dernièrement ?",
+    "tgt": "vous changer lunettes passé ?",
+    "pictos": [
+      2608,
+      8053,
+      3329,
+      9839,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_46",
+    "src": "avez-vous des caries ?",
+    "tgt": "vous caries ?",
+    "pictos": [
+      2608,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_47",
+    "src": "utilisez-vous des préservatifs ?",
+    "tgt": "vous utiliser préservatif ?",
+    "pictos": [
+      2608,
+      15485,
+      31682,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_48",
+    "src": "quelle pilule prenez-vous ?",
+    "tgt": "comprimé vous manger_3 ?",
+    "pictos": [
+      34565,
+      2608,
+      6456,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_49",
+    "src": "pliez vos deux jambes, s'il vous plaît",
+    "tgt": "surélever_les_jambes_2 deux jambe svp",
+    "pictos": [
+      32836,
+      2628,
+      8666,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_50",
+    "src": "pouvez-vous lever les bras et fermer les yeux, s'il vous plaît",
+    "tgt": "vous lever_le_doigt_2 et fermer_les_yeux svp",
+    "pictos": [
+      2608,
+      16885,
+      3220,
+      10146,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_51",
+    "src": "vos jambes sont-elles gonflées ?",
+    "tgt": "jambe être praxie_11 ?",
+    "pictos": [
+      8666,
+      3423,
+      15399,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_52",
+    "src": "êtes-vous guéri du cancer ?",
+    "tgt": "vous être malade pas maladie ?",
+    "pictos": [
+      2608,
+      3423,
+      3308,
+      5526,
+      6637,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_53",
+    "src": "est-ce que la boule vous fait mal ?",
+    "tgt": "cercle vous faire_mal ?",
+    "pictos": [
+      4603,
+      2608,
+      30620,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_54",
+    "src": "avez-vous eu un plâtre ?",
+    "tgt": "vous plâtre ?",
+    "pictos": [
+      2608,
+      5457,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_55",
+    "src": "en quelle année avez-vous reçu une greffe d'organes ?",
+    "tgt": "année vous avoir opération organe ?",
+    "pictos": [
+      6903,
+      2608,
+      9001,
+      27925,
+      24214,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_56",
+    "src": "êtes-vous sensible à la lumière ?",
+    "tgt": "vous se_protéger_de_la_lumière ?",
+    "pictos": [
+      2608,
+      37159,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_57",
+    "src": "avez-vous soulevé quelque chose de lourd ?",
+    "tgt": "vous lever_13 lourd ?",
+    "pictos": [
+      2608,
+      6548,
+      27025,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_58",
+    "src": "sentez-vous comme une masse dans le ventre ?",
+    "tgt": "vous sentir_9 comme poids_2 ventre ?",
+    "pictos": [
+      2608,
+      30196,
+      12313,
+      35493,
+      2786,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_59",
+    "src": "votre cycle est-il régulier ?",
+    "tgt": "règle_2 être à_nouveau ?",
+    "pictos": [
+      2815,
+      3423,
+      37163,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_60",
+    "src": "avez-vous des bouffées de chaleur ?",
+    "tgt": "vous chaleur ?",
+    "pictos": [
+      2608,
+      35561,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_61",
+    "src": "depuis combien d'heures avez-vous mal ?",
+    "tgt": "depuis combien heure vous faire_mal ?",
+    "pictos": [
+      7077,
+      7073,
+      7129,
+      2608,
+      30620,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_62",
+    "src": "avez-vous mangé quelque chose aujourd'hui ?",
+    "tgt": "vous manger_3 aliment aujourd'hui ?",
+    "pictos": [
+      2608,
+      6456,
+      4610,
+      7131,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_63",
+    "src": "la douleur diminue-t-elle en position debout ?",
+    "tgt": "douleur descendre_4 être_debout_2 ?",
+    "pictos": [
+      2367,
+      19557,
+      13370,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_64",
+    "src": "êtes-vous constipé ?",
+    "tgt": "vous être constipation ?",
+    "pictos": [
+      2608,
+      3423,
+      7097,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_65",
+    "src": "la douleur vous empêche t-elle d'aller à selles ?",
+    "tgt": "douleur vous interdire faire_caca ?",
+    "pictos": [
+      2367,
+      2608,
+      9022,
+      3428,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_66",
+    "src": "avez-vous pu uriner ?",
+    "tgt": "vous pouvoir faire_pipi ?",
+    "pictos": [
+      2608,
+      34641,
+      3429,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_67",
+    "src": "êtes-vous allergique au paracétamol ?",
+    "tgt": "vous être allergie médicament ?",
+    "pictos": [
+      2608,
+      3423,
+      5372,
+      8359,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_68",
+    "src": "avez-vous eu les oreillons ?",
+    "tgt": "vous ?",
+    "pictos": [
+      2608,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_69",
+    "src": "avez-vous appliqué une crème sur la lésion ?",
+    "tgt": "vous se_mettre_de_la_crème sur blessure ?",
+    "pictos": [
+      2608,
+      5096,
+      7814,
+      5484,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_70",
+    "src": "depuis combien de jours avez-vous mal ?",
+    "tgt": "depuis combien jour vous faire_mal ?",
+    "pictos": [
+      7077,
+      7073,
+      37371,
+      2608,
+      30620,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_71",
+    "src": "vos vaccins sont-ils à jour ?",
+    "tgt": "vaccin être ok ?",
+    "pictos": [
+      30072,
+      3423,
+      5584,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_72",
+    "src": "avez-vous mal au niveau des reins maintenant ?",
+    "tgt": "vous faire_mal près_de reins maintenant ?",
+    "pictos": [
+      2608,
+      30620,
+      5367,
+      2812,
+      13026,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_73",
+    "src": "la douleur est-elle plus forte le soir ?",
+    "tgt": "douleur être augmenter_2 nuit ?",
+    "pictos": [
+      2367,
+      3423,
+      19572,
+      7181,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_74",
+    "src": "avez-vous des tremblements ?",
+    "tgt": "vous trembler ?",
+    "pictos": [
+      2608,
+      7109,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_75",
+    "src": "depuis combien de jours êtes-vous fatigué ?",
+    "tgt": "depuis combien jour vous être fatigué ?",
+    "pictos": [
+      7077,
+      7073,
+      37371,
+      2608,
+      3423,
+      2314,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_76",
+    "src": "votre dos s'est déjà bloqué avant ?",
+    "tgt": "past_picto dos être encore_une_fois avant ?",
+    "pictos": [
+      9839,
+      2748,
+      3423,
+      37162,
+      13028,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_77",
+    "src": "quand avez-vous reçu un coup au dos ?",
+    "tgt": "quand vous donner_un_coup_6 dos ?",
+    "pictos": [
+      32874,
+      2608,
+      9000,
+      2748,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_78",
+    "src": "devez-vous faire une dialyse ?",
+    "tgt": "vous devoir dialyse ?",
+    "pictos": [
+      2608,
+      15525,
+      32494,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_79",
+    "src": "êtes-vous allergique aux poils de chats ?",
+    "tgt": "vous être allergie poil chat ?",
+    "pictos": [
+      2608,
+      3423,
+      5372,
+      24256,
+      2406,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_80",
+    "src": "enflez-vous avec ce médicament ?",
+    "tgt": "vous praxie_11 avec médicament ?",
+    "pictos": [
+      2608,
+      15399,
+      7064,
+      8359,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_81",
+    "src": "êtes-vous tombé ?",
+    "tgt": "vous être tomber_2 ?",
+    "pictos": [
+      2608,
+      3423,
+      4582,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_82",
+    "src": "avez-vous des animaux à la maison ?",
+    "tgt": "vous animal_de_compagnie maison ?",
+    "pictos": [
+      2608,
+      25654,
+      2317,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_83",
+    "src": "est-ce que le pied était rouge ?",
+    "tgt": "pied être rouge ?",
+    "pictos": [
+      2841,
+      3423,
+      2808,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_84",
+    "src": "avez-vous eu un bleu sur la cheville ?",
+    "tgt": "vous bleu_3 sur cheville ?",
+    "pictos": [
+      2608,
+      8170,
+      7814,
+      3405,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_85",
+    "src": "avez-vous arrêté de prendre des vitamines ?",
+    "tgt": "vous arrêter_2 manger_3 vitamines ?",
+    "pictos": [
+      2608,
+      7196,
+      6456,
+      9170,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_86",
+    "src": "buvez-vous beaucoup de café ?",
+    "tgt": "vous boire_2 beaucoup_2 café ?",
+    "pictos": [
+      2608,
+      6061,
+      7168,
+      2296,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_87",
+    "src": "avez-vous des frissons ?",
+    "tgt": "vous frissonner ?",
+    "pictos": [
+      2608,
+      7109,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_88",
+    "src": "vous êtes-vous déjà cassé la hanche ?",
+    "tgt": "past_picto vous être encore_une_fois casser_4 hanche ?",
+    "pictos": [
+      9839,
+      2608,
+      3423,
+      37162,
+      6604,
+      3000,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_89",
+    "src": "suivez mon doigt avec les yeux sans bouger la tête, s'il vous plaît",
+    "tgt": "voir_2 doigt avec yeux sans déplacer_2 tête svp",
+    "pictos": [
+      6564,
+      3298,
+      7064,
+      2876,
+      7813,
+      7167,
+      2673,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_90",
+    "src": "dites-moi quand vous avez mal",
+    "tgt": "dire_3 quand vous faire_mal",
+    "pictos": [
+      9693,
+      32874,
+      2608,
+      30620
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_91",
+    "src": "comment sont vos douleurs ?",
+    "tgt": "comment être douleur ?",
+    "pictos": [
+      22619,
+      3423,
+      2367,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_92",
+    "src": "la douleur est-elle venue quelques heures après le choc ?",
+    "tgt": "douleur être où_allez_vous_? quelques heure après ?",
+    "pictos": [
+      2367,
+      3423,
+      7079,
+      8475,
+      7129,
+      7818,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_93",
+    "src": "vous êtes-vous tordu le poignet ?",
+    "tgt": "vous être casser_4 poignet ?",
+    "pictos": [
+      2608,
+      3423,
+      6604,
+      2904,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_94",
+    "src": "est-ce que la peau est chaude quand vous touchez ?",
+    "tgt": "peau être chaud quand vous toucher ?",
+    "pictos": [
+      2840,
+      3423,
+      2300,
+      32874,
+      2608,
+      3293,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_95",
+    "src": "avez-vous été mordu par un chien ?",
+    "tgt": "vous mordre par chien ?",
+    "pictos": [
+      2608,
+      4700,
+      7212,
+      2517,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_96",
+    "src": "pouvez-vous marcher normalement ?",
+    "tgt": "vous marcher ok ?",
+    "pictos": [
+      2608,
+      2432,
+      5584,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_97",
+    "src": "mettez vos bras le long du corps, s'il vous plaît",
+    "tgt": "déplacer_2 bras près corps svp",
+    "pictos": [
+      7167,
+      2669,
+      5367,
+      2728,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_98",
+    "src": "serrez-moi les mains, s'il vous plaît",
+    "tgt": "serrer_la_main svp",
+    "pictos": [
+      4740,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_99",
+    "src": "avez-vous eu un accident de moto ?",
+    "tgt": "vous accident moto ?",
+    "pictos": [
+      2608,
+      4551,
+      2480,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_100",
+    "src": "montrez-moi dans quel sens votre cheville s'est tordue ?",
+    "tgt": "montrer_2 cheville être casser_4 ?",
+    "pictos": [
+      11308,
+      3405,
+      3423,
+      6604,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_101",
+    "src": "vous allez être hospitalisé",
+    "tgt": "future_picto vous être_hospitalisé",
+    "pictos": [
+      9829,
+      2608,
+      33910
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_102",
+    "src": "vous allez pouvoir rentrer à la maison",
+    "tgt": "future_picto vous pouvoir rentrer",
+    "pictos": [
+      9829,
+      2608,
+      34641,
+      29714
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_103",
+    "src": "vous avez une infection de la gorge",
+    "tgt": "vous blessure gorge",
+    "pictos": [
+      2608,
+      5484,
+      3332
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_104",
+    "src": "vous devez mettre les gouttes le matin",
+    "tgt": "vous devoir mettre_des_gouttes matin",
+    "pictos": [
+      2608,
+      15525,
+      29828,
+      25704
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_105",
+    "src": "avez-vous bu de l'alcool ?",
+    "tgt": "vous boire_2 alcool_2 ?",
+    "pictos": [
+      2608,
+      6061,
+      26626,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_106",
+    "src": "fumez-vous régulièrement ?",
+    "tgt": "vous fumer_2 souvent ?",
+    "pictos": [
+      2608,
+      7112,
+      37029,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_107",
+    "src": "combien de cigarettes fumez-vous par jour ?",
+    "tgt": "combien cigarette vous fumer_2 par jour ?",
+    "pictos": [
+      7073,
+      4601,
+      2608,
+      7112,
+      7212,
+      37371,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_108",
+    "src": "à quel âge avez-vous commencé à fumer ?",
+    "tgt": "âge vous commencer fumer_2 ?",
+    "pictos": [
+      7072,
+      2608,
+      5431,
+      7112,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_109",
+    "src": "avez-vous arrêté de fumer ?",
+    "tgt": "vous arrêter_2 fumer_2 ?",
+    "pictos": [
+      2608,
+      7196,
+      7112,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_110",
+    "src": "il ne faut pas vous opérer",
+    "tgt": "vous devoir pas opérer",
+    "pictos": [
+      2608,
+      15525,
+      5526,
+      5530
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_111",
+    "src": "avez-vous pensé à arrêter de boire ?",
+    "tgt": "vous penser arrêter_2 boire_2 ?",
+    "pictos": [
+      2608,
+      8661,
+      7196,
+      6061,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_112",
+    "src": "vous a-t-on déjà dit que vous buviez trop ?",
+    "tgt": "past_picto vous encore_une_fois dire_2 vous boire_2 beaucoup_2 ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      9692,
+      2608,
+      6061,
+      7168,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_113",
+    "src": "combien de verres d'alcool buvez-vous par jour ?",
+    "tgt": "combien verre alcool_2 vous boire_2 par jour ?",
+    "pictos": [
+      7073,
+      2356,
+      26626,
+      2608,
+      6061,
+      7212,
+      37371,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_114",
+    "src": "consommez-vous d'autres drogues ?",
+    "tgt": "vous consommation_de_drogues autres drogue_2 ?",
+    "pictos": [
+      2608,
+      8095,
+      17056,
+      30971,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_115",
+    "src": "votre consommation d'alcool a-t-elle augmenté ?",
+    "tgt": "prendre_2 alcool_2 augmenter_2 ?",
+    "pictos": [
+      4606,
+      26626,
+      19572,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_116",
+    "src": "depuis combien d'années fumez-vous ?",
+    "tgt": "depuis combien année vous fumer_2 ?",
+    "pictos": [
+      7077,
+      7073,
+      6903,
+      2608,
+      7112,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_117",
+    "src": "utilisez-vous des seringues usagées ?",
+    "tgt": "vous consommation_de_drogues seringue_2 ?",
+    "pictos": [
+      2608,
+      8095,
+      31732,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_118",
+    "src": "avez-vous pris d'autres produits durant les trente derniers jours ?",
+    "tgt": "vous utiliser autres pendant trente précédent jour ?",
+    "pictos": [
+      2608,
+      15485,
+      17056,
+      24737,
+      29298,
+      27319,
+      37371,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_119",
+    "src": "avez-vous pris de l'héroïne ces dernières vingt-quatre heures ?",
+    "tgt": "vous consommation_de_drogues drogue_2 précédent vingt-quatre heure ?",
+    "pictos": [
+      2608,
+      8095,
+      30971,
+      27319,
+      29286,
+      7129,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_120",
+    "src": "avez-vous déjà fumé du tabac ?",
+    "tgt": "past_picto vous encore_une_fois fumer_2 tabac ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      7112,
+      5101,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_121",
+    "src": "nous allons vous mesurer",
+    "tgt": "future_picto nous vous mesurer_2",
+    "pictos": [
+      9829,
+      7185,
+      2608,
+      33100
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_122",
+    "src": "nous allons faire une prise de sang",
+    "tgt": "future_picto nous analyse_de_sang",
+    "pictos": [
+      9829,
+      7185,
+      5901
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_123",
+    "src": "vous devez vous hydrater en suffisance",
+    "tgt": "vous devoir s'hydrater beaucoup_2",
+    "pictos": [
+      2608,
+      15525,
+      37207,
+      7168
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_124",
+    "src": "vous devez attendre en salle d'attente",
+    "tgt": "vous devoir attendre_2 salle_d'attente_3",
+    "pictos": [
+      2608,
+      15525,
+      16697,
+      27473
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_125",
+    "src": "l'infirmière va venir vous voir",
+    "tgt": "future_picto infirmière venir_2 vous voir_2",
+    "pictos": [
+      9829,
+      2375,
+      13356,
+      2608,
+      6564
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_126",
+    "src": "vous ne pouvez pas boire, pas manger, ni fumer",
+    "tgt": "vous pouvoir pas boire_2 pas manger_3 pas fumer_2",
+    "pictos": [
+      2608,
+      34641,
+      5526,
+      6061,
+      5526,
+      6456,
+      5526,
+      7112
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_127",
+    "src": "vous devez éviter les produits laitiers",
+    "tgt": "vous devoir pas produits_laitiers",
+    "pictos": [
+      2608,
+      15525,
+      5526,
+      31815
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_128",
+    "src": "nous allons écouter votre coeur",
+    "tgt": "future_picto nous écouter_2 cœur",
+    "pictos": [
+      9829,
+      7185,
+      6572,
+      2715
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_129",
+    "src": "vous devez prendre ces trois comprimés ensemble",
+    "tgt": "vous devoir prendre_2 trois comprimé tous_ensemble",
+    "pictos": [
+      2608,
+      15525,
+      4606,
+      2629,
+      34565,
+      27091
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_130",
+    "src": "je vais vous prescrire un spray",
+    "tgt": "future_picto je vous prescrire spray_nasal",
+    "pictos": [
+      9829,
+      2617,
+      2608,
+      26366,
+      26571
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_131",
+    "src": "êtes-vous inquiet par rapport à l'opération ?",
+    "tgt": "vous être inquiet pour opération ?",
+    "pictos": [
+      2608,
+      3423,
+      11312,
+      7194,
+      27925,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_132",
+    "src": "suivez la ligne verte",
+    "tgt": "suivre_2 ligne vert",
+    "pictos": [
+      7038,
+      4684,
+      4886
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_133",
+    "src": "vous devez aller aux soins intensifs",
+    "tgt": "vous devoir où_allez_vous_? unité_de_soins_intensifs",
+    "pictos": [
+      2608,
+      15525,
+      7079,
+      30468
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_134",
+    "src": "vous allez pouvoir rentrer à la maison",
+    "tgt": "future_picto vous pouvoir rentrer maison",
+    "pictos": [
+      9829,
+      2608,
+      34641,
+      29714,
+      2317
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_135",
+    "src": "nous allons appeler un interprète",
+    "tgt": "future_picto nous appeler_3 interprète",
+    "pictos": [
+      9829,
+      7185,
+      6552,
+      24619
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_136",
+    "src": "nous allons prévoir une consultation chez le dentiste",
+    "tgt": "future_picto nous planifier rendez-vous dentiste_2",
+    "pictos": [
+      9829,
+      7185,
+      11706,
+      16165,
+      11229
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_137",
+    "src": "vous avez une pneumonie, une infection des poumons",
+    "tgt": "vous bronchite maladie poumons",
+    "pictos": [
+      2608,
+      5403,
+      6637,
+      2822
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_138",
+    "src": "je ne pense pas que l'os soit cassé",
+    "tgt": "je penser pas que os être casser_4",
+    "pictos": [
+      2617,
+      8661,
+      5526,
+      11351,
+      2972,
+      3423,
+      6604
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_139",
+    "src": "nous allons faire une analyse d'urine",
+    "tgt": "future_picto nous faire_2 analyse_d'urine_3",
+    "pictos": [
+      9829,
+      7185,
+      11749,
+      30079
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_140",
+    "src": "je vais vous montrer comment faire l'injection d'insuline",
+    "tgt": "future_picto je vous montrer_2 comment faire_2 injecter_de_l'insuline",
+    "pictos": [
+      9829,
+      2617,
+      2608,
+      11308,
+      22619,
+      11749,
+      24125
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_141",
+    "src": "avez-vous observé des grains de beauté sur le corps ?",
+    "tgt": "vous observer_2 point sur corps ?",
+    "pictos": [
+      2608,
+      6564,
+      3218,
+      7814,
+      2728,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_142",
+    "src": "avez-vous des démangeaisons ?",
+    "tgt": "vous démanger ?",
+    "pictos": [
+      2608,
+      11356,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_143",
+    "src": "vous protégez-vous la peau du soleil ?",
+    "tgt": "vous se_protéger_de_la_lumière peau soleil ?",
+    "pictos": [
+      2608,
+      37159,
+      2840,
+      2798,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_144",
+    "src": "utilisez-vous de la crème solaire ?",
+    "tgt": "se_mettre_de_la_crème crème_solaire ?",
+    "pictos": [
+      5096,
+      8515,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_145",
+    "src": "la verrue vous gratte-t-elle ?",
+    "tgt": "boutons vous gratter ?",
+    "pictos": [
+      26616,
+      2608,
+      11356,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_146",
+    "src": "la douleur est-elle comme une décharge électrique ?",
+    "tgt": "douleur être comme éclair ?",
+    "pictos": [
+      2367,
+      3423,
+      12313,
+      2819,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_147",
+    "src": "avez-vous la diarrhée ?",
+    "tgt": "vous diarrhée ?",
+    "pictos": [
+      2608,
+      7023,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_148",
+    "src": "avez-vous mal ailleurs ?",
+    "tgt": "vous faire_mal où ?",
+    "pictos": [
+      2608,
+      30620,
+      7764,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_149",
+    "src": "les lésions sentent-elles mauvais ?",
+    "tgt": "blessure sentir_mauvais_2 ?",
+    "pictos": [
+      5484,
+      16439,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_150",
+    "src": "avez-vous une inflammation du foie ?",
+    "tgt": "vous inflammation foie ?",
+    "pictos": [
+      2608,
+      31833,
+      2980,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_151",
+    "src": "avez-vous des troubles de l'odorat ?",
+    "tgt": "vous nez ?",
+    "pictos": [
+      2608,
+      2887,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_152",
+    "src": "à quelle date ont commencé les symptômes ?",
+    "tgt": "date commencer symptomes ?",
+    "pictos": [
+      34799,
+      5431,
+      29165,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_153",
+    "src": "respirez-vous trop rapidement ?",
+    "tgt": "vous respirer augmenter_2 rapidement ?",
+    "pictos": [
+      2608,
+      2486,
+      19572,
+      5306,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_154",
+    "src": "quelle était votre température maximale ?",
+    "tgt": "thermomètre_médical ?",
+    "pictos": [
+      2789,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_155",
+    "src": "avez-vous une maladie respiratoire chronique ?",
+    "tgt": "vous maladie respirer toujours ?",
+    "pictos": [
+      2608,
+      6637,
+      2486,
+      17322,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_156",
+    "src": "avez-vous déjà fait une crise cardiaque ?",
+    "tgt": "past_picto vous encore_une_fois infarctus ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      5490,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_157",
+    "src": "avez-vous trop de tension artérielle ?",
+    "tgt": "vous hypertension ?",
+    "pictos": [
+      2608,
+      37738,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_158",
+    "src": "pouvez-vous indiquer combien de personnes vivent avec vous ?",
+    "tgt": "combien personne vivre_2 avec vous ?",
+    "pictos": [
+      7073,
+      34560,
+      11605,
+      7064,
+      2608,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_159",
+    "src": "avez-vous été en contact avec une personne confirmée positive au coronavirus dans les quatorze derniers jours ?",
+    "tgt": "vous parler_2 avec individu plus virus pendant 14 précédent jour ?",
+    "pictos": [
+      2608,
+      6517,
+      7064,
+      34560,
+      19572,
+      24459,
+      24737,
+      29266,
+      27319,
+      37371,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_160",
+    "src": "étiez-vous en quarantaine en tant que contact proche d'un cas confirmé de coronavirus ?",
+    "tgt": "vous isoler avec personne plus virus ?",
+    "pictos": [
+      2608,
+      25776,
+      7064,
+      34560,
+      19572,
+      24459,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_161",
+    "src": "avez-vous une toux sèche ?",
+    "tgt": "vous toux goutte pas ?",
+    "pictos": [
+      2608,
+      35585,
+      8592,
+      5526,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_162",
+    "src": "avez-vous des allergies connues ?",
+    "tgt": "vous allergie ?",
+    "pictos": [
+      2608,
+      5372,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_163",
+    "src": "est-ce sanglant quand vous toussez ?",
+    "tgt": "être sang quand vous tousser_3 ?",
+    "pictos": [
+      3423,
+      2803,
+      32874,
+      2608,
+      26508,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_164",
+    "src": "à combien était votre température la dernière fois que vous l'avez mesurée ?",
+    "tgt": "combien être thermomètre_médical quand vous prendre_la_température ?",
+    "pictos": [
+      7073,
+      3423,
+      2789,
+      32874,
+      2608,
+      29830,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_165",
+    "src": "êtes-vous confus ?",
+    "tgt": "vous être confus ?",
+    "pictos": [
+      2608,
+      3423,
+      2352,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_166",
+    "src": "avez-vous des boutons sur la peau ?",
+    "tgt": "vous boutons sur peau ?",
+    "pictos": [
+      2608,
+      26616,
+      7814,
+      2840,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_167",
+    "src": "pouvez-vous énumérer ou écrire les noms de médicaments auxquels vous êtes allergiques ?",
+    "tgt": "vous faire_la_liste écrire prénom médicaments être allergie ?",
+    "pictos": [
+      2608,
+      11327,
+      2380,
+      7061,
+      8163,
+      3423,
+      5372,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_168",
+    "src": "votre coeur bat-il de manière anormale ?",
+    "tgt": "électrocardiogramme mal ?",
+    "pictos": [
+      8100,
+      5504,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_169",
+    "src": "nous vous contacterons par téléphone pour les résultats",
+    "tgt": "nous vous parler_au_téléphone_2 pour information_2",
+    "pictos": [
+      7185,
+      2608,
+      6518,
+      7194,
+      9899
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_170",
+    "src": "vous devez porter un masque",
+    "tgt": "vous devoir porter_un_masque",
+    "pictos": [
+      2608,
+      15525,
+      36806
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_171",
+    "src": "bonjour je suis le docteur",
+    "tgt": "bonjour_2 je être docteur",
+    "pictos": [
+      6522,
+      2617,
+      3423,
+      2467
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_172",
+    "src": "je vais m'occuper de vous aujourd'hui",
+    "tgt": "future_picto je s'occuper_2 vous aujourd'hui",
+    "pictos": [
+      9829,
+      2617,
+      25355,
+      2608,
+      7131
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_173",
+    "src": "je vais vous poser des questions avec cet appareil",
+    "tgt": "future_picto je vous demander avec appareil",
+    "pictos": [
+      9829,
+      2617,
+      2608,
+      9840,
+      7064,
+      6924
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_174",
+    "src": "je vais tester votre audition",
+    "tgt": "future_picto je voir_2 audiométrie",
+    "pictos": [
+      9829,
+      2617,
+      6564,
+      30799
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_175",
+    "src": "ça ne fera pas mal",
+    "tgt": "faire_mal pas",
+    "pictos": [
+      30620,
+      5526
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_176",
+    "src": "de quel pays venez-vous ?",
+    "tgt": "pays vous où_allez_vous_? ?",
+    "pictos": [
+      35431,
+      2608,
+      7079,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_177",
+    "src": "quel âge avez-vous ?",
+    "tgt": "âge vous ?",
+    "pictos": [
+      7072,
+      2608,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_178",
+    "src": "avez-vous déjà vu votre dermatologue pour ce cas ?",
+    "tgt": "past_picto vous encore_une_fois voir_2 dermatologue ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      6564,
+      34373,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_179",
+    "src": "êtes-vous déjà venu aux urgences pour ce cas ?",
+    "tgt": "past_picto vous être encore_une_fois où_allez_vous_? hôpital ?",
+    "pictos": [
+      9839,
+      2608,
+      3423,
+      37162,
+      7079,
+      3116,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_180",
+    "src": "avez-vous eu un scanner ?",
+    "tgt": "vous scanner ?",
+    "pictos": [
+      2608,
+      9153,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_181",
+    "src": "comprenez-vous ce que je dis ?",
+    "tgt": "vous comprendre ce que je dire_3 ?",
+    "pictos": [
+      2608,
+      11697,
+      8476,
+      11351,
+      2617,
+      9693,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_182",
+    "src": "des gens dans votre entourage sont-ils malades ?",
+    "tgt": "gens famille être malade ?",
+    "pictos": [
+      7116,
+      2392,
+      3423,
+      3308,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_183",
+    "src": "quand vous urinez, est-ce que ça brûle ?",
+    "tgt": "quand vous uriner_3 brûler_2 ?",
+    "pictos": [
+      32874,
+      2608,
+      16713,
+      36155,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_184",
+    "src": "ouvrez les yeux, s'il vous plaît",
+    "tgt": "ouvrir_les_yeux svp",
+    "pictos": [
+      10138,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_185",
+    "src": "je vais palper le ventre",
+    "tgt": "future_picto je palper ventre",
+    "pictos": [
+      9829,
+      2617,
+      3293,
+      2786
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_186",
+    "src": "êtes-vous sourd d'une oreille ?",
+    "tgt": "vous être sourd une oreille ?",
+    "pictos": [
+      2608,
+      3423,
+      4748,
+      2627,
+      2871,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_187",
+    "src": "merci beaucoup",
+    "tgt": "merci_2 beaucoup_2",
+    "pictos": [
+      8129,
+      7168
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_188",
+    "src": "la douleur est-elle difficile à situer ?",
+    "tgt": "douleur être difficile situer ?",
+    "pictos": [
+      2367,
+      3423,
+      4629,
+      6989,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_189",
+    "src": "pouvez-vous décrire la douleur ?",
+    "tgt": "vous dire_3 douleur ?",
+    "pictos": [
+      2608,
+      9693,
+      2367,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_190",
+    "src": "les vertiges sont-ils fréquents ?",
+    "tgt": "faire_tourner_la_tête être beaucoup_2 ?",
+    "pictos": [
+      7155,
+      3423,
+      7168,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_191",
+    "src": "avez-vous mal à la tête après avoir bu ?",
+    "tgt": "vous mal_de_tête après boire_2 ?",
+    "pictos": [
+      2608,
+      28651,
+      7818,
+      6061,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_192",
+    "src": "la douleur à la tête augmente-t-elle quand vous êtes fatigué ?",
+    "tgt": "quand vous être fatigué_3 douleur_à_la_tête augmenter_2 ?",
+    "pictos": [
+      32874,
+      2608,
+      3423,
+      35537,
+      28753,
+      19572,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_193",
+    "src": "mangez-vous beaucoup de viande rouge ?",
+    "tgt": "vous manger_3 beaucoup_2 viande rouge ?",
+    "pictos": [
+      2608,
+      6456,
+      7168,
+      2316,
+      2808,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_194",
+    "src": "depuis combien de jours avez-vous des problèmes de respiration ?",
+    "tgt": "depuis combien jour vous mal respirer ?",
+    "pictos": [
+      7077,
+      7073,
+      37371,
+      2608,
+      5504,
+      2486,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_195",
+    "src": "avez-vous souvent des aphtes ?",
+    "tgt": "vous souvent boutons dans bouche ?",
+    "pictos": [
+      2608,
+      37029,
+      26616,
+      7034,
+      2663,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_196",
+    "src": "avez-vous une pharyngite ?",
+    "tgt": "vous pharyngite ?",
+    "pictos": [
+      2608,
+      10262,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_197",
+    "src": "êtes-vous grippé en ce moment ?",
+    "tgt": "vous être grippe maintenant ?",
+    "pictos": [
+      2608,
+      3423,
+      5479,
+      13026,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_198",
+    "src": "avez-vous le nez qui coule ?",
+    "tgt": "vous se_moucher_le_nez_2 ?",
+    "pictos": [
+      2608,
+      8731,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_199",
+    "src": "montrez-moi une position où vous avez moins mal",
+    "tgt": "montrer_2 position vous moins faire_mal",
+    "pictos": [
+      11308,
+      32675,
+      2608,
+      19557,
+      30620
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_200",
+    "src": "je vais examiner votre gorge",
+    "tgt": "future_picto je examiner_4 gorge",
+    "pictos": [
+      9829,
+      2617,
+      27719,
+      3332
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_201",
+    "src": "la douleur à la tête est-elle toujours la même ?",
+    "tgt": "douleur_à_la_tête être toujours égal ?",
+    "pictos": [
+      28753,
+      3423,
+      17322,
+      3423,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_202",
+    "src": "savez-vous où vous vous trouvez ?",
+    "tgt": "vous avoir_une_idée où vous être ?",
+    "pictos": [
+      2608,
+      6019,
+      7764,
+      2608,
+      3423,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_203",
+    "src": "la durée de vos règles est-elle normale ?",
+    "tgt": "temps règle_2 être ok ?",
+    "pictos": [
+      22631,
+      2815,
+      3423,
+      5584,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_204",
+    "src": "avez-vous actuellement un traitement pour le sida ?",
+    "tgt": "vous maintenant traitement pour sida ?",
+    "pictos": [
+      2608,
+      13026,
+      8163,
+      7194,
+      24402,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_205",
+    "src": "avez-vous déjà avorté ?",
+    "tgt": "past_picto vous encore_une_fois avortement ?",
+    "pictos": [
+      9839,
+      2608,
+      37162,
+      14974,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_206",
+    "src": "voyez-vous double ?",
+    "tgt": "vous voir_2 doubler_2 ?",
+    "pictos": [
+      2608,
+      6564,
+      16345,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_207",
+    "src": "prenez-vous de l'insuline ?",
+    "tgt": "vous injecter_de_l'insuline ?",
+    "pictos": [
+      2608,
+      24125,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_208",
+    "src": "avez-vous trop de sucre dans le sang ?",
+    "tgt": "vous beaucoup_2 sucre dans sang ?",
+    "pictos": [
+      2608,
+      7168,
+      25560,
+      7034,
+      2803,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_209",
+    "src": "êtes-vous anxieux ?",
+    "tgt": "vous être anxieux_2 ?",
+    "pictos": [
+      2608,
+      3423,
+      30485,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_210",
+    "src": "la douleur à la tête vous a-t-elle réveillé ?",
+    "tgt": "douleur_à_la_tête vous réveiller_2 ?",
+    "pictos": [
+      28753,
+      2608,
+      8989,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_211",
+    "src": "avez-vous été vacciné contre la varicelle ?",
+    "tgt": "vous être vacciner contre varicelle ?",
+    "pictos": [
+      2608,
+      3423,
+      7293,
+      7067,
+      7822,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_212",
+    "src": "devez-vous cracher quand vous toussez ?",
+    "tgt": "vous devoir cracher quand vous tousser ?",
+    "pictos": [
+      2608,
+      15525,
+      7090,
+      32874,
+      2608,
+      3406,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_213",
+    "src": "de quelle oreille entendez-vous le moins bien ?",
+    "tgt": "de quel oreille entendre vous moins bien ?",
+    "pictos": [
+      11712,
+      22620,
+      2871,
+      2381,
+      2608,
+      19557,
+      5397,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_214",
+    "src": "portez-vous un appareil auditif ?",
+    "tgt": "vous un appareil_auditif ?",
+    "pictos": [
+      2608,
+      2627,
+      5912,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_215",
+    "src": "la douleur irradie-t-elle vers la nuque ?",
+    "tgt": "douleur où_allez_vous_? vers nuque ?",
+    "pictos": [
+      2367,
+      7079,
+      7194,
+      2881,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_216",
+    "src": "pouvez-vous me montrer avec le doigt où la douleur s'est déplacée ?",
+    "tgt": "vous montrer_2 où douleur être où_allez_vous_? ?",
+    "pictos": [
+      2608,
+      11308,
+      7764,
+      2367,
+      3423,
+      7079,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_217",
+    "src": "combien de temps dure la douleur ?",
+    "tgt": "combien temps durer douleur ?",
+    "pictos": [
+      7073,
+      22631,
+      17050,
+      2367,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_218",
+    "src": "avez-vous mal quand vous toussez ?",
+    "tgt": "vous faire_mal quand vous tousser ?",
+    "pictos": [
+      2608,
+      30620,
+      32874,
+      2608,
+      3406,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_219",
+    "src": "respirez profondément la bouche ouverte, s'il-vous-plaît",
+    "tgt": "respirer bien bouche svp",
+    "pictos": [
+      2486,
+      5397,
+      2663,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_220",
+    "src": "je vais vous lever la jambe",
+    "tgt": "je où_allez_vous_? lever_2 jambe",
+    "pictos": [
+      2617,
+      7079,
+      6549,
+      8666
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_221",
+    "src": "l'ordinateur va traduire mes questions",
+    "tgt": "ordinateur où_allez_vous_? traduire mes question",
+    "pictos": [
+      2487,
+      7079,
+      37085,
+      12266,
+      7217
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_222",
+    "src": "la gorge est rouge ?",
+    "tgt": "gorge être rouge ?",
+    "pictos": [
+      3332,
+      3423,
+      2808,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_223",
+    "src": "la bouche vous brûle ?",
+    "tgt": "bouche vous brûler_2 ?",
+    "pictos": [
+      2663,
+      2608,
+      36155,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_224",
+    "src": "avez-vous observé des vésicules dans la bouche ?",
+    "tgt": "vous observer boutons dans bouche ?",
+    "pictos": [
+      2608,
+      2474,
+      26616,
+      7034,
+      2663,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_225",
+    "src": "toussez-vous depuis longtemps ?",
+    "tgt": "tousser vous depuis longtemps ?",
+    "pictos": [
+      3406,
+      2608,
+      7077,
+      37678,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_226",
+    "src": "est-ce que vos expectorations sont blanches ?",
+    "tgt": "vos toux être blanc ?",
+    "pictos": [
+      12287,
+      35585,
+      3423,
+      2662,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_227",
+    "src": "vous êtes-vous mordu la langue ?",
+    "tgt": "vous être mordre langue ?",
+    "pictos": [
+      2608,
+      3423,
+      4700,
+      2944,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_228",
+    "src": "je vais vous demander de marcher, s'il vous plaît",
+    "tgt": "je où_allez_vous_? vous demander marcher svp",
+    "pictos": [
+      2617,
+      7079,
+      2608,
+      9840,
+      2432,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_229",
+    "src": "montrez-moi quel œil est concerné ?",
+    "tgt": "montrer_2 quel oeil être ?",
+    "pictos": [
+      11308,
+      22620,
+      6573,
+      3423,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_230",
+    "src": "y a-t-il des maladies particulières dans votre famille ?",
+    "tgt": "il_y_a maladies dans votre famille ?",
+    "pictos": [
+      9001,
+      11252,
+      7034,
+      12285,
+      2392,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_231",
+    "src": "votre douleur dans la poitrine est-elle fluctuante ?",
+    "tgt": "votre douleur_de_poitrine être différent ?",
+    "pictos": [
+      12285,
+      11241,
+      3423,
+      4628,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_232",
+    "src": "la douleur dans la poitrine est-elle récurrente ?",
+    "tgt": "douleur_de_poitrine être encore_une_fois ?",
+    "pictos": [
+      11241,
+      3423,
+      37162,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_233",
+    "src": "avez-vous plus de trente-huit de fièvre ?",
+    "tgt": "vous plus_grand_3 38 fièvre_3 ?",
+    "pictos": [
+      2608,
+      16119,
+      29316,
+      32530,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_234",
+    "src": "suez-vous plus que d'habitude ?",
+    "tgt": "suer vous plus que souvent ?",
+    "pictos": [
+      32125,
+      2608,
+      19572,
+      11351,
+      37029,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_235",
+    "src": "les vomissements sont-elles soulagées par des médicaments ?",
+    "tgt": "vomir être bien par médicaments ?",
+    "pictos": [
+      2777,
+      3423,
+      5397,
+      7212,
+      8163,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_236",
+    "src": "vomissez-vous ?",
+    "tgt": "vomir vous ?",
+    "pictos": [
+      2777,
+      2608,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_237",
+    "src": "avez-vous des ulcères à l'estomac ou au duodénum ?",
+    "tgt": "vous trou estomac intestin ?",
+    "pictos": [
+      2608,
+      6036,
+      2786,
+      2967,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_238",
+    "src": "êtes-vous allergique à des aliments ?",
+    "tgt": "être vous allergie aliment ?",
+    "pictos": [
+      3423,
+      2608,
+      5372,
+      4610,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_239",
+    "src": "vous pouvez vous rhabiller",
+    "tgt": "vous pouvoir vous s'habiller",
+    "pictos": [
+      2608,
+      34641,
+      2608,
+      2781
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_240",
+    "src": "ne bougez pas la tête, s'il vous plaît",
+    "tgt": "où_allez_vous_? pas tête svp",
+    "pictos": [
+      7079,
+      5526,
+      2673,
+      8195
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_241",
+    "src": "à quelle fréquence viennent les douleurs dans la poitrine ?",
+    "tgt": "à quel encore_une_fois où_allez_vous_? douleur_de_poitrine ?",
+    "pictos": [
+      7041,
+      22620,
+      37162,
+      7079,
+      11241,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_242",
+    "src": "la douleur est causée par le froid ?",
+    "tgt": "douleur être cause par froid_3 ?",
+    "pictos": [
+      2367,
+      3423,
+      12295,
+      7212,
+      35557,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_243",
+    "src": "c'est la première fois que vous avez fait un malaise ?",
+    "tgt": "être première_3 fois que vous un évanouissement ?",
+    "pictos": [
+      3423,
+      32129,
+      27385,
+      11351,
+      2608,
+      2627,
+      5442,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_244",
+    "src": "devez-vous vous tenir aux meubles pour marcher ?",
+    "tgt": "vous devoir tenir_2 au meubles pour marcher ?",
+    "pictos": [
+      2608,
+      15525,
+      6888,
+      11709,
+      32594,
+      7194,
+      2432,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_245",
+    "src": "suivez-vous un régime alimentaire ?",
+    "tgt": "suivant vous un régime aliment ?",
+    "pictos": [
+      27331,
+      2608,
+      2627,
+      11239,
+      4610,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_246",
+    "src": "avez-vous des brûlures d'estomac ?",
+    "tgt": "vous brûler_2 estomac ?",
+    "pictos": [
+      2608,
+      36155,
+      2786,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_247",
+    "src": "l'écoulement d'oreille est-il jaune ?",
+    "tgt": "écoulement oreille être jaune ?",
+    "pictos": [
+      31785,
+      2871,
+      3423,
+      2648,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_248",
+    "src": "sentez-vous quelque chose quand je touche ici ?",
+    "tgt": "faire_mal vous quand je toucher ici ?",
+    "pictos": [
+      30620,
+      2608,
+      32874,
+      2617,
+      3293,
+      5382,
+      3418
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_249",
+    "src": "je vais appuyer ici",
+    "tgt": "future_picto je toucher ici",
+    "pictos": [
+      9829,
+      2617,
+      3293,
+      5382
+    ]
+  },
+  {
+    "id": "corpus_medical_v2_250",
+    "src": "je vais vous demander de vous coucher sur le ventre, s'il vous plaît",
+    "tgt": "future_picto je vous demander vous se_coucher_3 sur ventre svp",
+    "pictos": [
+      9829,
+      2617,
+      2608,
+      9840,
+      2608,
+      6027,
+      7814,
+      2786,
+      8195
+    ]
+  }
+]

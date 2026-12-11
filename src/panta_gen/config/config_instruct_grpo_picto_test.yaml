@@ -1,0 +1,87 @@
+# Test run of the GRPO of the picto decoder (100 steps)
+model:
+  text_model:
+    name: "mistralai/Ministral-3-8B-Instruct-2512"
+  audio_model:
+    name: "openai/whisper-large-v3"
+    compresse_ratio: 4
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: "float32"
+  nb_tokens_per_picto: 4
+
+
+training:
+  seed: 50
+  # batch_size = prompts per GPU and per step, each prompt gives group_size generated picto sequences
+  batch_size: 8
+  batch_size_val: 4
+  experiment_name: "instruct_grpo_picto"
+  run_name: "grpo_picto_test"
+  # Only used for the frozen input encoders in the LLM forward (everything is frozen except decoder_picto)
+  training_type: "full_model"
+  # Only decoder_picto is trained: learning_rate_decoder_picto (fallback learning_rate_decoder)
+  learning_rate_decoder: 0.000001
+  learning_rate_decoder_picto: 0.000001
+  nb_steps: 100
+  weight_decay: 0.01
+  beta1: 0.9
+  beta2: 0.95
+  name_optimizer: "AdamW"
+  name_scheduler: "CosineAnnealingLR"
+  nb_warmup_steps: 20
+  gradient_clip: 1.0
+  min_learning_rate: 0.0000001
+  init_model:
+    from_scratch: false
+    name: "grid_mt_llm5e-7_dec1e-5_w1.5" # name of a checkpoint in training/checkpoints to start from, null = weights of training_load_init
+  steps_evaluate_model: 25
+  apply_upsampling: false
+  steps_save_model: 100
+  log_training_steps: true
+  sampling_speaker_token: 0
+  training_load_init: "instruct_merged_fp32"
+  type_ddp: "jeanzay"
+  grpo:
+    group_size: 8 # G: picto sequences sampled per prompt (>= 2, the scores are normalized inside each group)
+    temperature: 1.0 # pure temperature sampling (top_k = 0, top_p = 1), the log-probabilities use the same temperature
+    max_new_tokens: 50
+    # Clipping of the ratio pi_new / pi_old in [1 - epsilon_low, 1 + epsilon_high] (k2 = clip(ratio) x A)
+    epsilon_low: 0.2
+    epsilon_high: 0.2
+    beta: 0.04 # weight of the KL(policy || reference decoder) in the loss: -min(k1, k2) + beta x KL (k3 estimator)
+    path_arasaac_metadata: null # null = arasaac_en.json at the root of the repo (schematic flag of each picto)
+    # Weights of the three normalized scores in the advantage: A = sum_k w_k (s_k - mean_group) / std_group
+    # (a score without variability in a group is not taken into account)
+    score_weights:
+      picto2text: 1.0 # mean log-likelihood of the reference text rebuilt from the generated pictos (picto2text, frozen LLM)
+      length: 0.2 # minus the number of generated pictos (shorter is better)
+      style: 0.2 # unified style: max(p, 1 - p), p = proportion of schematic pictos (the model chooses the style)
+
+datasets:
+  nb_samples_val: 32 # per dataset
+  datasets:
+    # The three combos, each answer once (dataset_instruct_judged/grpo/make_grpo_data.py)
+    text2textpictospeech:
+      importance: 1
+      task: text2textpictospeech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/dataset_instruct_judged/grpo/data_parquet/grpo_text2textpictospeech.parquet"
+    picto2textpictospeech:
+      importance: 1
+      task: picto2textpictospeech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/dataset_instruct_judged/grpo/data_parquet/grpo_picto2textpictospeech.parquet"
+    speech2textpictospeech:
+      importance: 1
+      task: speech2textpictospeech
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/dataset_instruct_judged/grpo/data_parquet/grpo_speech2textpictospeech.parquet"
+    text2picto:
+      importance: 1
+      task: text2picto
+      paths:
+        - "/lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/dataset_instruct_judged/data_parquet/mix_text2picto.parquet"

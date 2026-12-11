@@ -1,0 +1,12 @@
+system	input	n	BERT_SCORE	BLEU	METEOR	WER
+ministral_3_8b_instruct_0shot	text	711	0.5318	15.29	0.3662	0.8873
+ministral_3_8b_instruct_0shot	picto	711	0.4111	7.26	0.2294	1.0383
+ministral_3_8b_instruct_0shot	speech	711	0.5318	15.29	0.3662	0.8873
+ministral_3_8b_instruct_8shot	text	711	0.5538	16.96	0.3859	0.8336
+ministral_3_8b_instruct_8shot	picto	711	0.4782	10.38	0.2967	0.9440
+ministral_3_8b_instruct_8shot	speech	711	0.5538	16.96	0.3859	0.8336
+panta_grid2_mt_llm5e-7_audio5e-5_picto5e-6_w1.5	text	711	0.5910	20.80	0.4398	0.8136
+panta_grid2_mt_llm5e-7_audio5e-5_picto5e-6_w1.5	picto	711	0.5440	15.76	0.3752	0.8847
+panta_grid2_mt_llm5e-7_audio5e-5_picto5e-6_w1.5	speech	711	0.5427	17.42	0.3893	0.8818
+panta_instruct_full_model_fsdp_lr1e6_lrdec1e5	text	711	0.5898	22.38	0.4314	0.7664
+panta_instruct_full_model_fsdp_lr1e6_lrdec1e5	picto	711	0.5132	14.57	0.3311	0.8653

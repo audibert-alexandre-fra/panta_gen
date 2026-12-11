@@ -1,0 +1,65 @@
+model:
+  text_model:
+    name: mistralai/Ministral-3-8B-Instruct-2512
+  audio_model:
+    name: openai/whisper-large-v3
+    compresse_ratio: 4
+  model_max_length: 2512
+  num_hidden_layers_audio: 6
+  num_hidden_layers_picto: 4
+  nb_start_layer_audio_decoder: -6
+  nb_start_layer_picto_decoder: -4
+  dtype: float32
+  nb_tokens_per_picto: 4
+training:
+  seed: 50
+  batch_size: 32
+  gradient_accumulation_steps: 8
+  batch_size_val: 4
+  model_text: mistralai/Ministral-3-8B-Instruct-2512
+  audio_encoder:
+    name: openai/whisper-large-v3
+    compresse_ratio: 4
+  experiment_name: speech_to_text_instruct_fp32_encoder_decoder_grid_search
+  run_name: speech_to_text_instruct_fp32_encoder_decoder_lr_2e-6_beta2_0.999
+  training_type: encoder_decoder
+  learning_rate: 2.0e-06
+  learning_rate_adapter: 2.0e-06
+  learning_rate_decoder: 2.0e-06
+  nb_steps: 13500
+  weight_decay: 0.01
+  beta1: 0.9
+  beta2: 0.999
+  name_optimizer: AdamW
+  name_scheduler: CosineAnnealingLR
+  nb_warmup_steps: 1000
+  gradient_clip: 1.0
+  min_learning_rate: 1.0e-07
+  init_model:
+    from_scratch: false
+    name: speech_to_text_instruct_fp32_adapter_decoder_lr_3e-4_beta2_0.999_wd_0.01_best
+  steps_evaluate_model: 2000
+  apply_upsampling: false
+  steps_save_model: 2000
+  log_training_steps: false
+  sampling_speaker_token: 0
+  instruct_tuning: true
+  training_load_init: instruct_fp32
+  type_ddp: jeanzay
+  continue_training: false
+  single_task: true
+datasets:
+  nb_samples_val: 256
+  datasets:
+    text2speech:
+      importance: 1
+      task: speech2text
+      paths:
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/audiocite_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/epac_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/mls_french_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/yodas2_fr000_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/yodas2_fr100_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/yodas2_fr101_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/yodas2_fr102_speech2text.parquet
+      - /lustre/fsn1/projects/rech/oou/uid39ok/panta_gen/jean_zay_stt/data_parquet/yodas2_fr103_speech2text.parquet
