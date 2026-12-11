@@ -163,6 +163,14 @@ class ImagePreprocessorPanta(PixtralImageProcessor):
         self.picto_info = json.load(open(path_to_json_vocab))
         self._init_vocabulary()
 
+    def to_dict(self) -> dict:
+        """ Saved as a PixtralImageProcessor: ProcessorMixin.from_pretrained first loads every sub-processor with its Auto
+        class (AutoImageProcessor does not know ImagePreprocessorPanta), then PantaProcessor.from_pretrained replaces it by
+        the ImagePreprocessorPanta it builds itself """
+        output = super().to_dict()
+        output["image_processor_type"] = "PixtralImageProcessor"
+        return output
+
     @property
     def vocab_size(self) -> int:
         """Return the length of the vocabulary."""

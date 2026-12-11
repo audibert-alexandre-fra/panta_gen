@@ -161,11 +161,22 @@ class BiCodecPantaConfig(PretrainedConfig):
         speaker_encoder=None,
         prenet=None,
         postnet=None,
+        wav2vec2_config=None,
         **kwargs,
     ):
         super().__init__(**kwargs)
-        path = Path(__file__).resolve().parent.parent
-        self.wav2vec2_config = Wav2Vec2Config.from_pretrained(str(path / "pre_trained_weights" / "bicodec" /"wav2vec2-large-xlsr-53"), local_files_only=True)
+        if wav2vec2_config is None:
+            # Built from scratch (export): local wav2vec2 config. Loaded from a saved config (Hugging Face): the serialized one,
+            # so that from_pretrained does not need pre_trained_weights/
+            path_wav2vec2 = Path(__file__).resolve().parent.parent / "pre_trained_weights" / "bicodec" / "wav2vec2-large-xlsr-53"
+            if path_wav2vec2.exists():
+                wav2vec2_config = Wav2Vec2Config.from_pretrained(str(path_wav2vec2), local_files_only=True)
+            else:
+                # Without pre_trained_weights/: only the default config that transformers builds to diff / print a config
+                wav2vec2_config = Wav2Vec2Config()
+        elif isinstance(wav2vec2_config, dict):
+            wav2vec2_config = Wav2Vec2Config(**wav2vec2_config)
+        self.wav2vec2_config = wav2vec2_config
 
         self.mel_params = mel_params or {
             "sample_rate": 16000,

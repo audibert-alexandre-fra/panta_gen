@@ -20,7 +20,8 @@ class ArDecoder(Mistral3PreTrainedModel, GenerationMixin):
         super().__init__(config)
         self.nb_start_layer: int = nb_start_layer
         self.text_id_token: int = text_id_token
-        self.model: nn.Module = AutoModel.from_config(config)
+        # dtype: follow the requested dtype (fp32 by default, dtype of from_pretrained) and not the one of the config (bf16)
+        self.model: nn.Module = AutoModel.from_config(config, dtype=torch.get_default_dtype())
         self.lm_head: nn.Linear = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
         #self.lm_head.weight = self.model.embed_tokens.weight
         self.post_init()

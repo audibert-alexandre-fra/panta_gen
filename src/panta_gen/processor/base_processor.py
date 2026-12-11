@@ -16,6 +16,12 @@ from torch import nn
 from transformers import DacModel
 
 
+# Delimiters of the input audio in the instruct template. Mistral has [BEGIN_AUDIO] but no end of audio token:
+# the reserved (unused) <SPECIAL_26> stands for it, it is a single token like [IMG_END] for the pictos
+BEGIN_AUDIO_TOKEN = "[BEGIN_AUDIO]"
+END_AUDIO_TOKEN = "<SPECIAL_26>"
+
+
 class PantaProcessor(ProcessorMixin):
     #add_attributes = ["image_processor", "feature_extractor", "tokenizer"] # Add attributes for constructor processor
     def __init__(
@@ -200,18 +206,43 @@ class PantaProcessor(ProcessorMixin):
         """ Remove the acoustic token from the sequence """
         return self.audio_tokenizer.remove_ac_section(sequence)
 
-    def apply_chat_template(self, inputs: list[dict]) -> str:
-        """ Apply chat template to the inputs
-        
+    def format_pictos_input(self, pictos_path: list[str]) -> str:
+        """ Text inserted in the prompt in place of the input pictograms
+
         Args:
-            inputs (list[dict]): List of dict with keys "role" and "content"
+            pictos_path (list[str]): Pictograms of one sample
+
+        Returns:
+            str: nb_tokens_per_picto [IMG] + [IMG_END] per picto
+        """
+        # One [IMG_END] after each picto: separates the pictos, as Pixtral ends each image with [IMG_END]
+        return ("[IMG]" * self.nb_tokens_per_picto + "[IMG_END]") * len(pictos_path)
+
+    def apply_chat_template(self, inputs: list[dict], system_prompt: str | None = None) -> str:
+        """ Apply chat template to the inputs
+
+        Mistral instruct template: [SYSTEM_PROMPT]...[/SYSTEM_PROMPT][INST]...[/INST]answer</s>, the bos token is added
+        by the tokenizer.
+
+        The system prompt depends on the task, so it is chosen by the caller with `system_prompt` (None: no system
+        prompt). The combo tasks (TEXT2TEXTPICTOSPEECH / PICTO2TEXTPICTOSPEECH / SPEECH2TEXTPICTOSPEECH) use
+        SYSTEM_PROMPT (panta_gen.data_processing.prompt_instruct), the auxiliary tasks (copy, transcription,
+        translation) use none. A "system" message in inputs is refused, the system prompt must go through
+        `system_prompt`. It is masked in the labels (everything up to the last [/INST] is ignored by the collates).
+
+        Args:
+            inputs (list[dict]): List of dict with keys "role" ("user" or "assistant") and "content"
+            system_prompt (str | None): System prompt added at the beginning of the conversation, None for no system prompt
+
+        Raises:
+            ValueError: Unknown role, "system" role, or more than one audio / pictos list in a message
 
         Returns:
             str: Formatted string with chat template
         """
-        formatted_inputs = ""
+        formatted_inputs = "" if system_prompt is None else "[SYSTEM_PROMPT]" + system_prompt + "[/SYSTEM_PROMPT]"
         audio_outputs = []
-        
+
         for input in inputs:
             role = input["role"]
             content = input["content"]
@@ -223,6 +254,8 @@ class PantaProcessor(ProcessorMixin):
                 raise ValueError("Only one audio per message is supported")
             if pictos_count > 1:
                 raise ValueError("Only one pictos list per message is supported")
+            if role == "system":
+                raise ValueError("The system prompt can not be given in inputs, use the system_prompt argument")
             if role not in ["user", "assistant"]:
                 raise ValueError(f"Unknown role {role}")
             ###
@@ -232,14 +265,15 @@ class PantaProcessor(ProcessorMixin):
                 if content_part["type"] == "text":
                     formatted_inputs += content_part["text"]
                 elif content_part["type"] == "pictos":
-                    formatted_inputs += "[IMG]" * len(content_part["pictos_path"]) * self.nb_tokens_per_picto + "[IMG_END]"
+                    formatted_inputs += self.format_pictos_input(content_part["pictos_path"])
                 elif content_part["type"] == "audio":
                     if isinstance(content_part["speech_path"], list)  and len(content_part["speech_path"]) == 2:
                         audio = audio_preprocess(audio_path=content_part["speech_path"][1], tar_path=content_part["speech_path"][0], sample_rate_expected=self.feature_extractor.sampling_rate)
                     else:
                         audio = audio_preprocess(audio_path=content_part["speech_path"], sample_rate_expected=self.feature_extractor.sampling_rate)
                     single_audio_output = self.feature_extractor(audio, return_attention_mask=True, return_tensors="pt", sampling_rate=self.feature_extractor.sampling_rate)
-                    formatted_inputs += "[AUDIO]" * math.floor(single_audio_output["attention_mask"].sum().item() / self.compress_audio_ration)
+                    nb_audio_tokens = math.floor(single_audio_output["attention_mask"].sum().item() / self.compress_audio_ration)
+                    formatted_inputs += BEGIN_AUDIO_TOKEN + "[AUDIO]" * nb_audio_tokens + END_AUDIO_TOKEN
                 else:
                     raise ValueError(f"Unknown content type {content_part['type']}")
             if role == "user":
@@ -262,11 +296,13 @@ class PantaProcessor(ProcessorMixin):
     def from_pretrained(cls, pretrained_model_name_or_path, **kwargs):
         kwargs["image_processor"] = ImagePreprocessorPanta.from_pretrained(pretrained_model_name_or_path,
             local_files_only=kwargs.get("local_files_only", False),
+            token=kwargs.get("token", None),
         )
         audio_tokenizer = BiCodecPantaTokenizer.from_pretrained(
             pretrained_model_name_or_path,
             #os.path.join(pretrained_model_name_or_path, "audio_tokenizer"),
             local_files_only=kwargs.get("local_files_only", False),
+            token=kwargs.get("token", None),
             low_cpu_mem_usage=kwargs.get("low_cpu_mem_usage", False),
             subfolder='audio_tokenizer'
         )
@@ -274,6 +310,7 @@ class PantaProcessor(ProcessorMixin):
         forced_tokenizer = MistralCommonBackend.from_pretrained(
             pretrained_model_name_or_path,
             local_files_only=kwargs.get("local_files_only", False),
+            token=kwargs.get("token", None),
         )
         kwargs["tokenizer"] = forced_tokenizer
         kwargs["audio_tokenizer"] = audio_tokenizer
@@ -281,7 +318,9 @@ class PantaProcessor(ProcessorMixin):
         return processor
     
     def __repr__(self):
-        return "hello world"
+        # The default repr prints the tokenizer, whose added_tokens_decoder is not implemented by MistralCommonBackend
+        # (NotImplementedError): transformers calls it while loading
+        return f"{self.__class__.__name__}(nb_tokens_per_picto={self.nb_tokens_per_picto}, model_max_length={self.model_max_length})"
 
     def to_dict(self):
         import copy

@@ -2,31 +2,67 @@
 import logging
 import torch
 from typing_extensions import override
-from transformers import  AutoModel, AutoModelForSpeechSeq2Seq, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
+from transformers import  AutoConfig, AutoModel, AutoModelForSpeechSeq2Seq, Cache, FineGrainedFP8Config, GenerationMixin, Ministral3Config, Mistral3ForConditionalGeneration, Mistral3PreTrainedModel, PixtralVisionModel
 from transformers.models.mistral3.modeling_mistral3 import  Mistral3Model, Mistral3CausalLMOutputWithPast, Mistral3MultiModalProjector
+from transformers import initialization as init
 from torch import Tensor, nn
+import torch.nn.functional as F
 from torch import LongTensor, FloatTensor
 from typing import Any
 from typing import Optional
 
 
-class AttentionPoolSimple(nn.Module):
-    """ Able to pool all image tokens with simple attention layer, to 
-    have global image features."""
-    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int) -> None:
-        """ Intialize the attention pooling module"""
+class PerceiverPooling(nn.Module):
+    """ One perceiver layer: nb_tokens_per_picto learned latents cross-attend to the image tokens of each picto,
+    then a residual MLP """
+    def __init__(self, hidden_dim: int, nb_tokens_per_picto: int, num_heads: int = 32, mlp_ratio: int = 2) -> None:
         super().__init__()
-        # Vector of attention for pooling
+        assert hidden_dim % num_heads == 0, "hidden_dim must be divisible by num_heads"
         self.hidden = hidden_dim
-        self.attn: nn.Linear = nn.Linear(hidden_dim, nb_tokens_per_picto, bias=False)
+        self.num_heads = num_heads
+        self.latents = nn.Parameter(torch.empty(nb_tokens_per_picto, hidden_dim))
+        self.norm_latents = nn.LayerNorm(hidden_dim)
+        self.norm_inputs = nn.LayerNorm(hidden_dim)
+        self.q_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.k_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        # Values are taken from the raw (not normalized) image tokens to stay in the projector output space
+        self.v_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.o_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.norm_mlp = nn.LayerNorm(hidden_dim)
+        self.mlp = nn.Sequential(
+            nn.Linear(hidden_dim, mlp_ratio * hidden_dim, bias=False),
+            nn.GELU(),
+            nn.Linear(mlp_ratio * hidden_dim, hidden_dim, bias=False),
+        )
 
-    def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D)
-        scores = self.attn(x)          # (B, num_tokens, 4)
-        weights = torch.softmax(scores, dim=1).transpose(1, 2)  # softmax sur les tokens (B, num_tokens, 4)
-        pooled = (weights @ x)
-        return pooled.reshape(-1, self.hidden)
+    def reset_parameters(self, std: float) -> None:
+        """ Gentle init: identity values/output and zero MLP output, so at init the pooling is a
+        softmax-weighted mean of the image tokens, in the space the LLM already knows """
+        init.normal_(self.latents, mean=0.0, std=std)
+        for norm in (self.norm_latents, self.norm_inputs, self.norm_mlp):
+            init.ones_(norm.weight)
+            init.zeros_(norm.bias)
+        init.normal_(self.q_proj.weight, mean=0.0, std=std)
+        init.normal_(self.k_proj.weight, mean=0.0, std=std)
+        init.eye_(self.v_proj.weight)
+        init.eye_(self.o_proj.weight)
+        init.normal_(self.mlp[0].weight, mean=0.0, std=std)
+        init.zeros_(self.mlp[2].weight)
 
-                           
+    def forward(self, x: Tensor) -> Tensor:  # Shape: (B, num_tokens, D) -> (B * nb_tokens_per_picto, D)
+        B, N, D = x.shape
+        L = self.latents.shape[0]
+        head_dim = D // self.num_heads
+        latents = self.latents.unsqueeze(0).expand(B, -1, -1).to(x.dtype)
+        q = self.q_proj(self.norm_latents(latents)).view(B, L, self.num_heads, head_dim).transpose(1, 2)
+        k = self.k_proj(self.norm_inputs(x)).view(B, N, self.num_heads, head_dim).transpose(1, 2)
+        v = self.v_proj(x).view(B, N, self.num_heads, head_dim).transpose(1, 2)
+        # The latents are only queries: the output is the attended content
+        h = self.o_proj(F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, L, D))
+        h = h + self.mlp(self.norm_mlp(h))
+        return h.reshape(-1, self.hidden)
+
+
 class WhisperTimeDownsamplerGLU(nn.Module):
     """ Downsample by a factor 2, adapter of whisper model
 
@@ -113,6 +149,10 @@ class PixtralImageEncoder(PixtralVisionModel):
 
 
 
+# Speech encoder used when a checkpoint was saved without audio_config (checkpoints built while the speech input was removed)
+DEFAULT_AUDIO_MODEL = "openai/whisper-large-v3"
+
+
 class PantaTextGenerator(Mistral3Model, GenerationMixin):
     """ Panta Text Generation"""
     def __init__(self, config: Ministral3Config) -> None:
@@ -120,7 +160,8 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         Mistral3PreTrainedModel.__init__(self, config=config)
         self.vision_tower = PixtralImageEncoder(config.vision_config)
         self.multi_modal_projector = Mistral3MultiModalProjector(config)
-        self.language_model = AutoModel.from_config(config.text_config)
+        # dtype: follow the requested dtype (fp32 by default, dtype of from_pretrained) and not the one of the text config (bf16)
+        self.language_model = AutoModel.from_config(config.text_config, dtype=torch.get_default_dtype())
 
         self.lm_head: nn.Linear = nn.Linear(
             config.text_config.hidden_size,
@@ -129,8 +170,8 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         )
         # Explicite tied
         #self.lm_head.weight = self.language_model.embed_tokens.weight
-        # Pooling layer for image features
-        self.pooling_image: AttentionPoolSimple =  AttentionPoolSimple(
+        # Pooling layer for image features: nb_tokens_per_picto latents per picto
+        self.pooling_image: PerceiverPooling = PerceiverPooling(
             hidden_dim=config.text_config.hidden_size,
             nb_tokens_per_picto=config.nb_tokens_per_picto
         )
@@ -138,12 +179,24 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         # Post init to initialize weights of new modules
         self.post_init()
         # Initilise the audio encoder and its associated adapter
-        self.audio_encoder: nn.Module = AutoModelForSpeechSeq2Seq.from_config(config.audio_config).model.encoder # Keep only the encoder part
+        if getattr(config, "audio_config", None) is None:
+            logging.warning(f"No audio_config in the model config, the speech encoder is built from {DEFAULT_AUDIO_MODEL}")
+            config.audio_config = AutoConfig.from_pretrained(DEFAULT_AUDIO_MODEL)
+        # dtype: follow the requested dtype (fp32 by default, torch_dtype of from_pretrained) and not the one of the whisper config (fp16)
+        self.audio_encoder: nn.Module = AutoModelForSpeechSeq2Seq.from_config(config.audio_config, dtype=torch.get_default_dtype()).model.encoder # Keep only the encoder part
         self.audio_adapter: nn.Module = WhisperTimeDownsamplerGLU(
             input_dim=config.audio_config.hidden_size,
             output_dim=config.text_config.hidden_size,
             stride=2
         )
+    
+    @override
+    def _init_weights(self, module: nn.Module) -> None:
+        """ Default init, then the gentle init of the perceiver (applied after its children: see smart_apply).
+        Checkpoints saved before the perceiver have no pooling weights: the perceiver is initialized here """
+        super()._init_weights(module)
+        if isinstance(module, PerceiverPooling):
+            module.reset_parameters(std=getattr(self.config.text_config, "initializer_range", 0.02))
     
     def init_from_pretrained(self, name_text_model: str, name_audio_model: str) -> None:
         """ Initialise the model with the correct pre-trained weights """
@@ -165,10 +218,14 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
                 else:
                     new_state_dict[k] = v
             self.load_state_dict(new_state_dict, strict=False)
-        pre_trained_audio_model = AutoModelForSpeechSeq2Seq.from_pretrained(name_audio_model).model.encoder # Keep only the encoder part
-        self.audio_encoder.load_state_dict(pre_trained_audio_model.state_dict(), strict=False)
+        self.init_audio_encoder_from_pretrained(name_audio_model=name_audio_model)
         #assert self.lm_head.weight is self.language_model.embed_tokens.weight # Check tied weights
         del pretrained_model
+
+    def init_audio_encoder_from_pretrained(self, name_audio_model: str) -> None:
+        """ Initialise the speech encoder with the pre-trained weights (the adapter is not pre-trained) """
+        pre_trained_audio_model = AutoModelForSpeechSeq2Seq.from_pretrained(name_audio_model).model.encoder # Keep only the encoder part
+        self.audio_encoder.load_state_dict(pre_trained_audio_model.state_dict(), strict=False)
         del pre_trained_audio_model
     
     def get_image_features(
@@ -185,7 +242,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
         )
         kwargs = {k: v for k, v in kwargs.items() if v is not None}
         # this is not memory efficient at all (output_hidden_states=True) will save all the hidden states.
-        if training_type == 'adapter_decoder':
+        if training_type == 'adapter_decoder' or training_type == 'full_model' or training_type == 'full_model_multitask' or training_type == 'full_model_multitask_detached': # frozen picto encoder
             with torch.no_grad():
                 image_outputs = self.vision_tower(pixel_values, image_sizes=image_sizes, output_hidden_states=True, **kwargs)
         else:
@@ -296,7 +353,7 @@ class PantaTextGenerator(Mistral3Model, GenerationMixin):
 
         # Replace the audio token embeddings by the audio features
         if input_features is not None:
-            if training_type == "adapter_decoder":
+            if training_type == "adapter_decoder" or training_type == "full_model" or training_type == "full_model_multitask" or training_type == "full_model_multitask_detached": # frozen speech encoder
                 with torch.no_grad():
                     audio_features = self.audio_encoder(input_features, attention_mask=attention_mask_audio_encoder).last_hidden_state
             else:

@@ -46,6 +46,8 @@ datasets/*
 data_exemples/*
 data_evaluation/*
 src/panta_gen/evaluation/*
+!src/panta_gen/evaluation/__init__.py
+!src/panta_gen/evaluation/speaker_tokens.py
 tests/test_pre_tokenized_instruct/*
 process_data_training/*
 src/panta_gen/training/*
