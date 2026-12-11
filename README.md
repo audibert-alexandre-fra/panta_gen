@@ -127,8 +127,3 @@ l'entraînement et ajoutent la voix (fixe) :
 | `TextToAllInferInstruct` | question écrite → réponse + pictos + parole |
 | `PictoToAllInferInstruct` | question en pictos → réponse + pictos + parole |
 | `SpeechToAllInferInstruct` | question orale → réponse + pictos + parole |
-
-## Download arasaac.py
-
-
-hf download audibeal74/arasaac arasaac.zip --repo-type dataset --local-dir .
