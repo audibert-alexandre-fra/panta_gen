@@ -23,8 +23,8 @@ BiCodec) sont téléchargés depuis Hugging Face au premier lancement (~26 Go, m
 
 | Alias | Dépôt Hugging Face | Description |
 |---|---|---|
-| `grpo` (défaut) | [`audibeal74/panta_gene_grpo`](https://huggingface.co/audibeal74/panta_gene_grpo) | Modèle final : le modèle SFT dont les décodeurs parole et pictos ont été affinés par GRPO |
-| `sft` | [`audibeal74/panta_gene_sft`](https://huggingface.co/audibeal74/panta_gene_sft) | Modèle SFT multitâche, avant GRPO |
+| `grpo` (défaut) | [`PantagrueLLM/panta-gen-grpo`](https://huggingface.co/PantagrueLLM/panta-gen-grpo) | Modèle final : le modèle SFT dont les décodeurs parole et pictos ont été affinés par GRPO |
+| `sft` | [`PantagrueLLM/panta-gen-sft`](https://huggingface.co/PantagrueLLM/panta-gen-sft) | Modèle SFT multitâche, avant GRPO |
 
 Les deux modèles partagent exactement le même LLM, les mêmes encodeurs et le même processor (dont le BiCodec) :
 seuls les décodeurs parole et pictos diffèrent. Poids en bfloat16.
@@ -59,7 +59,7 @@ Dans les exemples, le modèle se choisit, par ordre de priorité :
 ```bash
 uv run python examples/question_text.py                     # modèle final (grpo)
 uv run python examples/question_text.py --model sft         # modèle SFT
-uv run python examples/question_text.py --model audibeal74/panta_gene_sft
+uv run python examples/question_text.py --model PantagrueLLM/panta-gen-sft
 uv run python examples/question_text.py --model /chemin/vers/un/export   # dossier produit par export_hf.py
 PANTA_MODEL=sft uv run python examples/question_text.py
 ```
@@ -101,7 +101,7 @@ from panta_gen.data_processing.collate_infer import TextToAllInferInstruct
 from panta_gen.model.model import PantaMultiModal
 from panta_gen.processor.base_processor import PantaProcessor
 
-repo = "audibeal74/panta_gene_grpo"   # ou "audibeal74/panta_gene_sft"
+repo = "PantagrueLLM/panta-gen-grpo"   # ou "PantagrueLLM/panta-gen-sft"
 processor = PantaProcessor.from_pretrained(repo)
 model = PantaMultiModal.from_pretrained(repo, torch_dtype=torch.bfloat16).eval()
 

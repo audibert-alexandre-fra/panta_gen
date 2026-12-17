@@ -10,7 +10,7 @@ wheels/
 .venv
 transformers
 data_exemples/audios/
-src/panta_gen/pre_trained_weights/
+src/panta_gen/pre_trained_weights
 datasets/
 src/panta_gen/training/checkpoints/
 *mlflow*

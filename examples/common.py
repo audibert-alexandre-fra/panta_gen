@@ -29,8 +29,8 @@ PANTA = ROOT / "src" / "panta_gen"
 # Published models: same processor (tokenizer, Whisper features, picto vocabulary, BiCodec) and same LLM / encoders,
 # only the decoder heads (speech, pictos) differ
 MODELS = {
-    "grpo": "audibeal74/panta_gene_grpo",  # final model: SFT + decoders refined by GRPO (speech and pictos)
-    "sft": "audibeal74/panta_gene_sft",    # SFT model (multitask), before GRPO
+    "grpo": "PantagrueLLM/panta-gen-grpo",  # final model: SFT + decoders refined by GRPO (speech and pictos)
+    "sft": "PantagrueLLM/panta-gen-sft",    # SFT model (multitask), before GRPO
 }
 DEFAULT_MODEL = "grpo"
 TOKEN_HF = os.getenv("TOKEN_HF", None)
